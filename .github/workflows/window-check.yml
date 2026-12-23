@@ -29,16 +29,17 @@ jobs:
           foreach ($mode in 'node', 'mini') {
             $extra = @(); if ($mode -eq 'mini') { $extra = @('-Mini') }
             $p = Start-Process cmd.exe -ArgumentList (@('/c', "`"$PWD\Start-Subagent-Console.cmd`"", '-Port', '4600') + $extra) -PassThru -WindowStyle Minimized
-            Start-Sleep 25
+            Start-Sleep 18
             Shot $mode
             $w = Get-Process msedge -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle }
             $w | ForEach-Object { Write-Host "$mode window: '$($_.MainWindowTitle)' pid $($_.Id)" }
             Write-Host "$mode running before close: $(-not $p.HasExited)"
+            if ($mode -eq 'node') { Add-Type -Namespace U -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);'; $w | ForEach-Object { [void][U.W]::MoveWindow($_.MainWindowHandle, 60, 40, 700, 560, $true) }; Start-Sleep 3 }
             $w | ForEach-Object { [void]$_.CloseMainWindow() }
             $t = Get-Date
             while (-not $p.HasExited -and ((Get-Date) - $t).TotalSeconds -lt 60) { Start-Sleep -Milliseconds 500 }
             Write-Host "$mode stopped after close: $($p.HasExited) in $([int]((Get-Date) - $t).TotalSeconds) s; edge processes left: $(@(Get-Process msedge -ErrorAction SilentlyContinue).Count)"
             Shot "$mode-after"
           }
-          foreach ($f in 'node', 'mini', 'node-after') { Write-Host "SHOT $f"; $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\shots\$f.png")); for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host ('B64 ' + $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i))) } }
+          foreach ($f in 'node', 'mini') { Write-Host "SHOT $f"; $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\shots\$f.png")); for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host ('B64 ' + $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i))) } }
           exit 0
