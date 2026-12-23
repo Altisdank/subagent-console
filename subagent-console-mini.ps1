@@ -623,8 +623,9 @@ function Invoke-TcpLoop($Server, [int]$ListenPort) {
                         $remove = $true
                         Send-TcpResponse $state.Client (New-ErrorResponse 431 'request too large') $false
                     }
-                } elseif ($socket.Poll(0, [System.Net.Sockets.SelectMode]::SelectRead)) {
-                    # readable with nothing available = the other side closed the connection
+                } elseif ($socket.Poll(0, [System.Net.Sockets.SelectMode]::SelectRead) -and $socket.Available -eq 0) {
+                    # readable with nothing available = the other side closed the connection.
+                    # Available is asked again AFTER Poll: a request may arrive between the two.
                     $remove = $true
                     try { $state.Client.Close() } catch { }
                 } elseif (([System.DateTime]::UtcNow - $state.Since).TotalSeconds -gt 10) {
