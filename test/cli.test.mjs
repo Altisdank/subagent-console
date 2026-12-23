@@ -9,7 +9,7 @@ import http from 'node:http';
 import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { browserCommand, canOpenBrowser, findAppBrowser, windowArgs, windowDir } from '../app/server/open-browser.mjs';
+import { browserCommand, canOpenBrowser, findAppBrowser, savedPlace, windowArgs, windowDir } from '../app/server/open-browser.mjs';
 import { candidateRoots, resolveRoots, looksLikeProjectsDir } from '../app/server/roots.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -167,6 +167,16 @@ test('a window of its own: which browser, which folder, which arguments (pure fu
   assert.deepEqual(first.slice(0, 2), ['--app=http://127.0.0.1:4477/', '--user-data-dir=/d']);
   assert.deepEqual(first.slice(-2), ['--window-size=460,1040', '--window-position=-460,0']);
   for (const place of ['', '460', '1,2;x', '460,1040 --evil']) assert.ok(!windowArgs('u', '/d', place).some((a) => a.startsWith('--window-')), place);
+});
+
+test('the window opens where it was closed, unless that screen is gone (pure function)', () => {
+  const at = (left, top, right, bottom, maximized = false) => JSON.stringify({ browser: { app_window_placement: { 127: { 0: { 0: { '1_/': { left, top, right, bottom, maximized } } } } } } });
+  assert.equal(savedPlace(at(300, 50, 920, 750)), '620,700,300,50');
+  assert.equal(savedPlace(at(300, 50, 920, 750), '0,0,1920,1080'), '620,700,300,50');
+  assert.equal(savedPlace(at(-1200, 0, -700, 900), '-1920,0,3840,1080'), '500,900,-1200,0', 'a screen to the left');
+  assert.equal(savedPlace(at(-1200, 0, -700, 900), '0,0,1920,1080'), '', 'that screen is gone');
+  assert.equal(savedPlace(at(0, 0, 1920, 1080, true), '0,0,1920,1080'), 'max');
+  for (const bad of ['', '{', '{}', at(0, 0, 10, 10), at('a', 0, 900, 900)]) assert.equal(savedPlace(bad), '');
 });
 
 test('closing the window stops the console', { skip: process.platform === 'win32' && 'needs a script that runs as a program; test/windows covers it' }, async () => {

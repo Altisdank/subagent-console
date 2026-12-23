@@ -681,6 +681,23 @@ function Find-AppBrowser {
     return $null
 }
 
+function Get-SavedPlace([string]$Dir) {
+    # Where the window was closed, see savedPlace() in open-browser.mjs.
+    try {
+        $text = [System.IO.File]::ReadAllText((Join-Path (Join-Path $Dir 'Default') 'Preferences'))
+        $p = (ConvertFrom-Json $text).browser.app_window_placement.'127'.'0'.'0'.'1_/'
+        if (-not $p) { return '' }
+        $w = $p.right - $p.left; $h = $p.bottom - $p.top
+        if ($w -lt 200 -or $h -lt 200 -or $w -gt 9999 -or $h -gt 9999) { return '' }
+        if ($env:SUBAGENT_CONSOLE_SCREEN -match '^(-?\d+),(-?\d+),(\d+),(\d+)$') {
+            $x = [int]$Matches[1]; $y = [int]$Matches[2]; $sw = [int]$Matches[3]; $sh = [int]$Matches[4]
+            if ($p.left + $w - 80 -lt $x -or $p.left + 80 -gt $x + $sw -or $p.top -lt $y - 10 -or $p.top + 40 -gt $y + $sh) { return '' }
+        }
+        if ($p.maximized) { return 'max' }
+        return ('{0},{1},{2},{3}' -f $w, $h, $p.left, $p.top)
+    } catch { return '' }
+}
+
 function Open-Console([string]$Url) {
     # Returns the process of the window, or nothing when an ordinary browser tab was opened.
     if (-not $Tab -and $env:LOCALAPPDATA) {
@@ -688,12 +705,16 @@ function Open-Console([string]$Url) {
             $exe = Find-AppBrowser
             if ($exe) {
                 $dir = Join-Path $env:LOCALAPPDATA 'subagent-console-window'
-                $isNew = -not (Test-Path -LiteralPath $dir)
+                $place = Get-SavedPlace $dir
+                if (-not $place) { $place = $env:SUBAGENT_CONSOLE_PLACE }
+                if (-not $place) { $place = '460,900' }
                 [void](New-Item -ItemType Directory -Path $dir -Force)
                 [System.IO.File]::WriteAllText((Join-Path $dir 'subagent-console-window.txt'), "Size and place of the Subagent Console window. Safe to delete when it is closed.`r`n")
                 $list = @(('--app=' + $Url), ('"--user-data-dir=' + $dir + '"'), '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--force-dark-mode')
-                if ($isNew -and $env:SUBAGENT_CONSOLE_PLACE -match '^(\d+),(\d+),(-?\d+),(-?\d+)$') {
-                    $list += ('--window-size=' + $Matches[1] + ',' + $Matches[2]); $list += ('--window-position=' + $Matches[3] + ',' + $Matches[4])
+                if ($place -eq 'max') { $list += '--start-maximized' }
+                elseif ($place -match '^(\d{3,5}),(\d{3,5})(,(-?\d{1,5}),(-?\d{1,5}))?$') {
+                    $list += ('--window-size=' + $Matches[1] + ',' + $Matches[2])
+                    if ($Matches[3]) { $list += ('--window-position=' + $Matches[4] + ',' + $Matches[5]) }
                 }
                 return (Start-Process -FilePath $exe -ArgumentList $list -PassThru)
             }
