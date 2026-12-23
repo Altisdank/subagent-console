@@ -74,7 +74,9 @@ test('port taken by something else -> next free port; SIGINT ends cleanly even w
     assert.equal(h.json.counts.agents, 2);
     // hold an SSE stream open, then ask the server to stop
     const stream = http.get({ host: '127.0.0.1', port, path: '/api/stream', agent: false });
-    await new Promise((r) => stream.on('response', r));
+    const cut = () => { /* Windows ends the process on the spot, and the connection with it */ };
+    stream.on('error', cut);
+    await new Promise((r) => stream.on('response', (res) => { res.on('error', cut); r(); }));
     const t0 = Date.now();
     s.child.kill('SIGINT');
     const ex = await s.exited;
