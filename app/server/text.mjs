@@ -12,8 +12,8 @@ Usage: subagent-console [options]
   --root <folder>     also read this folder, for example a copied .claude folder (repeatable)
   --export <file>     save one session as a single HTML file and exit
   --session <id>      with --export: which session (default: the latest)
-  --redact            hide what looks like passwords and keys (always on for --export)
-  --no-redact         do not hide anything, not even in --export
+  --redact            hide what looks like passwords and keys (--export does that by itself)
+  --no-redact         with --export: keep passwords, keys, e-mail addresses and your user name
   --token             ask for an access code on this computer too
   --allow-host <name> also answer to this name, for a tunnel or proxy (repeatable; adds an access code)
   --no-watch          only look for news on a timer (for network drives that send no signals)

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { Index } from '../app/server/index.mjs';
+import { readRows } from '../app/server/scan.mjs';
 import { createIndexer } from '../app/core/indexer.mjs';
 
 const SID = '11111111-2222-4333-8444-555555555555';
@@ -467,6 +468,24 @@ test('a workflow agent that was cut off and started again: the first attempt is 
   assert.notEqual(before, 'stopped');
   assert.equal(status('first'), 'stopped');
   assert.notEqual(status('second'), 'stopped');
+});
+
+test('a row nested 25,000 levels deep does not stop the console', async () => {
+  const t = setup();
+  const deep = '['.repeat(25000) + ']'.repeat(25000);
+  const run = path.join(t.sub, 'workflows', 'wf_deep');
+  fs.mkdirSync(run, { recursive: true });
+  const call = (name) => row({ type: 'assistant', agentId: 'deep', uuid: uuid(), timestamp: new Date().toISOString(), message: { id: 'm_' + name, role: 'assistant', content: [{ type: 'tool_use', id: 't_' + name, name, input: { x: '@' } }] } }).replace('"@"', deep) + '\n';
+  fs.writeFileSync(path.join(run, 'agent-deep.jsonl'), promptRow('hello') + '\n' + call('Bash') + call('StructuredOutput'));
+  fs.writeFileSync(path.join(run, 'journal.jsonl'), '{"type":"started","key":"k","agentId":"deep"}\n{"type":"result","agentId":"deep","result":' + deep + '}\n');
+  t.index.rescan();
+  const a = [...t.index.agents.values()].find((x) => x.agentId === 'deep');
+  await t.index.ensureScanned(a);
+  for (const full of [false, true]) {
+    const events = readRows(a.path, a.table, 0, a.table.length / 2, { full });
+    assert.deepEqual(events.map((e) => e.kind), ['prompt', 'tool_call', 'report']);
+    assert.ok(JSON.stringify(events).length > 0);
+  }
 });
 
 test('while running: a new agent is read at once and a new conversation tells clients to read the tree', async () => {

@@ -399,4 +399,5 @@ export declare function safeParent(key: string, parentOf: (key: string) => strin
 /* ------------------------------------------------------------- redaction */
 
 export declare const REDACTIONS: [string, RegExp][]
+export declare const KEY_PATTERNS: [RegExp, string][]
 export declare function redactText(text: string): string

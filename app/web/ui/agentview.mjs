@@ -203,10 +203,8 @@ function drawPill(o, a, active) {
 /** Once a second: the running clock in the header. */
 export function tickAgent() {
   const a = agentById(S.agentId);
-  if (a && isActive(a)) {
-    text(R.line, headLine(a));
-    if (lastHead !== [a.id, markOf(a)].join()) dirty('agent', 'timeline', 'facts');
-  }
+  if (a && lastHead !== [a.id, markOf(a)].join()) dirty('agent', 'timeline', 'facts');
+  else if (a && isActive(a)) text(R.line, headLine(a));
 }
 export function readableTitle(a) { return a.kind === 'main' ? t('conversation.main') : clean(a.description || a.agentId); }
 export function sessionTitle(s) { return clean((s && s.title) || '').replace(/\s+/g, ' ').slice(0, 160) || t('conversation.untitled'); }

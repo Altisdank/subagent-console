@@ -108,6 +108,8 @@ export function scanFileInto(path, from, stats, mode, table, state) {
   }
 }
 
+const MAX_ROW = 256 << 20; // a longer row may not fit in one string, and nobody reads it
+
 /** One raw row -> normalised events (shared by the tailer and the events API). */
 export function rowToEvents(buf, s, e, off, opts, out) {
   const o = opts || {};
@@ -115,7 +117,7 @@ export function rowToEvents(buf, s, e, off, opts, out) {
   const k = classifyHead(buf.latin1Slice(s, Math.min(e, s + LIMITS.headWindow)));
   if (k.sure && k.lk === LK.BOOKKEEPING && !o.inline) return;
   if (k.sure && k.lk === LK.ATTACHMENT && k.attType !== 'queued_command' && !o.full) { out.push(lazyAttachment(k, off, len)); return; }
-  const obj = parseLine(buf.utf8Slice(s, e));
+  const obj = len < MAX_ROW ? parseLine(buf.utf8Slice(s, e)) : null;
   if (!obj) { out.push({ id: 'L' + off, ts: null, kind: 'error', source: 'parse', text: 'Unreadable row (' + len + ' bytes)', at: off }); return; }
   for (const ev of normalizeLine(obj, { at: off, len, calls: o.calls, full: o.full, inline: o.inline, redact: o.redact ? redactText : null })) out.push(ev);
 }
@@ -138,6 +140,7 @@ export function readRows(path, table, i0, i1, opts) {
     for (let i = i0; i < i1; i++) {
       const off = table[i * 2];
       const len = table[i * 2 + 1];
+      if (len >= MAX_ROW) { events.push({ id: 'L' + off, ts: null, kind: 'error', source: 'parse', text: 'Unreadable row (' + len + ' bytes)', at: off }); continue; }
       if (off < bufStart || off + len > bufEnd) {
         if (len > buf.length) buf = Buffer.allocUnsafe(len);
         const n = fs.readSync(fd, buf, 0, buf.length, off);

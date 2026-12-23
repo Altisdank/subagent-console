@@ -3,6 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { isShort, looksLikeCommand, readCommand } from '../app/web/ui/command.mjs';
+import { errorLine } from '../app/web/ui/blocks.mjs';
+import { setCopy } from '../app/web/ui/i18n.mjs';
+import { activitySentence } from '../app/web/ui/steps.mjs';
+
+const copy = JSON.parse(fs.readFileSync(new URL('../app/web/copy.json', import.meta.url), 'utf8'));
+setCopy(copy);
 
 const says = (cmd) => { const k = readCommand(cmd); return k && [k.kind, k.file || k.host || (k.files || []).join(' ') || ''].join(' ').trim(); };
 
@@ -37,6 +43,15 @@ test('short commands are readable as they are; words are not commands', () => {
   for (const s of ['Run the tests', 'Count rows without a price', 'Compare old/new prices']) assert.ok(!looksLikeCommand(s), s);
 });
 
+test('the list never shows raw shell for what an agent is doing', () => {
+  globalThis.document = { createElement: () => { const e = { children: [], textContent: '', setAttribute() {}, append(x) { e.textContent += typeof x === 'string' ? x : x.textContent; } }; return e; } };
+  const now = (summary) => activitySentence({ kind: 'tool_call', tool: 'Bash', summary }, '').join('');
+  assert.equal(now('S=/tmp/a/b; U=$S/c; kill $(cat $U/x.pid); ./frobnicate --all'), copy.toolNow.BashLabel);
+  assert.equal(now('cd /work && npm test 2>&1 | tail'), copy.cmdNow.tests);
+  assert.equal(now('Count rows without a price'), 'Count rows without a price');
+  delete globalThis.document;
+});
+
 test('odd input ends quickly and never throws', () => {
   const t0 = Date.now();
   for (const s of ['"'.repeat(20000), "'a".repeat(9000), '<<'.repeat(9000), '$('.repeat(9000), 'a='.repeat(9000), 'cat <<E\n'.repeat(3000), 'timeout -k '.repeat(2000), '\\'.repeat(9999)]) { readCommand(s); isShort(s); looksLikeCommand(s); }
@@ -44,7 +59,12 @@ test('odd input ends quickly and never throws', () => {
 });
 
 test('every kind has words, now and afterwards', () => {
-  const copy = JSON.parse(fs.readFileSync(new URL('../app/web/copy.json', import.meta.url), 'utf8'));
   assert.deepEqual(Object.keys(copy.cmd), Object.keys(copy.cmdNow));
   for (const k of ['tests', 'install', 'commit', 'push', 'clone', 'script', 'snippet', 'write', 'edit', 'fetch', 'changes', 'git', 'read', 'search', 'folder', 'copy', 'move', 'remove', 'list', 'wait']) assert.ok(copy.cmd[k], k);
+});
+
+test('why a step failed: a line that says so, not "# fail 0"', () => {
+  assert.equal(errorLine('Exit code 1\n# pass 19\n# fail 0\n0 errors\nTypeError: price is not a number\n    at x'), 'TypeError: price is not a number');
+  assert.equal(errorLine('ok 12\n# fail 2'), '# fail 2');
+  assert.equal(errorLine('Exit code 3\nall 4 passed, 0 failed'), 'all 4 passed, 0 failed');
 });

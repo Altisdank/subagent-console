@@ -30,18 +30,19 @@ function line(v, max) {
   return x.length > (max || 160) ? x.slice(0, (max || 160) - 1) + '…' : x;
 }
 function host(url) { try { return new URL(url).host.replace(/^www\./, ''); } catch { return line(url, 60); } }
-/** Nearly every command starts by going to a folder: that part says nothing about what it does. */
-function shortCommand(v) { const x = line(v, 400); const y = x.replace(/^(?:cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)\s*(?:&&|;)\s*)+/, ''); return line(y || x, 120); }
+/** Nearly every command starts by going to a folder or naming one: that part says nothing about what it does. */
+function shortCommand(v) { const x = line(v, 800); const y = x.replace(/^(?:(?:cd\s+|\w+=)(?:"[^"]*"|'[^']*'|[^\s;&|"'()]+)\s*(?:&&|;)\s*)+/, ''); return line(y || x, 120); }
 const code = (text, title) => h('code', title ? { title } : null, text);
 const words = (name) => line(String(name).replace(/[_-]+/g, ' '), 60);
 
 /** A command in plain words where they can be found, else the command itself. */
 function commandSentence(command, now) {
   const ns = now ? 'cmdNow.' : 'cmd.';
-  const shell = () => tx(now ? 'toolNow.Bash' : 'tool.Bash', { command: code(shortCommand(command).replace(now ? /…$/ : /$^/, ''), line(command, 400)) });
-  if (isShort(command)) return shell();
+  // a few words of the command itself tell one step from the next
+  const tail = (text) => (now ? null : h('code', { class: 'tool__cmd', title: line(command, 400) }, line(text, 120)));
+  if (isShort(command)) return tx(now ? 'toolNow.Bash' : 'tool.Bash', { command: code(shortCommand(command), line(command, 400)) });
   const k = readCommand(command);
-  if (!k) return shell();
+  if (!k) return [t(now ? 'toolNow.BashLabel' : 'tool.BashLabel'), tail(shortCommand(command))].filter(Boolean);
   if (k.kind === 'read') {
     const [file, file2] = k.files.map((x) => code(line(x, 60)));
     const n = k.files.length;
@@ -50,8 +51,7 @@ function commandSentence(command, now) {
   const bare = has(ns + k.kind + 'Plain');
   if (k.file) return tx(ns + k.kind, { file: code(line(k.file, 60)) });
   if (k.host) return tx(ns + k.kind, { host: line(k.host, 60) });
-  // nothing to name: a few words of the command itself tell one such step from the next
-  return [t(ns + k.kind + (bare ? 'Plain' : '')), now ? null : h('code', { class: 'tool__cmd', title: line(command, 400) }, line(k.text, 120))].filter(Boolean);
+  return [t(ns + k.kind + (bare ? 'Plain' : '')), tail(k.text)].filter(Boolean); // nothing to name
 }
 
 /** The sentence of a step, as text and nodes. `now`: present tense, for a step in progress. */

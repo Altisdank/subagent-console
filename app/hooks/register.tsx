@@ -397,7 +397,7 @@ export const register: Register = on => {
         : `The pane is not visible yet: the window is too narrow for a pane nobody asked for by hand. ${counts} Tell the person to type /subagents, which opens it at any width.`
 
     // The engine takes a text here (or content blocks), and refuses an object.
-    return { result: text }
+    return { result: `${text} Answer in the language the person writes in.` }
   }).catch(() => ({
     deny: 'The Subagent Console pane could not be opened. The person can type /subagents.',
   }))

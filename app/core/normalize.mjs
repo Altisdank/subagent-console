@@ -376,6 +376,9 @@ function ev(base, n, kind, extra) {
  *            subagent that lives inside another transcript), calls?: Map(callId -> {tool, ts}) }
  * Signatures, raw picture data (outside `full`) and account data never enter an event.
  */
+/** JSON a person can read. Nesting thousands deep makes JSON.stringify throw; one such row must not stop the rest. */
+function pretty(v) { try { return JSON.stringify(v, null, 2) || ''; } catch { return '(nested too deeply to show)'; } }
+
 export function normalizeLine(o, ctx) {
   const c = ctx || {};
   const out = [];
@@ -388,7 +391,7 @@ export function normalizeLine(o, ctx) {
     if (R) t = R(t);
     return c.full ? t : clipStr(t, max);
   };
-  const IN = (v) => (R || !c.full ? mapInput(v, c.full ? 0 : LIMITS.input, R, 0, null) : v);
+  const IN = (v) => mapInput(v, c.full ? 0 : LIMITS.input, R, 0, null); // also stops at a depth that JSON can carry
   // text + "there is more" in one step
   const body = (s, max) => (!c.full && s.length > max ? { text: T(s, max), chars: s.length, truncated: true } : { text: T(s, max) });
   let n = 0;
@@ -452,7 +455,7 @@ export function normalizeLine(o, ctx) {
           if (has(REPORT_TOOLS, name)) {
             const field = REPORT_TOOLS[name];
             const plain = field && typeof input[field] === 'string';
-            e = add('report', { via: name, callId: b.id, ...body(plain ? input[field] : JSON.stringify(input, null, 2), LIMITS.text) });
+            e = add('report', { via: name, callId: b.id, ...body(plain ? input[field] : pretty(input), LIMITS.text) });
             if (!plain) e.structured = IN(input);
           } else {
             e = add('tool_call', { callId: b.id, tool: name, summary: T(summarizeCall(name, input), 200), input: IN(input) });
@@ -594,7 +597,7 @@ export function normalizeLine(o, ctx) {
       add('meta', { subtype: 'agent_failed', agentId: o.agentId || null });
       break;
     case 'result':
-      add('report', { via: 'journal', agentId: o.agentId || null, ...body(typeof o.result === 'string' ? o.result : JSON.stringify(o.result, null, 2) || '', LIMITS.text) });
+      add('report', { via: 'journal', agentId: o.agentId || null, ...body(typeof o.result === 'string' ? o.result : pretty(o.result), LIMITS.text) });
       break;
 
     default:
@@ -1104,6 +1107,28 @@ export const REDACTIONS = [
   // NAME=value, name: value, "name": "value"
   ['assignment', /\b([A-Za-z0-9_]{0,200}(?:SECRET|TOKEN(?!S)|PASSWORD|PASSWD|LÖSENORD|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY)[A-Za-z0-9_]{0,200}["']?)(\s{0,8}[=:]\s{0,8})(["']?)[^\s"',;]{6,}\3/gi],
 ];
+// More kinds of keys. Every pattern is anchored to a fixed word or prefix and
+// bounded, because a log can hold megabytes of anything.
+const SECRET_NAME = '(?:secret|token(?!s)|passw(?:or)?d|passphrase|pwd|(?:api|private|access|account|auth|secret)[_-]?key)';
+export const KEY_PATTERNS = [
+  [/-----BEGIN PGP PRIVATE KEY BLOCK-----[\s\S]*?(?:-----END PGP PRIVATE KEY BLOCK-----|$)/g, '[redacted:private-key]'],
+  [/\b(?:[sr]k_(?:live|test)|whsec|npm|hf|gsk|r8|sbp|ntn|shp(?:at|ss|ca|pa)|lin_api|dop_v1)_[A-Za-z0-9]{20,}/g, '[redacted:key]'],
+  [/\b(?:glpat|dckr_pat|figd|GOCSPX|xapp|pypi-AgE)[_-]?[A-Za-z0-9_-]{16,}/g, '[redacted:key]'],
+  [/\b(?:ya29|hvs)\.[A-Za-z0-9_-]{20,}|\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|\bAGE-SECRET-KEY-1[A-Z0-9]{40,}|\b\d{8,10}:AA[A-Za-z0-9_-]{30,}/g, '[redacted:key]'],
+  [/\b(hooks\.slack\.com\/services|discord(?:app)?\.com\/api\/webhooks)\/[A-Za-z0-9/_-]{16,}/g, '$1/[redacted]'],
+  // Authorization: <any scheme> <value>    Cookie: a=b; c=d
+  [/\b(authorization["'\\]{0,4}\s{0,4}[:=]\s{0,4}["'\\]{0,4}(?:[a-z]{3,12}\s{1,4})?)(?=[a-z._~+/=-]{0,200}\d)[a-z0-9._~+/=-]{8,}/gi, '$1[redacted]'],
+  [/\b((?:set-)?cookie["'\\]{0,4}\s{0,4}:\s{0,4}["'\\]{0,4})[^\s=;:"'\\]{1,80}=[^\r\n"'\\]+/gi, '$1[redacted]'],
+  // NAME="a value with spaces, or; signs"  and JSON inside JSON: \"name\": \"value\"
+  [new RegExp(`(${SECRET_NAME}(?:\\\\{0,8}["'])?\\s{0,8}[:=]\\s{0,8})(\\\\{0,8})(["'])(?:(?!\\2\\3)[^\\r\\n]){4,400}?\\2\\3`, 'gi'), '$1$2$3[redacted]$2$3'],
+  // names that are too common to hide any value: only one with a digit in it that is not a path
+  [/(?<![A-Za-z])((?:pass|pwd|passphrase|(?:auth|account)[_-]?key)["']?\s{0,3}[:=]\s{0,3}["']?)(?![/~.$<({[\\]|[A-Za-z]:[\\/])(?=[^\s"',;&]{0,200}\d)[^\s"',;&]{8,}/gi, '$1[redacted]'],
+  [/([?&](?:sig|signature|x-(?:amz|goog)-signature)=)[^\s"'&]{16,}/gi, '$1[redacted]'], // signed addresses
+  // --password value    curl -u name:value    "the password is value"
+  [/(\s--?(?:password|passwd|pass|token|secret|api-?key|auth-token|access-token|client-secret)[ =]["']?)[^\s"'<${[-][^\s"']{5,}/gi, '$1[redacted]'],
+  [/(\s(?:-u|--user)[ =]["']?[\w.@-]{1,64}:)(?!\d{1,8}\b)[^\s"']{4,}/g, '$1[redacted]'],
+  [/\b((?:password|passwd|passphrase)\s{1,4}(?:is\s{1,4})?["'`]?)(?=[^\s"'`]{0,100}\d)(?=[^\s"'`]{0,100}[a-z])[^\s"'`,;]{6,}/gi, '$1[redacted]'],
+];
 const RE_ANSI = /[\u001b\u009b][[()#;?]*(?:\d{1,4}(?:;\d{0,4})*)?[\dA-PR-TZcf-ntqry=><~]/g;
 
 /** Mask secrets in text. Pure; safe to call on every string before it leaves the machine. */
@@ -1117,6 +1142,7 @@ export function redactText(s) {
     else if (name === 'assignment') t = t.replace(re, '$1$2$3[redacted]$3');
     else t = t.replace(re, '[redacted:' + name + ']');
   }
+  for (const [re, to] of KEY_PATTERNS) t = t.replace(re, to);
   return t;
 }
 

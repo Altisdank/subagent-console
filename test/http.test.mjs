@@ -259,6 +259,7 @@ test('SSE: live append, reconnect with cursor (no loss, no duplicates), index de
     const st2 = sse(s.port, '/api/stream?agent=' + AID + '&from=' + cursor);
     const backlog = await st2.waitFor((e) => e.event === 'append' && e.data.backlog === true);
     assert.deepEqual(backlog.data.events.map((x) => x.kind), ['tool_result', 'tool_call']);
+    await st2.waitFor((e) => e.event === 'agent' && e.data.agent.id === AID && e.data.agent.toolCalls === 33); // its status comes along
     fs.appendFileSync(s.file, result('toolu_live2', '3 matches') + '\n');
     const live = await st2.waitFor((e) => e.event === 'append' && !e.data.backlog);
     assert.deepEqual(live.data.events.map((x) => x.text), ['3 matches']);

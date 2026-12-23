@@ -401,6 +401,8 @@ export function createApp(opts) {
         const i1 = Math.min(rows, i0 + 1000);
         const next = i1 < rows ? a.table[i1 * 2] : a.cursor;
         if (i0 < i1) write('append', { id: a.key, gen, next: gen + '-' + next, events: readRows(a.path, a.table, i0, i1, { redact: index.redact, calls: a.calls, inline: Boolean(a.virtualOf) }), backlog: true });
+        // rows the page had not seen may have changed the agent's status before this stream was listening
+        if (i0 < i1) onAgent({ rev: a.changedRev, agent: index.summary(a) });
         off = next;
         while (st.alive && res.writableLength > 1 << 20) await new Promise((r) => setTimeout(r, 20)); // let a slow reader catch up
         if (i1 >= rows && a.gen === gen && a.table.length / 2 === rows && a.cursor === next) { if (st.alive) { a.subs++; subs.set(a.key, a); } return; } // same turn as the check: nothing can fall in between

@@ -5,6 +5,8 @@ import { activitySentence } from './steps.mjs';
 import { S, now, isLive } from './store.mjs';
 
 const QUIET_AFTER = 60000;
+// "stalled" already means that the program is gone or has been silent for too long; after this it is not called active
+const STALLED_FOR = 3600000;
 const GIVEN_UP = 24 * 3600000;
 
 export function quietMs(a) { return Math.max(0, now() - (a.lastActivityAt || now())); }
@@ -21,7 +23,7 @@ export function markOf(a) {
     case 'running':
     case 'stalled':
       if (!isLive()) return a.status === 'running' && S.source && S.source.savedAt ? 'wasRunning' : 'noResult';
-      if (quietMs(a) > GIVEN_UP) return 'noResult';
+      if (quietMs(a) > (a.status === 'stalled' ? STALLED_FOR : GIVEN_UP)) return 'noResult';
       return a.status === 'stalled' || quietMs(a) > QUIET_AFTER ? 'quiet' : 'running';
     default: return 'pending';
   }

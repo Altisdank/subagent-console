@@ -99,6 +99,26 @@ test('a new subagent turns up in the list without a reload; the open one stays o
   await close();
 });
 
+test('silence: quiet for a while is still active; an hour after it stalled it is given up, without a reload', { skip }, async () => {
+  const fx = w.fixtures(['core'], 'silence');
+  const srv = await w.server(fx);
+  const { page, close } = await openPage(browser, srv.url, { go: false });
+  const a = fx.manifest.agents.stalled; // its log ends 51 minutes ago
+  await page.clock.install({ time: Date.now() });
+  await page.goto(srv.url + '/');
+  await openAgent(page, a);
+  const active = roster(page).getByRole('button', { name: new RegExp('^' + T('roster.filterActive')) });
+  const count = async () => Number(/\d+/.exec(await active.innerText())[0]);
+  const before = await count();
+  assert.match(await row(page, a).innerText(), loose(T('status.quietFor')));
+  await page.clock.fastForward(20 * 60_000);
+  await until(async () => { await page.clock.runFor(1100); return (await row(page, a).innerText()).includes(T('status.noResult')); }, 'the agent to be given up');
+  assert.equal(await count(), before - 1, 'it is no longer counted as active');
+  assert.ok((await agentPane(page).innerText()).includes(T('statusHelp.noResult')), 'the open agent says so too');
+  assert.equal(await agentPane(page).getByRole('button', { name: T('agent.followLive') }).count(), 0, 'nothing left to follow');
+  await close();
+});
+
 test('a row that is written in two halves shows up once, whole, without an error', { skip }, async () => {
   const { fx, page, close } = await watch('torn', 'torn');
   await steps(page).getByText('The first sum is 300 euros.').waitFor();

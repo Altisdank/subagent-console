@@ -59,7 +59,7 @@
     "completed": "Finished and handed over its final report.",
     "failed": "Something went wrong and it could not finish.",
     "killed": "Someone stopped it before it was finished.",
-    "noResult": "Ended without leaving a result.",
+    "noResult": "Went silent and never left a result.",
     "noLog": "It started, but there is no log to read."
   },
   "roster": {
@@ -107,7 +107,7 @@
     "internalShow_other": "Show {n} background helpers",
     "internalHide": "Hide background helpers",
     "internalNote": "Claude Code sometimes starts small subagents of its own, for example to shorten a long conversation.",
-    "nowNoResult": "Ended without leaving a result.",
+    "nowNoResult": "Went silent and never left a result.",
     "nowDone": "Finished {time}.",
     "internalTag": "Helper"
   },

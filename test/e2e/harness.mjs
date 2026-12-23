@@ -121,11 +121,12 @@ export const agentPane = (page) => page.getByRole('main');
 export const row = (page, a) => (a.id ? roster(page).locator(`[data-agent="${a.id}"]`) : roster(page).locator('[data-agent]').filter({ hasText: a.description || a })).first();
 export async function showAll(page) {
   const more = roster(page).getByRole('button', { name: new RegExp([T('roster.showAllAgents'), T('roster.showMore_other')].map((s) => '^' + s.replace('{n}', '\\d+') + '$').join('|')) });
-  for (let i = 0; i < 20 && (await more.count()); i++) { await more.first().click(); await wait(80); } // the list is redrawn in the next frame
+  for (let i = 0; i < 20 && (await more.count()); i++) { await more.first().click({ timeout: 1500 }).catch(() => {}); await wait(80); } // the list is redrawn in the next frame
 }
 export const title = (page, a) => agentPane(page).getByRole('heading', { name: a.description || a, exact: true }).first();
 export async function openAgent(page, a) {
   await roster(page).locator('[data-agent]').first().waitFor();
+  await row(page, a).waitFor({ timeout: 800 }).catch(() => {}); // another conversation may still be on its way in
   if (!(await row(page, a).count())) await showAll(page);
   await row(page, a).click();
   await title(page, a).waitFor();

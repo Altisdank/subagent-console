@@ -194,9 +194,10 @@ function diffView(step) {
 }
 const errorText = (text) => text.replace(/<\/?tool_use_error>/g, '');
 /** The line of a failed step that says what went wrong; output before it is only noise. */
-function errorLine(text) {
+export function errorLine(text) {
   const lines = clean(errorText(text)).split('\n').map((l) => l.trim()).filter((l) => l && !/^exit code \d+$/i.test(l));
-  const hit = lines.slice(0, 400).find((l) => /\b(error|errors|fail(ed|ure)?|exception|timed out|timeout|not found|no such|cannot|can't|denied|refused|does not exist|invalid|rejected)\b/i.test(l));
+  const none = /\b(?:errors?|fail(?:ed|ures?)?)\W{0,3}0\b|\b(?:0|no) (?:errors?|fail(?:ed|ures?)?)\b/i; // "# fail 0" is good news
+  const hit = lines.slice(0, 400).find((l) => !none.test(l) && /\b(\w*error|errors|fail(ed|ure)?|exception|timed out|timeout|not found|no such|cannot|can't|denied|refused|does not exist|invalid|rejected)\b/i.test(l));
   return firstLine(hit || lines[0] || '', 220);
 }
 

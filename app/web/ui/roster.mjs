@@ -292,6 +292,8 @@ export function tickRoster() {
   const s = session();
   if (!s) return;
   const rows = [...R.mainrow.children, ...R.list.children];
+  // silence changes a state too, also from "active" to "given up", and no message says so
+  if (rows.some((li) => parts.has(li) && !li.classList.contains('is-' + markOf(parts.get(li).a)))) { dirty('roster', 'chrome'); return; }
   if (!rows.some((li) => parts.has(li) && isActive(parts.get(li).a))) return;
   if (++ticks % 5 === 0 && span && span.live) { span.to = now(); drawAxis(); for (const li of rows) paintRow(li); }
   let changed = false;
@@ -299,7 +301,7 @@ export function tickRoster() {
     const p = parts.get(li);
     if (!p || !isActive(p.a)) continue;
     paintRow(li);
-    if (p.word.textContent !== wordOf(p.a) || !li.classList.contains('is-' + markOf(p.a))) changed = true;
+    if (p.word.textContent !== wordOf(p.a)) changed = true;
   }
   if (changed) dirty('roster');
 }

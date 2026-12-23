@@ -125,7 +125,8 @@ function jsonObject(u8) {
 const stampOf = (f) => (f ? f.size + ':' + f.mtimeMs : '');
 
 /** Text of an event that search looks at. */
-export const searchText = (ev) => (ev.kind === 'tool_call' ? JSON.stringify(ev.input) : typeof ev.text === 'string' ? ev.text : '');
+const inputText = (v) => { try { return JSON.stringify(v) || ''; } catch { return ''; } }; // nested too deeply
+export const searchText = (ev) => (ev.kind === 'tool_call' ? inputText(ev.input) : typeof ev.text === 'string' ? ev.text : '');
 
 /** One search hit, or null when the event does not contain `needle` (lower case). */
 export function searchHit(agentId, ev, needle) {

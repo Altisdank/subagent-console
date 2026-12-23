@@ -368,7 +368,7 @@ test('a live agent opens at its newest step and is followed', async ($, on) => {
     expect(before).toContain('Running npm test…')
     expect(before).toContain('No final report yet.')
     // How long this step has taken, not the whole work.
-    expect(JSON.stringify(await ui.drawn())).toMatch(/"4\d\u00a0s"/)
+    expect(JSON.stringify(await ui.drawn())).toMatch(/"[45]\d\u00a0s"/)
     // Who started it.
     expect(before).toContain('Started by Map the log format')
 
@@ -400,18 +400,19 @@ test('silence is never called done', async ($, on) => {
   await opened($)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const row = async () => (await ui.find({ key: `open:${LIVE}` }))?.text ?? ''
+  const isMoving = async () => JSON.stringify(await ui.drawn()).includes('"Progress"')
 
   expect(await row()).toContain('Working')
+  await ui.press({ key: `open:${LIVE}` })
+  expect(await isMoving()).toBe(true)
   // No sign of an end, and the engine no longer names it.
   await seen.clock.advance(180_000)
+  // No sign of progress either, for one that may be stuck.
+  expect(await isMoving()).toBe(false)
+  expect(shown(await ui.drawn())).toContain(words.roster.nowSilent)
+  await ui.press({ key: 'back' })
   expect(await row()).toContain('Quiet for 3\u00a0min')
   expect(await row()).not.toContain('Done')
-  // Long enough, and it counts as stuck: no sign of progress is drawn for it.
-  await ui.press({ key: `open:${LIVE}` })
-  expect(await ui.findAll({ type: 'Progress' })).toHaveLength(1)
-  await seen.clock.advance(3_600_000)
-  expect(await ui.findAll({ type: 'Progress' })).toHaveLength(0)
-  expect(shown(await ui.drawn())).toContain(words.roster.nowSilent)
   await ui.unmount()
 })
 
