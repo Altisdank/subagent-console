@@ -89,6 +89,12 @@ export function newerSession() {
   const top = isLive() ? newestSession() : null;
   return cur && top && top.id !== cur.id && runningCount(top) > 0 && busyCount(cur) === 0 ? top : null;
 }
+/** An open conversation without subagents holds nothing to read: the newer one that has them takes its place. */
+export function nextSession() {
+  const cur = session();
+  const top = isLive() ? newestSession() : null;
+  return cur && top && top.id !== cur.id && agentCount(cur) === 0 && agentCount(top) > 0 && (top.lastActivityAt || 0) > (cur.lastActivityAt || 0) ? top : null;
+}
 /** The agent to open first on a wide screen: one that works right now, else the last one that finished. */
 export function firstAgent(s) {
   const list = realAgents(s);
@@ -213,12 +219,13 @@ export function patchAgent(a) {
   if (!s) { reloadTreeSoon(); return; }
   if (a.kind === 'main') s.main = a;
   else {
-    if (!s.agents) { if (s.id === S.sessionId) reloadTreeSoon(); return; }
+    const firstOne = s.id !== S.sessionId && !a.internal && agentCount(s) === 0; // the open conversation may have to give way
+    if (!s.agents) { if (s.id === S.sessionId || firstOne) reloadTreeSoon(); return; }
     const i = s.agents.findIndex((x) => x.id === a.id);
     if (i >= 0) s.agents[i] = a;
     else {
       s.agents.push(a);
-      if (a.workflow) reloadTreeSoon(); // the run's name and agent list come with the tree
+      if (a.workflow || firstOne) reloadTreeSoon(); // the run's name and agent list come with the tree
     }
   }
   if ((a.lastActivityAt || 0) > (s.lastActivityAt || 0)) s.lastActivityAt = a.lastActivityAt;

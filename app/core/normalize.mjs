@@ -129,6 +129,7 @@ export function classifyHead(h) {
   if (out.lk === LK.ATTACHMENT) {
     const i = h.indexOf(P_ATT_OBJ);
     if (i !== -1) out.attType = strAfter(h, '"type":"', i + P_ATT_OBJ.length - 1);
+    if (out.attType === 'queued_command') out.sure = false; // something said while the agent was busy: read it all
   } else if (out.lk === LK.ASSISTANT) {
     out.msgId = strAfter(h, '"id":"msg_', 0);
     if (out.msgId !== null) out.msgId = 'msg_' + out.msgId;
@@ -661,7 +662,7 @@ export function createStats() {
     spawned: [], // tool_use ids of Agent/Task/Workflow calls made by this agent (parent links)
     spawnCalls: [], // { id, tool, description, type, prompt } for the same calls
     spawnResults: [], // { id, agentId, runId, status, ok, denied, ts } once such a call has returned
-    openCalls: [], // tool calls without a result yet
+    handedBack: [], commanded: false, openCalls: [], // tool calls without a result yet
     last: null, // { kind, tool?, summary?, ts } - "what is it doing right now"
     // Where the conversation stands, decided from its newest rows (a finished agent can be continued):
     done: false, // a report tool was called / final text with end_turn
@@ -708,13 +709,13 @@ function seeUsage(st, msgId, u) {
 // exact path (events) and the window path (raw bytes) call them, so the two cannot drift apart.
 function onAsked(st, ts, kind) { // something was said to the agent: a new turn begins
   if (st.done || st.interrupted || st.failed) st.reopened = true;
-  st.done = false; st.interrupted = false; st.failed = false; st.error = null; st.cut = false;
+  st.done = false; st.interrupted = false; st.failed = false; st.error = null; st.cut = false; st.commanded = false;
   st.openCalls = [];
   st.last = { kind, ts };
 }
 function onAnswer(st, ts) { // any row the model wrote
   seeTs(st, ts, 'a');
-  st.interrupted = false; st.failed = false; st.error = null; st.cut = false;
+  st.interrupted = false; st.failed = false; st.error = null; st.cut = false; st.commanded = false;
 }
 function onThinking(st, ts, ms, words) {
   onAnswer(st, ts);
@@ -761,10 +762,21 @@ const flat160 = (s) => clipStr(s.slice(0, 600).replace(/\s+/g, ' ').trim(), 160)
 /** Two texts that start alike: how an old agent without meta.json is matched to the call that made it. */
 export const promptKey = flat160;
 
+/**
+ * After a hand-back the same task also sends one plain "finished" notice, and Claude has nothing more to answer.
+ * Remembers the hand-backs; true for the notice that belongs to one of them.
+ */
+function alreadyAnswered(st, e) {
+  if (e.subtype === 'agent_report' && e.agentId && !st.handedBack.includes(e.agentId)) st.handedBack.push(e.agentId);
+  const i = e.subtype === 'task_notification' ? st.handedBack.indexOf(e.notification.taskId) : -1;
+  if (i >= 0) st.handedBack.splice(i, 1);
+  return i >= 0;
+}
+
 /** Fold already-normalised events into stats (used by the exact path and by the browser). */
 export function addEventsToStats(st, events) {
   for (const e of events) {
-    if (e.queued) { st.attachments++; continue; } // carried by an attachment row; its timestamp is old
+    if (e.queued) { st.attachments++; alreadyAnswered(st, e); continue; } // carried by an attachment row; its timestamp is old
     switch (e.kind) {
       case 'prompt':
         seeTs(st, e.ts, 'p'); st.prompts++; onAsked(st, e.ts, 'prompt');
@@ -794,9 +806,18 @@ export function addEventsToStats(st, events) {
         break;
       case 'system':
         if (e.subtype === 'attachment') st.attachments++;
-        else if (e.subtype === 'task_notification' || e.subtype === 'agent_report' || e.subtype === 'agent_message') onAsked(st, e.ts, 'message');
+        else if (e.subtype === 'task_notification') {
+          if (!alreadyAnswered(st, e)) onAsked(st, e.ts, 'message');
+        } else if (e.subtype === 'agent_report' || e.subtype === 'agent_message') {
+          alreadyAnswered(st, e);
+          onAsked(st, e.ts, 'message');
+        }
         else if (e.subtype === 'synthetic') st.done = true; // "No response requested."
-        else if (e.subtype === 'command' && st.command === null && e.text) st.command = flat160(e.text);
+        else if (e.subtype === 'command' && e.text && !/^\/clear(\s|$)/.test(e.text)) {
+          st.commanded = true;
+          if (st.command === null) st.command = flat160(e.text);
+        } else if (e.subtype === 'command_output') st.commanded = false; // Claude Code answered it itself
+        else if (e.subtype === 'reminder' && st.commanded) onAsked(st, e.ts, 'prompt'); // what the command asks Claude to do
         break;
       default: break;
     }
@@ -917,6 +938,8 @@ export function agentState(a, ctx, now) {
 
   if (st.failed) return over('failed');
   if (st.interrupted) return over('stopped');
+  // nothing asked yet: a conversation just opened, or only commands such as /clear
+  if (a.kind === 'main' && !st.last && !st.firstPrompt) return over('idle');
   if (a.kind === 'main') return st.done || !alive ? over('idle') : { status: 'running', phase, quietMs };
   if (st.done) return over('completed');
   if (!st.reopened) {
@@ -958,7 +981,7 @@ export function agentSummary(a, ctx, now) {
     id: a.key, sessionId: a.sessionId, agentId: a.agentId, kind: a.kind,
     parentId: main ? null : c.parentId === undefined ? a.sessionId + '.main' : c.parentId,
     internal: isInternalAgent(a, c.callId),
-    description: R(main ? st.userTitle || st.aiTitle || st.firstPrompt || st.command || a.sessionId
+    description: R(main ? st.userTitle || st.aiTitle || st.firstPrompt || st.command || 'New conversation'
       : m.description || label || (c.spawn && c.spawn.description) || (typeof m.name === 'string' && m.name) || st.firstPrompt || a.agentId),
     type: m.agentType || (main ? 'main' : (c.spawn && c.spawn.type) || null),
     model: st.model || m.model || null,

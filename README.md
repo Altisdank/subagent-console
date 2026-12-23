@@ -1,16 +1,25 @@
 # Subagent Console for Claude
 
-**See every subagent Claude Code starts, open any one of them, and read all of what it did: its task, every step, its thinking where Claude Code saved it, and its final report.** Live while they work, and afterwards.
+Claude Code can hand parts of a job to helpers, called subagents. **See every subagent Claude Code starts, open any one of them, and read all of what it did: its task, every step, its thinking where Claude Code saved it, and its final report.** Live while they work, and afterwards.
 
-![Subagent Console: all twelve subagents of a conversation to the left, the steps of one of them in the middle, and facts about it to the right](docs/images/overview.png)
+**[Website with a live demo and a short film](https://altisdank.github.io/subagent-console/)** · [Start on Windows](#start-it-on-windows-in-one-minute) · [Mac and Linux](#macos-and-linux) · [Inside Claude Code](#inside-claude-code) · [Questions](https://github.com/Altisdank/subagent-console/issues)
 
-**Start it on Windows:** open PowerShell and paste this line. The console opens in a window of its own, beside Claude.
+[![Five subagents start in Claude Code and show up in Subagent Console beside it](docs/images/film.gif)](https://altisdank.github.io/subagent-console/#film)
 
-```powershell
-irm https://raw.githubusercontent.com/Altisdank/subagent-console/main/install.ps1 | iex
-```
+## Start it on Windows in one minute
 
-On macOS or Linux, or to have it inside Claude Code: see [Get started](#get-started).
+1. **Open PowerShell:** press the `Windows` key, type `powershell` and press `Enter`.
+2. **Paste this line** and press `Enter`:
+
+   ```powershell
+   irm https://raw.githubusercontent.com/Altisdank/subagent-console/main/install.ps1 | iex
+   ```
+
+3. **Use Claude Code as usual.** The console opens in a window of its own, beside Claude. As soon as Claude starts a subagent, it shows up there.
+
+Nothing to sign in to, and no administrator rights, Git or Node.js needed. On macOS or Linux, or to have it inside Claude Code: see [Get started](#get-started).
+
+It shows the Claude Code sessions that run on this computer, not cloud sessions. More about that under [Where does it work?](#where-does-it-work)
 
 - **Free and open source** (MIT). An independent community tool, not affiliated with Anthropic.
 - **Read-only and private.** It reads the logs Claude Code already keeps on your computer. Nothing is uploaded.
@@ -18,9 +27,11 @@ On macOS or Linux, or to have it inside Claude Code: see [Get started](#get-star
 
 ## What you see
 
+![Subagent Console: all twelve subagents of a conversation to the left, the steps of one of them in the middle, and facts about it to the right](docs/images/overview.png)
+
 - **All subagents of a conversation in one list:** who is working, who is done, who failed and who has gone quiet. Subagents started by other subagents, and those in workflows, are there too.
 - **One subagent from start to finish:** the task it was given, what it wrote, every command and file change with the result, and the report it handed back.
-- **Earlier conversations** in all your projects, for as long as Claude Code keeps the logs.
+- **Every conversation, in one menu.** Click the name at the top to switch between them. Earlier ones are there for as long as Claude Code keeps the logs.
 
 | At work | Done |
 | --- | --- |
@@ -30,7 +41,7 @@ On macOS or Linux, or to have it inside Claude Code: see [Get started](#get-star
 
 ### Windows
 
-Paste the line above in PowerShell. No administrator rights, no Git and no Node.js needed. It
+[Paste the line above in PowerShell.](#start-it-on-windows-in-one-minute) It
 
 1. downloads Subagent Console from this page and unpacks it in `%LOCALAPPDATA%\subagent-console`
 2. puts the shortcut **Subagent Console for Claude** on your desktop and in the Start menu
@@ -39,8 +50,11 @@ Paste the line above in PowerShell. No administrator rights, no Git and no Node.
 After that:
 
 - **Start it again:** use the shortcut.
-- **Stop it:** close the window. The rest stops by itself.
-- **Rather have it in your browser?** The address is normally `http://127.0.0.1:4477`. Start it with `-Tab` to always open a browser tab instead.
+- **Stop it:** close the window. The rest stops by itself. If you started it with `-Tab` or `-Lan`, close the PowerShell window you started it from instead.
+- **Rather have it in your browser?** The address is normally `http://127.0.0.1:4477`. To open a browser tab from the start, use this line in PowerShell:
+  ```powershell
+  & "$env:LOCALAPPDATA\subagent-console\Start-Subagent-Console.cmd" -Tab
+  ```
 - **Update it:** stop it, then paste the same line again.
 - **Remove it:** stop it, then paste the line below. It removes the folder and the shortcuts, never your Claude Code logs.
 
@@ -60,14 +74,14 @@ With Node.js 18.3 or newer and Git (this works on Windows too):
 npx github:Altisdank/subagent-console
 ```
 
-Add `--help` to see every option.
+To stop it, close the window. If it opened in your browser, or you used `--tab` or `--lan`, press `Ctrl` + `C` in the terminal instead. Add `--help` to see every option.
 
 ### Without installing anything
 
 Download the ZIP (**Code > Download ZIP**) and unpack it. Then
 
 - on Windows, double-click `Start-Subagent-Console.cmd` (Windows may first ask whether you trust a downloaded file), or
-- on any computer, open `app/web/standalone.html` in Chrome or Edge and choose your `.claude` folder. This way you see everything up to now. Choose the folder again to see what is new.
+- on any computer, open `app/web/standalone.html` in Chrome or Edge and choose your `.claude` folder. It is `C:\Users\<your name>\.claude` on Windows and `~/.claude` on macOS and Linux. This way you see everything up to now. Choose the folder again to see what is new.
 
 ### Inside Claude Code
 
@@ -97,7 +111,7 @@ There are three ways to look, and they show the same subagents and steps:
 
 - **The pane** opens inside Claude Code, beside the chat. It comes with the plugin.
 - **The page** opens in a window of its own, so you can have it beside Claude or on a second screen. It works in any browser too.
-- **A saved page** is one HTML file with everything up to that moment. It opens in any browser, also without internet, and does not update.
+- **A saved page** is one HTML file with everything up to that moment. It opens in any browser, also without internet, and does not update. [How to save one](#good-to-know)
 
 ✅ tested · 🟡 should work, not tested yet · ❓ unknown · ❌ does not work
 
@@ -109,9 +123,15 @@ There are three ways to look, and they show the same subagents and steps:
 | **Claude desktop app**, cloud session | 🟡 it loads there, but the app may not show panes in every session | ❌ the logs are in the cloud, not on your computer | 🟡 Claude hands it to you in the chat |
 | **claude.ai/code in a browser**, cloud session | ❓ | ❌ same reason | 🟡 |
 | **Claude app on your phone** | ❓ do not count on it | ❌ but see below | 🟡 tested at phone size, not on a real phone |
-| **VS Code** | 🟡 extension 2.1.299 or newer | 🟡 | 🟡 |
+| **VS Code** | 🟡 | 🟡 | 🟡 |
 
-**On your phone,** for a session on your computer: start the page with `--lan` (`-Lan` on Windows, needs Node.js) and open the address it shows, on the same Wi-Fi. The address holds an access code. Do this only on a network you trust.
+**On your phone,** you can follow a session that runs on your computer. On Windows, paste this in PowerShell (needs Node.js):
+
+```powershell
+& "$env:LOCALAPPDATA\subagent-console\Start-Subagent-Console.cmd" -Lan
+```
+
+On macOS and Linux, run `npx github:Altisdank/subagent-console --lan`. Then open the address it shows for the phone, on the same Wi-Fi. The address holds an access code. Do this only on a network you trust.
 
 <img src="docs/images/phone.png" width="640" alt="The list of subagents and one subagent at work, at phone size">
 
@@ -123,7 +143,7 @@ Normally Claude Code saves only **how long** a subagent thought, not what. The c
 & "$env:LOCALAPPDATA\subagent-console\Start-Subagent-Console.cmd" -EnableThinking
 ```
 
-It tells you what it will change, asks first, and keeps a copy of the old file. Or add it yourself to `settings.json` in your `.claude` folder:
+It tells you what it will change, asks first, and keeps a copy of the old file. Or add these two settings yourself to `settings.json` in your `.claude` folder (`C:\Users\<your name>\.claude` on Windows, `~/.claude` on macOS and Linux):
 
 ```json
 {
@@ -146,7 +166,11 @@ It tells you what it will change, asks first, and keeps a copy of the old file. 
 
 - It shows, it does not steer. You stop or redirect subagents in Claude Code as usual.
 - A step appears when Claude Code has written it to the log, not word by word.
-- Claude Code normally deletes logs from the terminal after 30 days. Save a page if you want to keep something.
+- Claude Code normally deletes logs from the terminal after 30 days. To keep the latest conversation, save it as a page. This needs Node.js. On Windows, after installing, paste this in PowerShell:
+  ```powershell
+  node "$env:LOCALAPPDATA\subagent-console\app\cli.mjs" --export subagents.html
+  ```
+  With npx: `npx github:Altisdank/subagent-console --export subagents.html`. Both say where the file is.
 - The log format belongs to Claude Code and can change. After a Claude Code update, something may be missing here until Subagent Console is updated too.
 - In a very long conversation, a saved page leaves out the oldest steps or shortens long results. It says where.
 
@@ -154,6 +178,7 @@ It tells you what it will change, asks first, and keeps a copy of the old file. 
 
 | Problem | Try this |
 | --- | --- |
+| Nothing opens | On Windows, look in the taskbar for a minimized window called **Subagent Console for Claude**. It says what went wrong, or shows the address to open in your browser. On macOS and Linux, look in the terminal. |
 | It finds no Claude Code logs | Use Claude Code once on this computer. If the logs are elsewhere, point to the folder with `--root <folder>` (`-ClaudeDir <folder>` on Windows). |
 | The page says it lost contact | The console was stopped. Start it again with the shortcut. |
 | Updating says a folder could not be replaced | Close the Subagent Console window first, then paste the line again. |

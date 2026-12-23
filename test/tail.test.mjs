@@ -470,6 +470,79 @@ test('a workflow agent that was cut off and started again: the first attempt is 
   assert.notEqual(status('second'), 'stopped');
 });
 
+test('a conversation where nothing was asked yet is at rest and has a name', async () => {
+  const t = setup();
+  const main = path.join(path.dirname(t.sub), '..', 'bbbbbbbb-1111-4222-8333-444444444444.jsonl');
+  fs.writeFileSync(main, row({ type: 'permission-mode', permissionMode: 'default', sessionId: 'x' }) + '\n' + row({ type: 'system', subtype: 'local_command', content: '', uuid: uuid(), timestamp: new Date().toISOString() }) + '\n');
+  t.index.rescan();
+  const a = [...t.index.agents.values()].find((x) => x.kind === 'main' && x.sessionId.startsWith('bbbbbbbb'));
+  await t.index.ensureScanned(a);
+  const s = t.index.summary(a);
+  assert.deepEqual([s.status, s.description], ['idle', 'New conversation']);
+});
+
+test('the plain "finished" notice after a hand-back does not wake a conversation that already answered', async () => {
+  const t = setup();
+  const main = path.join(path.dirname(t.sub), '..', 'cccccccc-1111-4222-8333-444444444444.jsonl');
+  const at = (s) => new Date(Date.now() - 60000 + s * 1000).toISOString();
+  const said = (s, content, extra) => row({ type: 'user', uuid: uuid(), timestamp: at(s), message: { role: 'user', content }, ...extra });
+  const answer = (s, text) => row({ type: 'assistant', uuid: uuid(), timestamp: at(s), message: { id: 'm' + s, role: 'assistant', model: 'm', stop_reason: 'end_turn', content: [{ type: 'text', text }] } });
+  const notice = (s, id) => said(s, '<task-notification>\n<task-id>' + id + '</task-id>\n<status>completed</status>\n<summary>Agent finished</summary>\n</task-notification>', { origin: { kind: 'task-notification' } });
+  const handBack = said(3, 'Another Claude session sent a message:\n<agent-message from="a1">The report</agent-message>', { isMeta: true, origin: { kind: 'peer', from: 'a1', handback: true, handbackReportText: 'The report' } });
+  const status = async (text) => {
+    fs.writeFileSync(main, text);
+    t.index.rescan();
+    const a = [...t.index.agents.values()].find((x) => x.kind === 'main' && x.sessionId.startsWith('cccccccc'));
+    await t.index.ensureScanned(a);
+    return t.index.summary(a).status;
+  };
+  const start = said(1, 'Check the code') + '\n' + answer(2, 'I started an agent.') + '\n';
+  assert.equal(await status(start + handBack + '\n' + answer(4, 'All done.') + '\n' + notice(5, 'a1') + '\n'), 'idle');
+  // without a hand-back the notice is what Claude answers, so the conversation is at work
+  assert.equal(await status(start + notice(5, 'b2') + '\n'), 'running');
+});
+
+/** A main conversation with exactly these rows: what the list says about it. */
+function conversation(t) {
+  const main = path.join(path.dirname(t.sub), '..', 'dddddddd-1111-4222-8333-444444444444.jsonl');
+  const at = (s) => new Date(Date.now() - 60000 + s * 1000).toISOString();
+  return {
+    said: (s, content, extra) => row({ type: 'user', uuid: uuid(), timestamp: at(s), message: { role: 'user', content }, ...extra }),
+    answer: (s, text) => row({ type: 'assistant', uuid: uuid(), timestamp: at(s), message: { id: 'm' + s, role: 'assistant', model: 'm', stop_reason: 'end_turn', content: [{ type: 'text', text }] } }),
+    queued: (s, prompt, origin) => row({ type: 'attachment', uuid: uuid(), timestamp: at(s), attachment: { type: 'queued_command', prompt, commandMode: 'task-notification', isMeta: true, origin } }),
+    async summary(...rows) {
+      fs.writeFileSync(main, rows.join('\n') + '\n');
+      t.index.rescan();
+      const a = [...t.index.agents.values()].find((x) => x.kind === 'main' && x.sessionId.startsWith('dddddddd'));
+      await t.index.ensureScanned(a);
+      return t.index.summary(a);
+    },
+  };
+}
+const notice = (id, status = 'completed') => `<task-notification>\n<task-id>${id}</task-id>\n<status>${status}</status>\n<summary>Agent ${status}</summary>\n</task-notification>`;
+const HAND_BACK = { kind: 'peer', from: 'a1', handback: true, handbackReportText: 'The report' };
+const handBackText = 'Another Claude session sent a message:\n<agent-message from="a1">The report</agent-message>';
+
+test('a conversation that begins with a command such as /review is at work as soon as Claude has been asked', async () => {
+  const c = conversation(setup());
+  const command = (s, name) => c.said(s, `<command-message>${name}</command-message>\n<command-name>/${name}</command-name>\n<command-args>12</command-args>`);
+  let s = await c.summary(command(1, 'review'), c.said(1, [{ type: 'text', text: 'Review the change with number 12.' }], { isMeta: true }));
+  assert.deepEqual([s.status, s.description], ['running', '/review 12']);
+  s = await c.summary(command(1, 'theme'), c.said(1, '<local-command-stdout>Theme set</local-command-stdout>'), c.said(2, 'A note from Claude Code', { isMeta: true }));
+  assert.equal(s.status, 'idle', 'this command is answered by Claude Code, not by Claude');
+  s = await c.summary(command(1, 'clear-cache'));
+  assert.equal(s.description, '/clear-cache 12');
+});
+
+test('a hand-back answers for one finished notice only, also when it came while Claude was busy', async () => {
+  const c = conversation(setup());
+  const start = [c.said(1, 'Check the code'), c.answer(2, 'I started an agent.')];
+  const told = (s, id, status) => c.said(s, notice(id, status), { origin: { kind: 'task-notification' } });
+  const handBack = c.said(3, handBackText, { isMeta: true, origin: HAND_BACK });
+  assert.equal((await c.summary(...start, handBack, c.answer(4, 'All done.'), told(5, 'a1'), told(8, 'a1', 'failed'))).status, 'running', 'the agent was continued and failed: Claude answers that');
+  assert.equal((await c.summary(...start, c.queued(3, handBackText, HAND_BACK), c.answer(4, 'All done.'), told(5, 'a1'))).status, 'idle', 'the hand-back was read while Claude was busy');
+});
+
 test('a row nested 25,000 levels deep does not stop the console', async () => {
   const t = setup();
   const deep = '['.repeat(25000) + ']'.repeat(25000);

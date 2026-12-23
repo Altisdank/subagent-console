@@ -5,7 +5,7 @@ import { canReadDrops, folderSourceFromDrop, folderSourceFromInput } from './sou
 import { h } from './ui/dom.mjs';
 import { setCopy, t } from './ui/i18n.mjs';
 import { S, agentById, dirty, dirtyAll, isPhone, painter, prefs, session, tab } from './ui/store.mjs';
-import { codeOf, dropSource, fillSession, firstAgent, loadTree, newestSession, onTree, openAgent, subscribeTree } from './ui/data.mjs';
+import { codeOf, dropSource, fillSession, firstAgent, loadTree, newestSession, nextSession, onTree, openAgent, subscribeTree } from './ui/data.mjs';
 import { mountRoster, drawRoster, tickRoster, moveFocus, focusSelected, rosterScroller, focusAgentSearch, clearAgentSearch } from './ui/roster.mjs';
 import { mountAgent, drawAgent, tickAgent, focusSearch, clearSearch, toggleFailed } from './ui/agentview.mjs';
 import { drawTimeline, readPlace, tickTimeline, toTop } from './ui/timeline.mjs';
@@ -45,6 +45,9 @@ function back() {
   writeRoute();
   requestAnimationFrame(() => { rosterScroller().scrollTop = S.listTop || 0; focusSelected(); });
 }
+let auto = null; // the conversation the page opened by itself. The page never leaves one that somebody chose, by click or by address
+function choose(id) { auto = null; pick(id); }
+function read(id) { auto = null; go(id); }
 async function pick(sessionId, opts) {
   const o = opts || {};
   S.popup = null;
@@ -66,6 +69,7 @@ async function pick(sessionId, opts) {
 function route() {
   const r = readRoute();
   if (!r) return;
+  auto = null;
   if (r.agentId && r.sessionId === S.sessionId && agentById(r.agentId)) go(r.agentId, { quiet: true });
   else if (!r.agentId && r.sessionId === S.sessionId) { setView('list'); dirty('roster'); } else pick(r.sessionId, { agentId: r.agentId, quiet: true });
 }
@@ -75,7 +79,7 @@ function route() {
 function snapshot() {
   const o = S.open;
   const p = o && o.state === 'ready' ? readPlace() : null;
-  return { v: 1, sessionId: S.sessionId, agentId: S.agentId, view: S.view, place: p ? { key: p.key, top: p.top } : null, follow: Boolean(o && o.follow), opened: o ? [...o.opened].slice(0, 200) : [] };
+  return { v: 1, sessionId: S.sessionId, auto: S.sessionId === auto, agentId: S.agentId, view: S.view, place: p ? { key: p.key, top: p.top } : null, follow: Boolean(o && o.follow), opened: o ? [...o.opened].slice(0, 200) : [] };
 }
 function keepPlace() { if (S.phase === 'ready') tab.set('place', snapshot()); }
 
@@ -97,6 +101,8 @@ async function start(source) {
 }
 function settle() {
   if (S.phase === 'ready' && S.sessions.has(S.sessionId)) {
+    const next = S.sessionId === auto && !S.popup ? nextSession() : null;
+    if (next) { auto = next.id; pick(next.id, { replace: true }); return; }
     if (!S.agentId && !isPhone()) { const a = firstAgent(session()); if (a) go(a.id, { replace: true }); }
     return;
   }
@@ -112,6 +118,7 @@ function settle() {
   const r = readRoute();
   const mem = saved && S.sessions.has(saved.sessionId) ? saved : null;
   saved = null;
+  auto = mem ? (mem.auto ? mem.sessionId : null) : r ? null : s.id;
   if (r && (!mem || r.agentId !== mem.agentId)) pick(r.sessionId, { agentId: r.agentId, replace: true });
   else if (mem) pick(mem.sessionId, { agentId: mem.agentId, place: mem.follow ? null : mem.place, opened: mem.opened, stay: isPhone() && mem.view === 'list', replace: true });
   else pick(s.id, { replace: true });
@@ -195,10 +202,10 @@ function build() {
   el.facts = h('aside', { class: 'facts', id: 'facts' });
   el.panes = h('div', { class: 'panes' }, el.roster, el.agent, el.facts);
   el.app.append(el.panes, parts.start);
-  mountRoster(el.roster, { go: (id) => go(id), legend: () => { S.popup = S.popup === 'legend' ? null : 'legend'; dirty('popups', 'roster'); }, pick: (id) => pick(id) });
-  mountAgent(el.agent, { go: (id) => go(id), back });
-  mountFacts(el.facts, { go: (id) => go(id), top: toTop, failed: toggleFailed });
-  mountPicker(parts.picker, { pick: (id) => pick(id), closed: () => { const b = document.getElementById('session-btn'); if (b) b.focus({ preventScroll: true }); } });
+  mountRoster(el.roster, { go: read, legend: () => { S.popup = S.popup === 'legend' ? null : 'legend'; dirty('popups', 'roster'); }, pick: choose });
+  mountAgent(el.agent, { go: read, back });
+  mountFacts(el.facts, { go: read, top: toTop, failed: toggleFailed });
+  mountPicker(parts.picker, { pick: choose, closed: () => { const b = document.getElementById('session-btn'); if (b) b.focus({ preventScroll: true }); } });
 
   painter('chrome', () => { drawChrome(); el.roster.setAttribute('aria-label', t('a11y.roster')); el.facts.setAttribute('aria-label', t('a11y.facts')); el.panes.hidden = S.phase !== 'ready'; });
   painter('screens', drawScreens);

@@ -163,7 +163,7 @@ test('the example conversation for the README reads cleanly', async () => {
   const demo = generate({ out: tempDir(), sets: ['demo'] });
   const ix = await open(demo.projects);
   const shown = ix.session(demo.manifest.sessions.demo.id, demo.manifest.now);
-  assert.equal(shown.title, 'Cancellation with refund');
+  assert.equal(shown.title, 'Let guests cancel a booking');
   assert.deepEqual(shown.counts, { agents: 12, running: 6, completed: 4, stopped: 1, failed: 1, stalled: 0, internal: 0 });
   assert.equal(shown.agents.filter((x) => x.quietMs > 60_000 && x.status === 'running').length, 2, 'two of them have been quiet for a while');
   assert.equal(shown.agents.filter((x) => x.depth === 2).length, 2, 'one agent has two helpers');

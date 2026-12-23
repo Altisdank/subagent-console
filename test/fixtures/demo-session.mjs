@@ -152,7 +152,7 @@ function demoAgents() {
     steps: [
       ['14:24:56', think('', 6000)],
       ['14:24:58', say('I will read the plan first. Then a subagent can check the date rules while I start with the database.')],
-      ['14:25:01', read('docs/cancellation-plan.md', '# Plan: cancellation with refund\n\n1. A guest can cancel until the day of arrival.\n2. The refund depends on how early they cancel.\n3. The guest gets a mail that says how much and when.')],
+      ['14:25:01', read('docs/cancellation-plan.md', '# Plan: let guests cancel a booking\n\n1. A guest can cancel until the day of arrival.\n2. The refund depends on how early they cancel.\n3. The guest gets a mail that says how much and when.')],
       ['14:26:08', spawn('demo-tests', { desc: 'Write tests for cancelling', prompt: 'Write tests for the new cancellation flow in `tests/cancel.test.js`.', background: true })],
       ['14:26:10', spawn('demo-dates', { desc: 'Check the date rules', type: 'Explore', prompt: 'Find out which rules apply to how late a guest can cancel.', out: 'Cancelling is free until seven days before arrival. After that, half of the amount is paid back.', secs: 156 })],
       ['14:28:59', think('Seven days is a hard line, so the comparison has to use whole days and not hours. A guest who cancels at 23:00 seven days before should still get everything back.', 9000)],
@@ -225,7 +225,7 @@ function demoAgents() {
 
 export function demoSessions(session) {
   session('demo', {
-    cwd, minutesAgo: ago(START), endsSecondsAgo: 18, aiTitle: 'Cancellation with refund',
+    cwd, minutesAgo: ago(START), endsSecondsAgo: 18, aiTitle: 'Let guests cancel a booking',
     title: 'Guests should be able to cancel a booking and get their money back. Use subagents where it helps.',
     opening: [think('Several independent questions here: how bookings are stored, how payments work and what the payment service allows. Subagents can look into them side by side.', 3200), say('I will send out a few subagents to map the code first. Then we build.')],
     ending: [say('The map is done and the cancellation flow is being written. One subagent went wrong: the test suite got stuck on the payment tests. I will run it again when the flow is finished.')],

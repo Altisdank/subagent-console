@@ -356,7 +356,7 @@
     "noConversationsTitle": "Nothing here yet",
     "noConversationsBody": "When Claude Code starts a subagent, it shows up here by itself.",
     "noSubagentsTitle": "No subagents in this conversation",
-    "noSubagentsBody": "Claude did everything itself this time.",
+    "noSubagentsBody": "As soon as Claude starts one, it shows up here.",
     "noSelectionTitle": "Pick a subagent",
     "noSelectionBody": "Pick a subagent in the list to see what it is doing, step by step.",
     "noMatchTitle": "No subagents here right now",

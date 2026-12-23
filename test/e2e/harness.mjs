@@ -15,7 +15,7 @@ const CLI = path.join(ROOT, 'app', 'cli.mjs');
 
 let playwright = null;
 let why = '';
-try { playwright = createRequire(import.meta.url)('playwright'); } catch (e) { why = 'Playwright is not available: ' + String(e.message).spliT('\n')[0]; }
+try { playwright = createRequire(import.meta.url)('playwright'); } catch (e) { why = 'Playwright is not available: ' + String(e.message).split('\n')[0]; }
 if (!playwright && process.env.SC_REQUIRE_E2E === '1') throw new Error(why);
 export const skip = playwright ? false : why;
 export const devices = playwright ? playwright.devices : {};
@@ -84,7 +84,7 @@ export const loose = (s) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').
  * and requests to any other place than the console itself.
  */
 export async function openPage(browser, url, { size = { width: 1440, height: 900 }, hash = '', go = true, ...ctx } = {}) {
-  const context = await browser.newContext({ viewport: size, locale: 'en-GB', timezoneId: 'Europe/Stockholm', colorScheme: 'dark', ...ctx });
+  const context = await browser.newContext({ viewport: size, locale: 'en-GB', timezoneId: 'Europe/Paris', colorScheme: 'dark', ...ctx });
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   const seen = { errors: [], outside: [], xss: [], dialogs: [], popups: [], csp: [] };

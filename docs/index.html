@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subagent Console for Claude: see what every subagent is doing</title>
+<meta name="description" content="Claude Code can hand parts of a job to helpers, called subagents. Subagent Console shows you what every one of them is doing, step by step. Free, open source and private.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0F0D0B">
+<link rel="canonical" href="https://altisdank.github.io/subagent-console/">
+<link rel="icon" type="image/png" sizes="64x64" href="images/icon-64.png">
+<link rel="apple-touch-icon" href="images/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Subagent Console for Claude">
+<meta property="og:title" content="Subagent Console for Claude">
+<meta property="og:description" content="See what every Claude Code subagent is doing, step by step: its task, its steps, its thoughts and its final report. Free, open source and private.">
+<meta property="og:url" content="https://altisdank.github.io/subagent-console/">
+<meta property="og:image" content="https://altisdank.github.io/subagent-console/images/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The console: a list of subagents to the left, and the steps of one of them to the right.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Subagent Console for Claude">
+<meta name="twitter:description" content="See what every Claude Code subagent is doing, step by step.">
+<meta name="twitter:image" content="https://altisdank.github.io/subagent-console/images/social.png">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+<noscript><style>[data-copy] { display: none !important; }</style></noscript>
+</head>
+<body>
+<!-- Every command and every claim on this page comes from README.md. Change them there first.
+     Pictures: node docs/screenshots.mjs. The demo page: see the top of that file. -->
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="wrap top">
+  <a class="brand" href="./" aria-label="Subagent Console, start page">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle class="lit" cx="3.6" cy="4.7" r="2.2"/><rect x="8" y="3.5" width="10" height="2.4" rx="1.2"/><circle class="dim" cx="3.6" cy="10" r="1.4"/><rect class="dim" x="8" y="8.8" width="10" height="2.4" rx="1.2"/><circle class="dim" cx="3.6" cy="15.3" r="1.4"/><rect class="dim" x="8" y="14.1" width="7" height="2.4" rx="1.2"/></svg>
+  </a>
+  <nav aria-label="On this page">
+    <a class="keep" href="#start">How to start</a>
+    <a href="#see">What you see</a>
+    <a href="#demo">Demo</a>
+    <a href="#questions">Questions</a>
+    <a class="keep" href="https://github.com/Altisdank/subagent-console">GitHub</a>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1">
+
+<section class="wrap hero">
+  <h1>Subagent Console <span>for Claude</span></h1>
+  <div class="hero__text">
+    <div>
+      <p class="hero__lead">Claude Code can hand parts of a job to helpers, called subagents. This shows you what every one of them is doing, step by step.</p>
+      <p class="hero__more"><a class="btn" href="#demo">Try the demo</a> <a class="btn" href="https://github.com/Altisdank/subagent-console">See it on GitHub</a></p>
+    </div>
+    <div class="hero__start">
+      <p><b>Start it on Windows:</b> open PowerShell, paste this line and press Enter.</p>
+      <div class="line"><code id="line-hero">irm <span>https://raw.githubusercontent.com/</span><wbr>Altisdank/<wbr><span>subagent-console/main/install.ps1</span> | iex</code><button class="btn btn--solid" type="button" data-copy="line-hero">Copy</button></div>
+      <p class="quiet small">Free. Nothing to sign in to. It shows sessions that run on your computer, not <a href="#where">cloud sessions</a>. <a href="#start-windows">Show me how</a>, or <a href="#start-mac">I have a Mac or Linux</a>. <span class="hero__phone">On your phone now? Open this page on your computer and copy the line there.</span></p>
+    </div>
+  </div>
+  <a class="hero__picture" href="demo/index.html#agent-6242c788-a9b822a39e72b28b5">
+    <picture>
+      <source media="(max-width: 559px)" srcset="images/site-phone.png" width="780" height="1280">
+      <source media="(max-width: 1099px)" srcset="images/site-tablet.png" width="1800" height="1520">
+      <img class="window" src="images/at-work.png" width="2880" height="1800" alt="Subagent Console. To the left a list of twelve subagents: some at work, some done, one failed. Next to it everything one of them has done so far, with the time of each step. The picture opens the demo.">
+    </picture>
+  </a>
+</section>
+
+<!-- ======================================================================
+     THE FILM. Add these two files and it shows up here by itself:
+       docs/media/subagent-console.mp4   16:9
+       docs/media/poster.jpg             16:9, the picture before it starts
+     Until then site.js hides this part.
+     What is said in the film: docs/media/subagent-console.vtt
+     ====================================================================== -->
+<section class="wrap part film" id="film" aria-labelledby="film-title">
+  <h2 id="film-title">Watch it at work</h2>
+  <video controls playsinline preload="metadata" width="1920" height="1080" poster="media/poster.jpg" aria-labelledby="film-title">
+    <source src="media/subagent-console.mp4" type="video/mp4">
+    <track kind="captions" srclang="en" label="English" src="media/subagent-console.vtt">
+  </video>
+  <p class="quiet small film__note">The trip and the train company are made up. The five subagents are real: this is Claude Code at work, filmed together with the console. Some waiting is cut out. Claude wrote the refund request but sent nothing. That part is yours.</p>
+</section>
+
+<section class="wrap part" id="start" aria-labelledby="start-title">
+  <div class="start">
+    <div data-tabs>
+      <h2 id="start-title">How to start</h2>
+      <div class="tabs" role="tablist" aria-labelledby="start-title" hidden>
+        <button type="button" role="tab" id="tab-windows" aria-controls="start-windows">Windows</button>
+        <button type="button" role="tab" id="tab-mac" aria-controls="start-mac">Mac or Linux</button>
+        <button type="button" role="tab" id="tab-plugin" aria-controls="start-plugin">Inside Claude Code</button>
+      </div>
+
+      <div class="way" id="start-windows">
+        <h3>Windows</h3>
+        <p class="way__need"><b>You need:</b> a Windows computer where you use Claude Code. Nothing else: no administrator rights, no Git, no Node.js.</p>
+        <ol class="steps">
+          <li>
+            <h4>Open PowerShell</h4>
+            <p>Press the <kbd>Windows</kbd> key, type <b>powershell</b> and press <kbd>Enter</kbd>. A window with text opens. That is PowerShell, and every Windows computer has it.</p>
+          </li>
+          <li>
+            <h4>Paste this line</h4>
+            <div class="line"><code id="line-windows">irm <span>https://raw.githubusercontent.com/</span><wbr>Altisdank/<wbr><span>subagent-console/main/install.ps1</span> | iex</code><button class="btn btn--solid" type="button" data-copy="line-windows">Copy</button></div>
+            <p>Press Copy, click in the PowerShell window and press <kbd>Ctrl</kbd> + <kbd>V</kbd>.</p>
+          </li>
+          <li>
+            <h4>Press Enter</h4>
+            <p>PowerShell says what it does, and ends like this:</p>
+            <pre class="printed" tabindex="0" aria-label="What PowerShell says at the end">Done! Next time, start it with the shortcut "Subagent Console for Claude" on the desktop or in the Start menu.
+Starting ...</pre>
+            <p>Then the console opens in a window of its own, beside Claude. It shows the conversations Claude Code has saved on this computer, and new steps show up by themselves.</p>
+          </li>
+        </ol>
+        <dl class="after">
+          <div><dt>Start it again</dt><dd>Use the shortcut on the desktop.</dd></div>
+          <div><dt>Stop it</dt><dd>Close the window. The rest stops by itself.</dd></div>
+          <div><dt>Update it</dt><dd>Stop it, then paste the same line again.</dd></div>
+          <div><dt>Remove it</dt><dd><a href="#remove">There is a line for that too.</a></dd></div>
+        </dl>
+      </div>
+
+      <div class="way" id="start-mac">
+        <h3>Mac or Linux</h3>
+        <p class="way__need"><b>You need:</b> <a href="https://nodejs.org">Node.js</a> 18.3 or newer and <a href="https://git-scm.com/downloads">Git</a>, on a computer where you use Claude Code.</p>
+        <ol class="steps">
+          <li>
+            <h4>Open the terminal</h4>
+            <p>On a Mac: press <kbd>Cmd</kbd> + <kbd>Space</kbd>, type <b>terminal</b> and press <kbd>Enter</kbd>.</p>
+          </li>
+          <li>
+            <h4>Paste this line</h4>
+            <div class="line"><code id="line-mac">npx github:Altisdank/subagent-console</code><button class="btn btn--solid" type="button" data-copy="line-mac">Copy</button></div>
+          </li>
+          <li>
+            <h4>Press Enter</h4>
+            <p>The first time, it may ask if it is OK to install the package. Answer <b>y</b>.</p>
+            <p>The console opens in a window of its own if you have Chrome or Edge, otherwise in your browser.</p>
+          </li>
+        </ol>
+        <dl class="after">
+          <div><dt>Start it again</dt><dd>Paste the same line.</dd></div>
+          <div><dt>Stop it</dt><dd>Close the window. If it opened in your browser, press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal instead.</dd></div>
+          <div><dt>More options</dt><dd>Add <code>--help</code> to the line to see them.</dd></div>
+        </dl>
+      </div>
+
+      <div class="way" id="start-plugin">
+        <h3>Inside Claude Code</h3>
+        <p class="way__need"><b>You need:</b> Claude Code in the terminal, version 2.1.333 or newer, and <a href="https://git-scm.com/downloads">Git</a>. The plugin shows your subagents in a pane beside the chat.</p>
+        <ol class="steps">
+          <li>
+            <h4>Type this in a Claude Code session</h4>
+            <div class="line"><code id="line-plugin">/plugin install subagent-console --marketplace Altisdank/subagent-console</code><button class="btn btn--solid" type="button" data-copy="line-plugin">Copy</button></div>
+          </li>
+          <li>
+            <h4>Start a new session</h4>
+            <p>The plugin is there from the next one.</p>
+          </li>
+          <li>
+            <h4>Type <code>/subagents</code></h4>
+            <p>The pane opens beside the chat. You can also just ask Claude to “show my subagents”.</p>
+          </li>
+        </ol>
+        <dl class="after">
+          <div><dt>Desktop app</dt><dd>Click <b>+</b> beside the message box, then <b>Plugins</b>, <b>Add marketplace</b>. Type <code>Altisdank/subagent-console</code> and add the plugin.</dd></div>
+          <div><dt>Cloud sessions</dt><dd>On <a href="https://claude.ai/customize/plugins">claude.ai/customize/plugins</a> choose <b>Add</b>, <b>Add marketplace</b>. Type the same name and add the plugin. It is there from your next new session.</dd></div>
+          <div><dt>More commands</dt><dd>They are <a href="https://github.com/Altisdank/subagent-console#inside-claude-code">in the README</a>, with how to update and remove the plugin.</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <figure class="beside">
+      <div class="screen">
+        <div class="screen__claude">Claude</div>
+        <img src="images/site-window.png" width="920" height="1800" loading="lazy" alt="Subagent Console as a narrow window with the list of subagents, at the right edge of the screen.">
+      </div>
+      <figcaption class="quiet small">On Windows it opens here, at the right edge of the screen, narrow enough to fit beside Claude. Make it wider for the full view. Next time it opens where you closed it.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap part" id="see" aria-labelledby="see-title">
+  <h2 id="see-title">What you see</h2>
+
+  <div class="list">
+    <img class="window" src="images/site-list.png" width="744" height="1324" loading="lazy" alt="The list of subagents. Each row has a name, what it is doing now, a word such as Working or Done, how long it has taken, and a line that shows when it worked.">
+    <div class="list__marks">
+      <h3>All of them in one list</h3>
+      <p class="quiet">Subagents started by other subagents are there too. The mark tells you how each one is doing:</p>
+      <dl class="marks">
+        <div><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="halo" cx="8" cy="8" r="7.5"/><circle cx="8" cy="8" r="3.9" fill="#FFB868"/></svg><dt>Working</dt><dd>New steps show up as it goes.</dd></div>
+        <div><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.9" fill="none" stroke="#FFB868" stroke-width="1.9"/></svg><dt>Quiet</dt><dd>Not finished, but nothing new for a while. It may be waiting for a slow command.</dd></div>
+        <div><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.25 8.6l3.1 3.1 6.4-7.2" fill="none" stroke="#63CFAE" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><dt>Done</dt><dd>Finished and handed over its final report.</dd></div>
+        <div><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.25 4.25l7.5 7.5M11.75 4.25l-7.5 7.5" fill="none" stroke="#E84D39" stroke-width="2.1" stroke-linecap="round"/></svg><dt>Failed</dt><dd>Something went wrong and it could not finish.</dd></div>
+        <div><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="#A0968A"/></svg><dt>Stopped</dt><dd>Someone stopped it before it was finished.</dd></div>
+      </dl>
+    </div>
+    <div class="list__failed">
+      <h3>When one fails, you see why</h3>
+      <picture>
+        <source media="(max-width: 719px)" srcset="images/site-failed-phone.png" width="780" height="642">
+        <img class="piece" src="images/site-failed.png" width="1464" height="446" loading="lazy" alt="The steps of a subagent that failed: it ran npm test, the command timed out, and a red box says what went wrong and that it is worth trying again.">
+      </picture>
+    </div>
+  </div>
+
+  <div class="strip">
+    <h3>Open one, and read it from start to finish</h3>
+    <p class="quiet">This subagent was asked to find out how a small cabin rental stores its bookings.</p>
+    <ol>
+      <li>
+        <div>
+          <h4>The task it was given</h4>
+          <p>Word for word, as Claude wrote it.</p>
+        </div>
+        <picture>
+          <source media="(max-width: 719px)" srcset="images/site-task-phone.png" width="780" height="928">
+          <img src="images/site-task.png" width="1464" height="654" loading="lazy" alt="The task: go through the code and find out how a booking is stored and changed. Three questions to answer. Do not change anything.">
+        </picture>
+      </li>
+      <li>
+        <div>
+          <h4>Every step it takes</h4>
+          <p>What it wrote, which files it read or changed and which commands it ran. Click a step to see the result.</p>
+        </div>
+        <picture>
+          <source media="(max-width: 719px)" srcset="images/site-steps-phone.png" width="780" height="570">
+          <img src="images/site-steps.png" width="1464" height="332" loading="lazy" alt="Two steps. It wrote: I will start with an overview of the folders. Then it looked for files and searched for the word booking, with 61 matches in 14 files.">
+        </picture>
+      </li>
+      <li>
+        <div>
+          <h4>What it thought</h4>
+          <p>Where Claude Code saved it. If not, you see how long it thought. <a href="#thoughts">How to turn the thoughts on</a></p>
+        </div>
+        <picture>
+          <source media="(max-width: 719px)" srcset="images/site-thought-phone.png" width="780" height="818">
+          <img src="images/site-thought.png" width="1464" height="552" loading="lazy" alt="A thought: there is an older file that is still in use, so I need to read both. After it, the subagent reads both files.">
+        </picture>
+      </li>
+      <li>
+        <div>
+          <h4>The final report</h4>
+          <p>What it handed back when it was done, in full, with a button to copy it.</p>
+        </div>
+        <picture>
+          <source media="(max-width: 719px)" srcset="images/site-report-phone.png" width="780" height="1666">
+          <img src="images/site-report.png" width="1464" height="1210" loading="lazy" alt="The final report: where bookings are stored, that there is no support for cancelling, and three things that are good to know before building it.">
+        </picture>
+      </li>
+    </ol>
+  </div>
+
+  <div class="thoughts" id="thoughts">
+    <h3>Turn the thoughts on</h3>
+    <div>
+      <p>Normally Claude Code saves only how long a subagent thought, not what. You can ask it to save a short summary from now on. On Windows, after installing, paste this in PowerShell:</p>
+      <div class="line"><code id="line-thoughts">&amp; "$env:LOCALAPPDATA\subagent-console\<wbr><span>Start-Subagent-Console.cmd"</span> <span>-EnableThinking</span></code><button class="btn" type="button" data-copy="line-thoughts">Copy</button></div>
+      <p class="quiet">It tells you what it will change, asks first, and keeps a copy of the old file. It applies to new sessions. Old ones cannot be filled in. On macOS and Linux you <a href="https://github.com/Altisdank/subagent-console#seeing-what-they-think">add two settings yourself</a>. The line above adds the first of them.</p>
+    </div>
+  </div>
+</section>
+
+<section class="demo" id="demo" aria-labelledby="demo-title">
+  <div class="wrap">
+    <div class="demo__head">
+      <div>
+        <h2 id="demo-title">Try it here</h2>
+        <p class="quiet"><b>An invented example:</b> a small cabin rental lets its guests cancel a booking, and twelve subagents help out. Click any of them. This is a saved page, so it stands still. The real console updates live.</p>
+      </div>
+      <a class="btn" href="demo/index.html">Open the demo full page</a>
+    </div>
+    <iframe src="demo/index.html#agent-6242c788-a33700fb88cc43b3d" title="Subagent Console with an invented example" loading="lazy"></iframe>
+  </div>
+</section>
+
+<section class="wrap part sheet" id="where" aria-labelledby="where-title">
+  <h2 id="where-title">Where it works</h2>
+  <div>
+    <table>
+      <thead><tr><th scope="col">Where you use Claude Code</th><th scope="col">A window of its own</th><th scope="col">A pane inside Claude</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">PowerShell on Windows</th><td data-way="Window"><b>Tested</b></td><td data-way="Pane">Should work</td></tr>
+        <tr><th scope="row">Terminal on macOS or Linux</th><td data-way="Window"><b>Tested</b></td><td data-way="Pane"><b>Tested on Linux</b> <small>Should work on macOS</small></td></tr>
+        <tr><th scope="row">Claude desktop app <small>Session on your computer</small></th><td data-way="Window">Should work</td><td data-way="Pane">Should work <small>Not in WSL or SSH sessions</small></td></tr>
+        <tr><th scope="row">Claude desktop app <small>Cloud session</small></th><td data-way="Window">No <small>The logs are in the cloud</small></td><td data-way="Pane">Should work <small>But the app may not show panes in every session</small></td></tr>
+        <tr><th scope="row">claude.ai/code in a browser</th><td data-way="Window">No <small>Same reason</small></td><td data-way="Pane">Unknown</td></tr>
+        <tr><th scope="row">VS Code</th><td data-way="Window">Should work</td><td data-way="Pane">Should work</td></tr>
+        <tr><th scope="row">Claude app on your phone</th><td data-way="Window">No <small>But see below</small></td><td data-way="Pane">Unknown <small>Do not count on it</small></td></tr>
+      </tbody>
+    </table>
+    <div class="notes quiet">
+      <p><b>“Should work”</b> means that it is not tested yet. The Windows version is tested automatically on every change, but not yet tried on many people’s own computers. If something goes wrong, please <a href="https://github.com/Altisdank/subagent-console/issues">tell us on GitHub</a>.</p>
+      <p><b>On your phone,</b> you can follow a session that runs on your computer, on the same Wi-Fi. The README <a href="https://github.com/Altisdank/subagent-console#where-does-it-work">says how</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap part sheet" id="privacy" aria-labelledby="privacy-title">
+  <h2 id="privacy-title">Privacy</h2>
+  <ul class="lines">
+    <li>It reads the logs Claude Code already keeps on your computer. Nothing is uploaded.</li>
+    <li>No account, no tracking, and no request to any other site. Only your own computer can open the page, unless you choose to show it on your Wi-Fi.</li>
+    <li>It never changes a log. It changes one Claude Code setting, and only if you turn the thoughts on and say yes.</li>
+  </ul>
+</section>
+
+<section class="wrap part sheet" id="questions" aria-labelledby="questions-title">
+  <h2 id="questions-title">Questions</h2>
+  <dl class="questions">
+    <div><dt>Is it safe?</dt><dd><p>It only reads, and it needs no administrator rights. The line you paste downloads a script from this project on GitHub and runs it. All of the code is open, so you, or someone you trust, can <a href="https://github.com/Altisdank/subagent-console/blob/main/install.ps1">read that script</a> first.</p></dd></div>
+    <div><dt>Do I need to sign in?</dt><dd><p>No. There is no account, and you never sign in to anything.</p></dd></div>
+    <div><dt>Does it cost anything?</dt><dd><p>No. It is free and open source, under the MIT license.</p></dd></div>
+    <div><dt>Why does it use Edge?</dt><dd><p>Windows already has Edge, and Edge can show a page in a plain window without address bar and tabs. Chrome can too. Rather have it in the browser you normally use? While it is running, open <code>http://127.0.0.1:4477</code> there.</p></dd></div>
+    <div><dt>Can it steer the subagents?</dt><dd><p>No. It shows, it does not steer. You stop or redirect subagents in Claude Code as usual.</p></dd></div>
+    <div><dt>Does it work on a Mac?</dt><dd><p>Yes, with Node.js and Git. <a href="#start-mac">Here is how.</a></p></dd></div>
+    <div><dt>Can I share what I see?</dt><dd><p>Yes, you can save a conversation as one HTML file. Look through it before you share it: text that looks like passwords and keys is masked, but that can miss some, and everything else the subagents read and wrote is in the file.</p>
+      <p>To save the latest one on Windows, paste this line in PowerShell. It needs <a href="https://nodejs.org">Node.js</a>, and it says where the file is. On a Mac or Linux, add <code>--export subagents.html</code> to the line you start with.</p>
+      <div class="line"><code id="line-save">node "$env:LOCALAPPDATA\subagent-console\<wbr><span>app\cli.mjs"</span> <span>--export</span> <span>subagents.html</span></code><button class="btn" type="button" data-copy="line-save">Copy</button></div></dd></div>
+    <div id="remove"><dt>How do I remove it?</dt><dd><p>On Windows: close the window, then paste this line in PowerShell. It removes the folder and the shortcuts, never your Claude Code logs.</p>
+      <div class="line"><code id="line-remove">&amp; ([scriptblock]::Create((irm <span>https://raw.githubusercontent.com/</span><wbr>Altisdank/<wbr><span>subagent-console/main/install.ps1</span>))) <span>-Uninstall</span></code><button class="btn" type="button" data-copy="line-remove">Copy</button></div></dd></div>
+  </dl>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>An independent community tool, not affiliated with Anthropic. Claude is a trademark of Anthropic, which has no part in this project. The pictures and the film show invented examples.</p>
+    <ul>
+      <li><a href="https://github.com/Altisdank/subagent-console">GitHub</a></li>
+      <li><a href="https://github.com/Altisdank/subagent-console/issues">Report a problem</a></li>
+      <li><a href="https://github.com/Altisdank/subagent-console/blob/main/LICENSE">MIT license</a></li>
+    </ul>
+  </div>
+</footer>
+
+<p class="unseen" id="said" role="status"></p>
+</body>
+</html>

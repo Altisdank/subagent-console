@@ -1,18 +1,28 @@
 #!/usr/bin/env node
-// Takes every picture in docs/images again, from the invented example conversation (never from real logs).
+// Takes every picture in docs/images again, from the invented example conversation (never from real logs):
+// the ones in README.md, and the ones on the website (docs/index.html), whose names begin with "site-".
 // Needs Playwright with Chromium, like the browser tests.
 //
 //   node docs/screenshots.mjs [output folder]
+//
+// The website's demo page, docs/demo/index.html, is the product's own export of the same conversation:
+//
+//   node test/fixtures/gen-fixtures.mjs --out <tmp> --demo
+//   HOME=<tmp> node app/cli.mjs --export docs/demo/index.html
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { workspace, openPage, openAgent, steps, skip, wait, T } from '../test/e2e/harness.mjs';
+import { workspace, openPage, openAgent, steps, roster, skip, wait, ROOT, T } from '../test/e2e/harness.mjs';
 
 const OUT = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), 'images'));
 const MAX_BYTES = 500_000;
-const DESKTOP = { size: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'en-GB' };
-const PHONE = { size: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'en-GB' };
+// The story ends at 14:32, but the example logs always end now. So use the time zone where it is about two in the afternoon.
+const EAST = 14 - new Date().getUTCHours();
+const VIEW = { deviceScaleFactor: 2, locale: 'en-GB', timezoneId: EAST ? `Etc/GMT${EAST > 0 ? '-' : '+'}${Math.abs(EAST)}` : 'Etc/GMT' }; // yes, the sign is the other way round
+const DESKTOP = { ...VIEW, size: { width: 1440, height: 900 } };
+const PHONE = { ...VIEW, size: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+const at = (view, width, height) => ({ ...view, size: { width, height } });
 
 /* ------------------------------------------------------- smaller PNG files */
 
@@ -99,10 +109,12 @@ try {
   };
   const done = agent('Map how bookings are stored');
   const atWork = agent('Write the cancellation flow');
+  const failed = agent('Run the whole test suite');
 
   const server = await w.server(fx);
   const browser = await w.browser();
-  const shoot = async (view, agent, button) => {
+  /** `part(page)` gives the rectangle to keep; without it the picture is the whole window. */
+  const shoot = async (view, agent, button, part) => {
     const { page, seen, close } = await openPage(browser, server.url, view);
     await page.locator('[data-agent]').first().waitFor();
     if (agent) { await openAgent(page, agent); await steps(page).waitFor(); }
@@ -110,7 +122,7 @@ try {
     await page.evaluate(() => document.fonts.ready);
     await wait(700); // the first scroll and fades are over
     if (seen.errors.length) throw new Error(seen.errors.join('\n'));
-    const png = await page.screenshot();
+    const png = await page.screenshot(part ? { clip: await part(page) } : {});
     await close();
     return png;
   };
@@ -124,4 +136,53 @@ try {
   await frame.setContent(`<style>body{margin:0;padding:24px;display:flex;gap:32px;background:#0d0c0a}img{width:390px;height:844px;border-radius:28px;box-shadow:0 0 0 1px #3a342b}</style>${pair.join('')}`);
   await frame.locator('img').last().waitFor();
   save('phone.png', await frame.screenshot());
+
+  /* ---------------------------------------------------------- the website */
+
+  save('site-tablet.png', await shoot(at(DESKTOP, 900, 760), atWork));
+  save('site-phone.png', await shoot(at(PHONE, 390, 640)));
+  save('site-window.png', await shoot(at(DESKTOP, 460, 900))); // as wide as the window is the first time
+
+  // The list, down to the last row that is wanted whole.
+  save('site-list.png', await shoot(DESKTOP, done, null, async (page) => {
+    const pane = await roster(page).boundingBox();
+    const last = await roster(page).locator('[data-agent]').filter({ hasText: 'Check the date rules' }).first().boundingBox();
+    return { x: pane.x, y: pane.y, width: pane.width, height: last.y + last.height + 4 - pane.y };
+  }));
+
+  // Pieces of one subagent's steps, from the row with the first text to the row with the last one.
+  const piece = (from, to) => async (page) => {
+    const row = async (text) => (await steps(page).locator('.tl > li').filter({ hasText: text }).first().boundingBox());
+    const [a, b] = [await row(from), await row(to)];
+    const side = Math.min(16, a.x);
+    return { x: a.x - side, y: a.y - 8, width: a.width + 2 * side, height: b.y + b.height - a.y + 16 };
+  };
+  for (const [name, who, from, to] of [
+    ['task', done, T('block.promptTitle'), T('block.promptTitle')],
+    ['steps', done, 'I will start with an overview', 'Looked for files'],
+    ['thought', done, 'There is both', 'sqlite3'], // the thought, and what it did because of it
+    ['report', done, T('block.reportTitle'), T('block.reportTitle')],
+    ['failed', failed, 'timed out', 'Ended with an error'],
+  ]) {
+    save(`site-${name}.png`, await shoot(at(DESKTOP, 1440, 3200), who, null, piece(from, to)));
+    save(`site-${name}-phone.png`, await shoot(at(PHONE, 390, 4200), who, null, piece(from, to)));
+  }
+
+  // What a link to the website shows in a chat or on social media, and the icon in the browser tab.
+  const data = (png) => `data:image/png;base64,${png.toString('base64')}`;
+  const draw = async (width, height, html) => {
+    const page = await browser.newPage({ viewport: { width, height } });
+    await page.setContent(html);
+    await page.locator('img').last().waitFor();
+    const png = await page.screenshot();
+    await page.close();
+    return png;
+  };
+  const icon = data(fs.readFileSync(path.join(ROOT, 'app', '.claude-plugin', 'icon.png')));
+  save('social.png', await draw(1200, 630, `<style>
+    body { margin: 0; height: 630px; overflow: hidden; background: #0F0D0B; color: #F1E9DA; font: 400 30px/1.4 system-ui, sans-serif; }
+    header { padding: 52px 64px 0; } h1 { margin: 0; font-size: 64px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; } h1 span { font-weight: 400; color: #BDB2A2; }
+    p { margin: 14px 0 0; color: #BDB2A2; } img { position: absolute; left: 64px; top: 238px; width: 1200px; border-radius: 10px; box-shadow: 0 0 0 1px #7D7263; }
+    </style><header><h1>Subagent Console <span>for Claude</span></h1><p>See what every subagent is doing, step by step.</p></header><img src="${data(await shoot(DESKTOP, atWork))}">`));
+  for (const px of [64, 180]) save(`icon-${px}.png`, await draw(px, px, `<style>body{margin:0}img{display:block;width:${px}px;height:${px}px}</style><img src="${icon}">`));
 } finally { await w.close(); }

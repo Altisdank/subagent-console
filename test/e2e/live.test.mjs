@@ -1,6 +1,8 @@
 // Things that happen while somebody watches: new steps, a new subagent, the end, a lost connection.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { say, think, tool } from '../fixtures/gen-fixtures.mjs';
 import { workspace, openPage, openAgent, roster, row, steps, step, openStep, isOpen, agentPane, scroller, place, loose, assertQuiet, until, wait, T, skip } from './harness.mjs';
 
@@ -154,5 +156,87 @@ test('the list keeps its order and scroll while states change', { skip }, async 
   const before = await top();
   for (let i = 0; i < 5; i++) { fx.live.append('running', [say('step ' + i)]); await wait(200); }
   assert.equal(await top(), before);
+  await close();
+});
+
+/** A console opened beside a Claude that nobody has asked anything yet: one conversation, and it is empty. */
+async function emptyFirst(dir) {
+  const fx = w.fixtures(['core'], dir);
+  const aside = fx.projects + '-later';
+  fs.renameSync(fx.projects, aside);
+  const id = 'e0e0e0e0-0000-4000-8000-000000000001';
+  const cwd = '/home/demo/coffee-stock';
+  const folder = path.join(fx.projects, '-home-demo-just-opened');
+  fs.mkdirSync(folder, { recursive: true });
+  const at = new Date(Date.now() - 3 * 3600_000);
+  const file = path.join(folder, id + '.jsonl');
+  fs.writeFileSync(file, JSON.stringify({ parentUuid: null, isSidechain: false, type: 'system', subtype: 'local_command', content: '<command-name>/theme</command-name>', level: 'info', timestamp: at.toISOString(), uuid: 'e0e0e0e0-0000-4000-8000-000000000002', cwd, sessionId: id }) + '\n');
+  fs.utimesSync(file, at, at);
+  const srv = await w.server(fx);
+  const p = await openPage(browser, srv.url);
+  await roster(p.page).getByText(T('empty.noSubagentsTitle')).waitFor();
+  /** Take the subagents out of what begin() will show. The function it gives puts them in place. */
+  const hold = () => {
+    const moved = [];
+    for (const d of fs.readdirSync(aside)) for (const x of fs.readdirSync(path.join(aside, d))) {
+      const from = path.join(aside, d, x);
+      if (fs.statSync(from).isDirectory()) { const to = `${aside}-held-${moved.length}`; fs.renameSync(from, to); moved.push([to, path.join(fx.projects, d, x)]); }
+    }
+    return () => { for (const [from, to] of moved) fs.renameSync(from, to); };
+  };
+  return { ...p, fx, hold, begin() { for (const d of fs.readdirSync(aside)) fs.renameSync(path.join(aside, d), path.join(fx.projects, d)); } };
+}
+
+test('an empty conversation gives way when Claude starts subagents in a newer one', { skip }, async () => {
+  const { page, seen, close, begin } = await emptyFirst('empty-first');
+  begin();
+  await row(page, 'Rebuild the stock page').waitFor({ timeout: 10_000 });
+  assertQuiet(assert, seen);
+  await close();
+});
+
+test('an empty conversation gives way when the first subagent starts in a conversation that is already listed', { skip }, async () => {
+  const { page, seen, close, begin, hold } = await emptyFirst('empty-listed');
+  const release = hold(); // the other conversation is there, but none of its subagents yet
+  begin();
+  await until(async () => { await page.locator('#session-btn').click(); const n = await page.getByRole('dialog').locator('.pick__row').count(); await page.keyboard.press('Escape'); return n > 1; }, 'the other conversation in the menu');
+  release();
+  await row(page, 'Rebuild the stock page').waitFor({ timeout: 10_000 });
+  assertQuiet(assert, seen);
+  await close();
+});
+
+test('an empty conversation opened by its address stays', { skip }, async () => {
+  const { page, seen, close, begin } = await emptyFirst('empty-address');
+  await page.evaluate(() => { location.hash = ''; });
+  await page.evaluate(() => { location.hash = '#list-e0e0e0e0'; });
+  begin();
+  await roster(page).getByRole('button', { name: T('conversation.switchTo') }).waitFor({ timeout: 10_000 });
+  await wait(1200);
+  assert.equal(await row(page, 'Rebuild the stock page').count(), 0, 'it did not switch by itself');
+  assertQuiet(assert, seen);
+  await close();
+});
+
+test('an empty conversation the page opened by itself still gives way after a reload', { skip }, async () => {
+  const { page, seen, close, begin } = await emptyFirst('empty-reload');
+  await page.reload();
+  await roster(page).getByText(T('empty.noSubagentsTitle')).waitFor();
+  begin();
+  await row(page, 'Rebuild the stock page').waitFor({ timeout: 10_000 });
+  assertQuiet(assert, seen);
+  await close();
+});
+
+test('an empty conversation that somebody picked stays, and the newer one is offered', { skip }, async () => {
+  const { page, seen, close, begin } = await emptyFirst('empty-picked');
+  await page.locator('#session-btn').click();
+  await page.getByRole('dialog').getByText('New conversation').click();
+  begin();
+  await roster(page).getByRole('button', { name: T('conversation.switchTo') }).waitFor({ timeout: 10_000 });
+  assert.equal(await row(page, 'Rebuild the stock page').count(), 0, 'it did not switch by itself');
+  await roster(page).getByRole('button', { name: T('conversation.switchTo') }).click();
+  await row(page, 'Rebuild the stock page').waitFor();
+  assertQuiet(assert, seen);
   await close();
 });
