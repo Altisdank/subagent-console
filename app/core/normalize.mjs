@@ -913,7 +913,8 @@ export function agentState(a, ctx, now) {
     if (m.finished || said === 'result') return over('completed');
     if (said === 'failed' || seen === 'error') return over('failed');
     if (seen === 'done') return over('completed');
-    if (run && (!run.endedAt || run.endedAt >= lastRow - 5000)) return over(run.status === 'stopped' ? 'stopped' : 'stalled'); // the run is over, this agent never ended
+    if (said === 'superseded') return over('stopped');
+    if (run && (!run.endedAt || run.endedAt >= lastRow - 5000)) return over('stopped'); // the run is over, this agent never ended: it was cut off
     const r = c.result;
     if (r && r.status !== 'async_launched' && !(r.ts && r.ts < lastRow - 5000)) return over(r.ok ? 'completed' : r.denied ? 'stopped' : 'failed');
   }
@@ -994,6 +995,23 @@ export function digestRun(o) {
 }
 function phaseList(v) {
   return (Array.isArray(v) ? v : []).filter((p) => isObj(p) && typeof p.title === 'string').slice(0, 50).map((p) => ({ title: clipStr(p.title, 100), detail: str(p.detail, 300) }));
+}
+
+/**
+ * One `started` row of a run's journal. A retried agent starts again under the same key and a new id;
+ * the earlier attempt was cut off, and nothing in its own log says so.
+ */
+export function journalStarted(wf, agentId, row) {
+  const o = isObj(row) ? row : {};
+  wf.labels.set(agentId, { label: str(o.label, 200), phase: str(o.phase, 100) });
+  wf.states.set(agentId, 'started');
+  if (typeof o.key !== 'string') return null;
+  if (!wf.keys) wf.keys = new Map();
+  const before = wf.keys.get(o.key);
+  wf.keys.set(o.key, agentId);
+  if (!before || before === agentId || wf.states.get(before) !== 'started') return null;
+  wf.states.set(before, 'superseded');
+  return before;
 }
 
 /** Planned phases from the head of a workflow script (`export const meta = { phases: [{ title }] }`). */

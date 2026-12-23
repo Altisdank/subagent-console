@@ -9,6 +9,7 @@ import {
   agentState,
   createStats,
   digestRun,
+  journalStarted,
   isInternalAgent,
   parseLine,
 } from '../core/normalize.mjs'
@@ -182,6 +183,7 @@ async function readJournal($: EngineInterface, run: Run): Promise<void> {
   if (isNew) {
     labels.clear()
     states.clear()
+    run.record.keys?.clear()
   }
   for (const line of lines) {
     const row = parseLine(line) ?? {}
@@ -189,9 +191,10 @@ async function readJournal($: EngineInterface, run: Run): Promise<void> {
     const agentId = textOf(row.agentId)
 
     if (agentId !== undefined && (type === 'started' || type === 'result' || type === 'failed')) {
-      states.set(agentId, type)
       if (type === 'started') {
-        labels.set(agentId, { label: textOf(row.label) ?? null, phase: textOf(row.phase) ?? null })
+        journalStarted(run.record, agentId, row)
+      } else {
+        states.set(agentId, type)
       }
     }
   }

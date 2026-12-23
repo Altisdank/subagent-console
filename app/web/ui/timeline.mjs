@@ -1,6 +1,6 @@
 // The scrolling story of one agent: which blocks are drawn, following live, and keeping the reader's place.
 import { reconcile } from './dom.mjs';
-import { tn } from './i18n.mjs';
+import { t, tn } from './i18n.mjs';
 import { dur } from './format.mjs';
 import { S, agentById, cwd, dirty, isPhone, now } from './store.mjs';
 import { buildItems, layout, reportOf, matches, passes, FILTERS } from './compose.mjs';
@@ -166,7 +166,8 @@ function liveBlock(o, a) {
   const last = [...o.items].reverse().find((it) => it.k !== 'system');
   let nodes;
   let since = a.lastActivityAt || (last && last.ts) || now();
-  if (last && last.k === 'step' && last.open) { nodes = sentence(last, cwd(), true); since = last.ts || since; } else nodes = activitySentence(last && last.k === 'think' ? { kind: 'thinking' } : last && last.k === 'prompt' ? { kind: 'thinking' } : { kind: 'tool_result' }, cwd());
+  if (a.status === 'stalled') nodes = [t('roster.nowSilent')];
+  else if (last && last.k === 'step' && last.open) { nodes = sentence(last, cwd(), true); since = last.ts || since; } else nodes = activitySentence(last && last.k === 'think' ? { kind: 'thinking' } : last && last.k === 'prompt' ? { kind: 'thinking' } : { kind: 'tool_result' }, cwd());
   return { k: 'live', key: 'live', ts: null, mark: markOf(a), nodes, text: markOf(a) + nodes.map((x) => (typeof x === 'string' ? x : x.textContent)).join(''), since };
 }
 

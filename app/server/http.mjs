@@ -367,6 +367,8 @@ export function createApp(opts) {
       }
     }
 
+    // listen first: following an agent may itself bring news about it
+    index.on('agent', onAgent); index.on('append', onAppend); index.on('reset', onReset); index.on('removed', onRemoved); index.on('resync', onResync);
     // subscriptions: ?agent=<id>&from=<cursor> (repeatable, same order)
     const ids = q.getAll('agent');
     const froms = q.getAll('from');
@@ -404,7 +406,6 @@ export function createApp(opts) {
     function onReset(m) { if (subs.has(m.id)) write('reset', m); }
     function onRemoved(m) { st.pendingAgents.delete(m.id); subs.delete(m.id); write('removed', m, m.rev); }
     function onResync(m) { write('resync', m, m.rev); }
-    index.on('agent', onAgent); index.on('append', onAppend); index.on('reset', onReset); index.on('removed', onRemoved); index.on('resync', onResync);
     timers.push(setInterval(() => { if (st.alive) res.write(': ping\n\n'); }, 15000));
   }
 

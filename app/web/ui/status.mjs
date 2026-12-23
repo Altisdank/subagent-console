@@ -49,7 +49,8 @@ export function endOf(a) { return a.endedAt || (isActive(a) ? now() : a.lastActi
 /** The one sentence under an agent's name. */
 export function nowLine(a, cwd) {
   switch (markOf(a)) {
-    case 'running': case 'quiet': case 'wasRunning': return activitySentence(a.activity, cwd).join('');
+    case 'quiet': if (a.status === 'stalled') return t('roster.nowSilent'); // falls through
+    case 'running': case 'wasRunning': return activitySentence(a.activity, cwd).join('');
     case 'waiting': return t('roster.nowWaiting');
     case 'idle': return a.kind === 'main' ? '' : t('roster.nowIdle');
     case 'pending': return t('roster.nowPending');

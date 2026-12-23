@@ -14,7 +14,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import {
   LIMITS, STATE_TUNING, SPAWN_TOOLS, createStats, addEventsToStats, normalizeLine, redactText, parseLine, isProgressRow, promptKey, statsOf,
-  agentState, agentSummary, isExact, workflowSummary, isInternalAgent, safeParent, digestRun, phasesFromScript,
+  agentState, agentSummary, isExact, workflowSummary, isInternalAgent, safeParent, digestRun, phasesFromScript, journalStarted,
 } from '../core/normalize.mjs';
 import { scanRange, foldLine, rowToEvents } from './scan.mjs';
 
@@ -281,9 +281,9 @@ export class Index extends EventEmitter {
         const aid = /"agentId":"([A-Za-z0-9_-]{1,80})"/.exec(head);
         if (!type || !aid) return;
         if (type[1] === 'started') {
-          const o = parseLine(buf.utf8Slice(s, e)) || {};
-          wf.labels.set(aid[1], { label: typeof o.label === 'string' ? o.label.slice(0, 200) : null, phase: typeof o.phase === 'string' ? o.phase.slice(0, 100) : null });
-          wf.states.set(aid[1], 'started');
+          const old = journalStarted(wf, aid[1], parseLine(buf.utf8Slice(s, e)));
+          const was = old && this.agents.get(session.id + '.' + old);
+          if (was) this._touch(was);
         } else if (type[1] === 'result') wf.states.set(aid[1], 'result');
         else if (type[1] === 'error' || type[1] === 'failed') wf.states.set(aid[1], 'failed');
         const a = this.agents.get(session.id + '.' + aid[1]);

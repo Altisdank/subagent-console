@@ -344,7 +344,9 @@ export type WorkflowRecord = {
   runId: string
   name?: string | null
   labels: Map<string, { label: string | null; phase: string | null }>
-  states: Map<string, 'started' | 'result' | 'failed'>
+  states: Map<string, 'started' | 'result' | 'failed' | 'superseded'>
+  /** Journal key -> the newest agent started for it. */
+  keys?: Map<string, string>
   run: RunDigest | null
   planned?: Phase[] | null
   toolUseId?: string | null
@@ -387,6 +389,8 @@ export declare function lastActivity(a: AgentRecord): number
 export declare function isExact(a: AgentRecord): boolean
 export declare function isInternalAgent(a: AgentRecord, callId?: string | null): boolean
 export declare function digestRun(file: unknown): RunDigest | null
+/** Notes a `started` row; returns the id of the earlier attempt it replaces, if any. */
+export declare function journalStarted(wf: Pick<WorkflowRecord, 'labels' | 'states' | 'keys'>, agentId: string, row: unknown): string | null
 export declare function phasesFromScript(source: string): Phase[]
 export declare function workflowSummary(wf: WorkflowRecord, agents: AgentSummary[], opts: { redact?: boolean } | null, now: number): WorkflowSummary
 /** The parent as the files name it, or null when that would make a loop. */

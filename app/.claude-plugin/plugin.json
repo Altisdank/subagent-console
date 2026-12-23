@@ -15,7 +15,6 @@
       "type": "string",
       "title": "Språk / Language",
       "description": "Språk i Subagent Console: sv (svenska) eller en (engelska). The console's own language: sv (Swedish) or en (English).",
-      "options": ["sv", "en"],
       "default": "sv"
     }
   }

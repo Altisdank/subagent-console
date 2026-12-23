@@ -399,7 +399,24 @@ test('workflow run: phases from the script, then results, errors and the end fro
   [wf] = s.workflows;
   assert.deepEqual([wf.name, wf.summary, wf.status, wf.finished, wf.failed, wf.running, wf.agents.length], ['harbour-count', 'Counts things', 'completed', 1, 1, 0, 3]);
   const byId = Object.fromEntries(s.agents.map((a) => [a.agentId, a]));
-  assert.deepEqual([byId.w1.status, byId.w2.status, byId.w2.error, byId.w3.status], ['completed', 'failed', 'Invented failure', 'stalled'], 'the run is over and w3 never ended');
+  assert.deepEqual([byId.w1.status, byId.w2.status, byId.w2.error, byId.w3.status], ['completed', 'failed', 'Invented failure', 'stopped'], 'the run is over and w3 was cut off');
+});
+
+test('a workflow agent that was cut off and started again: the first attempt is stopped, not working', () => {
+  const t = setup();
+  const run = path.join(t.sub, 'workflows', 'wf_retry');
+  fs.mkdirSync(run, { recursive: true });
+  for (const id of ['first', 'second']) fs.writeFileSync(path.join(run, 'agent-' + id + '.jsonl'), promptRow('hello ' + id) + '\n');
+  const started = (agentId) => row({ type: 'started', key: 'v2:same', agentId, label: 'build:invented', phase: 'Build' }) + '\n';
+  fs.writeFileSync(path.join(run, 'journal.jsonl'), started('first'));
+  t.index.rescan();
+  const status = (id) => t.index.summary([...t.index.agents.values()].find((a) => a.agentId === id)).status;
+  const before = status('first');
+  fs.appendFileSync(path.join(run, 'journal.jsonl'), started('second'));
+  t.index.rescan();
+  assert.notEqual(before, 'stopped');
+  assert.equal(status('first'), 'stopped');
+  assert.notEqual(status('second'), 'stopped');
 });
 
 test('while running: a new agent is read at once and a new conversation tells clients to read the tree', async () => {

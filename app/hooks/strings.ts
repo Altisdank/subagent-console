@@ -47,6 +47,7 @@ const sv = {
     nowIdle: 'Vilar tills någon skriver till den.',
     nowWaiting: 'Väntar.',
     nowWaitingAgent: 'Väntar på en annan subagent.',
+    nowSilent: 'Inget nytt på ett tag. Den kan ha fastnat.',
   },
   agent: {
     jumpToReport: 'Gå till slutrapporten',
@@ -245,6 +246,7 @@ const en: Words = {
     nowIdle: 'Resting until someone messages it.',
     nowWaiting: 'Waiting.',
     nowWaitingAgent: 'Waiting for another subagent.',
+    nowSilent: 'Nothing new for a while. It may be stuck.',
   },
   agent: {
     jumpToReport: 'Go to the final report',

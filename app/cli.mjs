@@ -62,6 +62,7 @@ if (args.export !== undefined) {
     if (![...index.sessions.keys()].some((id) => !args.session || id === args.session)) { complain(T.noSession); process.exit(1); }
     const out = await exportSnapshot(index, { file: path.resolve(args.export), session: args.session || null, lang: pageLang, coreFile: path.join(HERE, 'core', 'normalize.mjs'), version });
     say(T.wrote(out.file, Math.round(out.bytes / 1024), out.agents, out.events));
+    if (out.limits) say(T.shortened);
   } catch (e) { complain(T.exportFailed(e.message)); process.exit(1); }
   process.exit(0);
 }

@@ -156,8 +156,9 @@ export const activityText = (words: Words, agent: ConsoleAgent): string => {
         : agent.doing === undefined
           ? words.roster.nowWaiting
           : sentence(words, agent.doing, true)
-    case 'running':
     case 'stalled':
+      return words.roster.nowSilent
+    case 'running':
       return agent.doing !== undefined
         ? sentence(words, agent.doing, true)
         : (agent.label ?? words.toolNow.thinkingNext)

@@ -15,7 +15,7 @@
 // server/index.mjs rule for rule, and test/sources.test.mjs compares the two on the same logs.
 import {
   LIMITS, LK, STATE_TUNING, SPAWN_TOOLS, classifyHead, createStats, addWindowsToStats, addEventsToStats, normalizeLine, redactText, parseLine,
-  isProgressRow, isTitleRow, titleFromLine, addTitleToStats, lazyAttachment, promptKey, statsOf, agentState, agentSummary, workflowSummary, safeParent, digestRun, phasesFromScript,
+  isProgressRow, isTitleRow, titleFromLine, addTitleToStats, lazyAttachment, promptKey, statsOf, agentState, agentSummary, workflowSummary, safeParent, digestRun, phasesFromScript, journalStarted,
 } from './normalize.mjs';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
@@ -352,9 +352,9 @@ export function createIndexer(backend, { redact = false, tuning = {}, now = () =
         const aid = /"agentId":"([A-Za-z0-9_-]{1,80})"/.exec(head);
         if (!type || !aid) return;
         if (type[1] === 'started') {
-          const o = parseLine(U8(u8, b, e)) || {};
-          w.labels.set(aid[1], { label: typeof o.label === 'string' ? o.label.slice(0, 200) : null, phase: typeof o.phase === 'string' ? o.phase.slice(0, 100) : null });
-          w.states.set(aid[1], 'started');
+          const old = journalStarted(w, aid[1], parseLine(U8(u8, b, e)));
+          const was = old && agents.get(s.id + '.' + old);
+          if (was) touched.add(was);
         } else if (type[1] === 'result') w.states.set(aid[1], 'result');
         else if (type[1] === 'error' || type[1] === 'failed') w.states.set(aid[1], 'failed');
         const a = agents.get(s.id + '.' + aid[1]);
