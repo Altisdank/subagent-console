@@ -1,0 +1,44 @@
+name: window check
+on:
+  push:
+    branches: [window-check]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: open, photograph, close
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\shots\$name.png")
+          }
+          New-Item -ItemType Directory shots | Out-Null
+          node test/fixtures/gen-fixtures.mjs --out "$PWD\demo" --demo | Out-Null
+          $env:CLAUDE_CONFIG_DIR = "$PWD\demo\.claude"; $env:CI = ''
+          foreach ($mode in 'node', 'mini') {
+            $extra = @(); if ($mode -eq 'mini') { $extra = @('-Mini') }
+            $p = Start-Process cmd.exe -ArgumentList (@('/c', "`"$PWD\Start-Subagent-Console.cmd`"", '-Port', '4600') + $extra) -PassThru -WindowStyle Minimized
+            Start-Sleep 25
+            Shot $mode
+            $w = Get-Process msedge -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle }
+            $w | ForEach-Object { Write-Host "$mode window: '$($_.MainWindowTitle)' pid $($_.Id)" }
+            Write-Host "$mode running before close: $(-not $p.HasExited)"
+            $w | ForEach-Object { [void]$_.CloseMainWindow() }
+            $t = Get-Date
+            while (-not $p.HasExited -and ((Get-Date) - $t).TotalSeconds -lt 60) { Start-Sleep -Milliseconds 500 }
+            Write-Host "$mode stopped after close: $($p.HasExited) in $([int]((Get-Date) - $t).TotalSeconds) s; edge processes left: $(@(Get-Process msedge -ErrorAction SilentlyContinue).Count)"
+            Shot "$mode-after"
+          }
+          foreach ($f in 'node', 'mini', 'node-after') { Write-Host "SHOT $f"; $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\shots\$f.png")); for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host ('B64 ' + $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i))) } }
+          exit 0
