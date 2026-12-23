@@ -4,7 +4,7 @@
 
 ![Subagent Console: all twelve subagents of a conversation to the left, the steps of one of them in the middle, and facts about it to the right](docs/images/overview.png)
 
-**Start it on Windows:** open PowerShell and paste this line. Your browser opens by itself.
+**Start it on Windows:** open PowerShell and paste this line. The console opens in a window of its own, beside Claude.
 
 ```powershell
 irm https://raw.githubusercontent.com/Altisdank/subagent-console/main/install.ps1 | iex
@@ -34,12 +34,13 @@ Paste the line above in PowerShell. No administrator rights, no Git and no Node.
 
 1. downloads Subagent Console from this page and unpacks it in `%LOCALAPPDATA%\subagent-console`
 2. puts the shortcut **Subagent Console for Claude** on your desktop and in the Start menu
-3. starts it in a new window and opens the page in your browser (normally `http://127.0.0.1:4477`).
+3. starts it. The console opens in a window of its own, without address bar or tabs, narrow and at the right edge of the screen so that it fits beside Claude. Make it wider for the full view. Next time it opens where you closed it.
 
 After that:
 
 - **Start it again:** use the shortcut.
-- **Stop it:** close its window, or press Ctrl+C in it.
+- **Stop it:** close the window. The rest stops by itself.
+- **Rather have it in your browser?** The address is normally `http://127.0.0.1:4477`. Start it with `-Tab` to always open a browser tab instead.
 - **Update it:** stop it, then paste the same line again.
 - **Remove it:** stop it, then paste the line below. It removes the folder and the shortcuts, never your Claude Code logs.
 
@@ -47,7 +48,7 @@ After that:
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Altisdank/subagent-console/main/install.ps1))) -Uninstall
 ```
 
-Without Node.js it runs on a small built-in server. With [Node.js](https://nodejs.org) 18.3 or newer it uses the full one, which is faster. It picks the right one by itself.
+The window is drawn by Microsoft Edge (or Chrome), which Windows already has. You never sign in to anything. Without Node.js the console runs on a small built-in server. With [Node.js](https://nodejs.org) 18.3 or newer it uses the full one, which is faster. It picks the right one by itself.
 
 > Every change is tested automatically on Windows: installing, starting with and without Node.js, updating and removing, in Windows PowerShell 5.1 and PowerShell 7. It has **not been tried on many people's own computers yet**. If something goes wrong, please [open an issue](https://github.com/Altisdank/subagent-console/issues).
 
@@ -82,7 +83,7 @@ Start a new session, then type one of these, or just ask Claude to "show my suba
 | --- | --- |
 | `/subagents` | Opens the pane beside the chat. Needs Claude Code 2.1.333 or newer, no Node.js. |
 | `/subagent-console` | Claude picks the best way to show your subagents in this session. |
-| `/subagent-console:open` | Opens the full page in your browser. Needs Node.js. |
+| `/subagent-console:open` | Opens the full page in a window of its own. Needs Node.js. |
 | `/subagent-console:snapshot` | Saves the conversation as one HTML file. Needs Node.js. |
 | `/subagent-console:stop` | Stops the page that `open` started. |
 
@@ -95,12 +96,12 @@ Start a new session, then type one of these, or just ask Claude to "show my suba
 There are three ways to look, and they show the same subagents and steps:
 
 - **The pane** opens inside Claude Code, beside the chat. It comes with the plugin.
-- **The page** opens in your browser, so you can have it next to Claude or on a second screen.
+- **The page** opens in a window of its own, so you can have it beside Claude or on a second screen. It works in any browser too.
 - **A saved page** is one HTML file with everything up to that moment. It opens in any browser, also without internet, and does not update.
 
 ✅ tested · 🟡 should work, not tested yet · ❓ unknown · ❌ does not work
 
-| Where you use Claude Code | Pane | Page in your browser | Saved page |
+| Where you use Claude Code | Pane | Page in its own window | Saved page |
 | --- | --- | --- | --- |
 | **PowerShell on Windows** | 🟡 | ✅ with or without Node.js | ✅ needs Node.js |
 | **Terminal on Linux or macOS** | ✅ Linux, 🟡 macOS | ✅ | ✅ |
@@ -154,7 +155,7 @@ It tells you what it will change, asks first, and keeps a copy of the old file. 
 | Problem | Try this |
 | --- | --- |
 | It finds no Claude Code logs | Use Claude Code once on this computer. If the logs are elsewhere, point to the folder with `--root <folder>` (`-ClaudeDir <folder>` on Windows). |
-| The page says it lost contact | The window it runs in was closed. Start it again. |
+| The page says it lost contact | The console was stopped. Start it again with the shortcut. |
 | Updating says a folder could not be replaced | Close the Subagent Console window first, then paste the line again. |
 | Installing the plugin fails and mentions `git` | Install [Git](https://git-scm.com/downloads), open a new terminal and try again. |
 | PowerShell says it is locked down | Your organization limits PowerShell. Unpack the ZIP and open `app/web/standalone.html` instead. |

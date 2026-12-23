@@ -125,10 +125,12 @@ function Get-NodeVersion([string]$NodePath) {
 
 function Set-WindowPlace {
     # Where the window opens the first time: narrow and full height, at the right edge of the screen, so
-    # that it stands beside Claude. After that the window remembers its own size and place.
+    # that it stands beside Claude. After that it opens where it was closed.
     if ($env:SUBAGENT_CONSOLE_PLACE -or -not (Test-IsWindows)) { return }
     try {
         Add-Type -AssemblyName System.Windows.Forms
+        $all = [System.Windows.Forms.SystemInformation]::VirtualScreen
+        $env:SUBAGENT_CONSOLE_SCREEN = '{0},{1},{2},{3}' -f $all.X, $all.Y, $all.Width, $all.Height
         $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
         $width = [Math]::Min(460, $area.Width)
         $env:SUBAGENT_CONSOLE_PLACE = '{0},{1},{2},{3}' -f $width, $area.Height, ($area.Right - $width), $area.Top
