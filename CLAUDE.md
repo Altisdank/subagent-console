@@ -9,3 +9,5 @@
 - `app/` is the plugin and must work when copied alone. Its version lives in `app/.claude-plugin/plugin.json`.
 - Never commit real transcripts. Test data is invented (`test/fixtures/`).
 - Checks: `npm test`, `npm run check:mod`.
+
+- **Ponytail (owner's rule, 2026-12-23):** use the skill `ponytail` (`.claude/skills/ponytail/`) for every coding task: the smallest change that fully solves it, reuse what is already here, nothing nobody asked for. It is about code, never a reason to make a design, picture, sound or text poorer.
