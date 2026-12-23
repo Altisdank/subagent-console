@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { isShort, looksLikeCommand, readCommand } from '../app/web/ui/command.mjs';
+import { isShort, looksLikeCommand, readCommand } from '../app/core/command.mjs';
 import { errorLine } from '../app/web/ui/blocks.mjs';
 import { setCopy } from '../app/web/ui/i18n.mjs';
 import { activitySentence } from '../app/web/ui/steps.mjs';

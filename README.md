@@ -105,7 +105,7 @@ There are three ways to look, and they show the same subagents and steps:
 | **PowerShell on Windows** | 🟡 | 🟡 with or without Node.js | 🟡 needs Node.js |
 | **Terminal on Linux** (macOS: 🟡) | ✅ | ✅ | ✅ |
 | **Claude desktop app**, session on your computer | 🟡 not in WSL or SSH sessions | 🟡 reads the same logs | 🟡 |
-| **Claude desktop app**, cloud session | ✅ but the app may not show panes in every session | ❌ the logs are in the cloud, not on your computer | 🟡 Claude hands it to you in the chat |
+| **Claude desktop app**, cloud session | 🟡 it loads there, but the app may not show panes in every session | ❌ the logs are in the cloud, not on your computer | 🟡 Claude hands it to you in the chat |
 | **claude.ai/code in a browser**, cloud session | ❓ | ❌ same reason | 🟡 |
 | **Claude app on your phone** | ❓ do not count on it | ❌ but see below | 🟡 tested at phone size, not on a real phone |
 | **VS Code** | 🟡 extension 2.1.299 or newer | 🟡 | 🟡 |

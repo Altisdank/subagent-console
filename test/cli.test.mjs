@@ -17,7 +17,7 @@ const BIN = path.join(HERE, '..', 'app', 'cli.mjs');
 const SID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
 const temp = []; // removed when this file is done
-test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true }); });
+test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); });
 function fixtureRoot() {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-cli-'));
   temp.push(base);
@@ -29,7 +29,7 @@ function fixtureRoot() {
   fs.writeFileSync(path.join(sub, 'agent-a1.meta.json'), row({ description: 'Invented agent', agentType: 'general-purpose', finished: true }));
   return base;
 }
-const env = { ...process.env, SUBAGENT_CONSOLE_NO_OPEN: '1', HOME: '/nonexistent-home', CLAUDE_CONFIG_DIR: '', LC_ALL: 'C' };
+const env = { ...process.env, SUBAGENT_CONSOLE_NO_OPEN: '1', HOME: '/nonexistent-home', USERPROFILE: '/nonexistent-home', APPDATA: '', LOCALAPPDATA: '', CLAUDE_CONFIG_DIR: '', LC_ALL: 'C' };
 // spawnSync that cannot hang the run if a server starts where none should
 const run = (args, extra = {}) => spawnSync(process.execPath, [BIN, ...args], { env: { ...env, ...extra }, encoding: 'utf8', timeout: 20_000 });
 function start(args, extra = {}) {
@@ -78,7 +78,8 @@ test('port taken by something else -> next free port; SIGINT ends cleanly even w
     const t0 = Date.now();
     s.child.kill('SIGINT');
     const ex = await s.exited;
-    assert.equal(ex.code, 0);
+    if (process.platform === 'win32') assert.equal(ex.signal, 'SIGINT'); // no signals there: kill() ends a process on the spot
+    else assert.equal(ex.code, 0);
     assert.ok(Date.now() - t0 < 1400, 'shutdown took ' + (Date.now() - t0) + ' ms');
     stream.destroy();
   } finally { blocker.close(); s.child.kill('SIGKILL'); }

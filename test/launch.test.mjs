@@ -104,7 +104,7 @@ const ask = async (port, where = '/api/health') => (await fetch(`http://127.0.0.
 
 after(() => {
   for (const box of boxes) run(box, ['stop']);
-  fs.rmSync(scratch, { recursive: true, force: true });
+  fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 5 });
 });
 
 /* ------------------------------------------------- the console on this computer */

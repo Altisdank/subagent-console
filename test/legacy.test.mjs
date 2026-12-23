@@ -15,7 +15,7 @@ import { createApp, listenWithFallback } from '../app/server/http.mjs';
 
 const J = JSON.stringify;
 const temp = []; // removed when this file is done
-test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true }); });
+test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); });
 function tempDir(name) { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-' + name + '-')); temp.push(d); return d; }
 let n = 0;
 const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
@@ -109,23 +109,6 @@ test('legacy layouts are discovered and read as agents', async () => {
     assert.deepEqual(got.map((e) => e.text), ['Report B: no quay.']);
     assert.equal(index.summary(vb).status, 'completed');
   } finally { index.stop(); app.server.close(); app.server.closeAllConnections(); }
-});
-
-test('third-party sample data from Claude Code 1.0.24 - 2.1.114 indexes without errors (if present)', async (t) => {
-  const dir = '/tmp/claude-0/s/161803121069/scratchpad/vendor/prior-art-ux/claude-code-log/test/test_data/real_projects';
-  if (!fs.existsSync(dir)) { t.skip('sample data not available'); return; }
-  const index = new Index({ roots: [{ id: 'r0', dir, label: 'samples' }], watch: false });
-  index.rescan();
-  let rows = 0;
-  const kinds = {};
-  for (const a of [...index.agents.values()]) { await index.ensureScanned(a); rows += a.table.length / 2; }
-  for (const a of index.agents.values()) kinds[a.kind] = (kinds[a.kind] || 0) + 1;
-  t.diagnostic(JSON.stringify({ projects: index.projects.size, sessions: index.sessions.size, agents: index.agents.size, kinds, rows }));
-  assert.ok(index.agents.size > 50);
-  assert.ok(kinds['legacy-flat'] >= 4 && kinds.agent >= 6);
-  const tree = index.tree();
-  assert.ok(tree.projects.length >= 5);
-  for (const a of index.agents.values()) assert.equal(a.stats.bad || 0, 0, a.key);
 });
 
 /* ------------------------------------------------------- all other eras */

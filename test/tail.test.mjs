@@ -12,7 +12,7 @@ import { createIndexer } from '../app/core/indexer.mjs';
 
 const SID = '11111111-2222-4333-8444-555555555555';
 const temp = []; // removed when this file is done
-test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true }); });
+test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); });
 let n = 0;
 const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 const row = (o) => JSON.stringify(o);

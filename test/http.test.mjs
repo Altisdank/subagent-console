@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import net from 'node:net';
+import { fileURLToPath } from 'node:url';
 import { Index } from '../app/server/index.mjs';
 import crypto from 'node:crypto';
 import { createApp, listenWithFallback, staticTable, CSP } from '../app/server/http.mjs';
@@ -18,7 +19,7 @@ const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 const ts = () => new Date(1750000000000 + n * 1000).toISOString();
 const J = JSON.stringify;
 const temp = []; // removed when this file is done
-test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true }); });
+test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); });
 function tempDir() { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-http-')); temp.push(d); return d; }
 const prompt = (t) => J({ parentUuid: null, isSidechain: true, agentId: 'a1', type: 'user', message: { role: 'user', content: t }, uuid: uuid(), timestamp: ts() });
 const think = () => J({ parentUuid: null, isSidechain: true, agentId: 'a1', message: { model: 'claude-test', id: 'msg_' + n, type: 'message', role: 'assistant', content: [{ type: 'thinking', thinking: '', signature: 'c2ln' }], stop_reason: 'tool_use', usage: { input_tokens: 3, output_tokens: 20, cache_read_input_tokens: 100, output_tokens_details: { thinking_tokens: 7 } } }, thinkingDurationMs: 1234, thinkingDisplay: 'omitted', type: 'assistant', uuid: uuid(), timestamp: ts() });
@@ -60,7 +61,7 @@ async function boot(opts = {}) {
   const fx = fixture();
   const index = new Index({ roots: [{ id: 'r0', dir: fx.root, label: 'fixture' }], watch: false, tuning: { tickMs: 40 } });
   if (opts.before) opts.before(fx);
-  const app = createApp({ index, version: 'test', staticFiles: { '/': { file: new URL('../app/web/index.html', import.meta.url).pathname, type: 'text/html; charset=utf-8' } }, ...opts });
+  const app = createApp({ index, version: 'test', staticFiles: { '/': { file: fileURLToPath(new URL('../app/web/index.html', import.meta.url)), type: 'text/html; charset=utf-8' } }, ...opts });
   const port = await listenWithFallback(app.server, { port: 47440, host: opts.lan ? '0.0.0.0' : '127.0.0.1' });
   app.setPort(port);
   index.start();
@@ -296,19 +297,18 @@ test('search: case-insensitive, non-ASCII, quotes; injected context is not searc
 test('search: one row that cannot be read does not spoil it, and it stops in time inside one large file', async () => {
   const deep = '['.repeat(30_000) + 'needle'.replace(/.*/, '"needle"') + ']'.repeat(30_000); // parses, but is too deep to write out again
   const s = await boot({ before: (fx) => fs.appendFileSync(fx.file, call('toolu_deep', 'Odd', { a: '@' }).replace('"@"', deep) + '\n' + result('toolu_deep', 'a needle after it') + '\n') });
-  const clock = performance.now;
   try {
     const r = await get(s.port, '/api/search?q=needle');
     assert.equal(r.status, 200);
     assert.deepEqual(r.json.hits.map((h) => h.kind), ['tool_result']);
     // 20 MB without a hit, on a disk so slow that every look at the clock costs two seconds
     fs.appendFileSync(s.file, (result('toolu_fill', 'x'.repeat(100_000)) + '\n').repeat(200));
-    let now = clock.call(performance);
-    performance.now = () => (now += 2000);
+    let now = performance.now();
+    Object.defineProperty(performance, 'now', { configurable: true, value: () => (now += 2000) }); // read-only in Node.js 18
     const slow = (await get(s.port, '/api/search?q=nowhere-to-be-found')).json;
     assert.equal(slow.truncated, true);
     assert.ok(slow.scannedBytes < 18e6, 'read ' + slow.scannedBytes);
-  } finally { performance.now = clock; await s.close(); }
+  } finally { delete performance.now; await s.close(); }
 });
 
 test('health says who answers: app, mode, version, folders and counts', async () => {
@@ -355,7 +355,7 @@ test('static files: exactly the page, from a list made at start', async () => {
 
 test('the real page is served whole: everything it imports is in the list', async () => {
   const app = new URL('../app/', import.meta.url);
-  const table = staticTable({ web: new URL('web', app).pathname, core: new URL('core', app).pathname });
+  const table = staticTable({ web: fileURLToPath(new URL('web', app)), core: fileURLToPath(new URL('core', app)) });
   const missing = [];
   const seen = new Set();
   (function walk(url) {

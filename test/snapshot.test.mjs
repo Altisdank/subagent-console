@@ -15,7 +15,7 @@ import { generate, say, tool, handback, spawn, CANARIES } from './fixtures/gen-f
 
 const temp = [];
 const tempDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-')); temp.push(d); return d; };
-test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true }); });
+test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); });
 
 /* ---------------------------------------------------------------- bundler */
 

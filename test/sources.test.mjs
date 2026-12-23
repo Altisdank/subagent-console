@@ -18,7 +18,7 @@ import { generate, say, tool } from './fixtures/gen-fixtures.mjs';
 
 const undo = [];
 test.after(async () => { for (const f of undo.reverse()) await f(); });
-const tempDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-')); undo.push(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
+const tempDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-')); undo.push(() => fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 })); return d; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, what, ms = 8000) { const t0 = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t0 > ms) throw new Error('timed out waiting for ' + what); await wait(20); } }
 const plain = (v) => JSON.parse(JSON.stringify(v));

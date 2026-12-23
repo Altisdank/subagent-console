@@ -14,7 +14,7 @@ import { generate, payloadOf, say, tool, CANARIES, CORPUS_FILE } from './fixture
 
 const temp = [];
 const tempDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-')); temp.push(d); return d; };
-test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true }); });
+test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); });
 
 const fx = generate({ out: tempDir(), sets: ['core'] });
 const M = fx.manifest;
