@@ -199,7 +199,9 @@ test('an empty conversation gives way when the first subagent starts in a conver
   const { page, seen, close, begin, hold } = await emptyFirst('empty-listed');
   const release = hold(); // the other conversation is there, but none of its subagents yet
   begin();
-  await until(async () => { await page.locator('#session-btn').click(); const n = await page.getByRole('dialog').locator('.pick__row').count(); await page.keyboard.press('Escape'); return n > 1; }, 'the other conversation in the menu');
+  await page.locator('#session-btn').click();
+  await page.getByRole('dialog').locator('.pick__row').nth(1).waitFor({ timeout: 10_000 }); // the other conversation is in the menu
+  await page.keyboard.press('Escape');
   release();
   await row(page, 'Rebuild the stock page').waitFor({ timeout: 10_000 });
   assertQuiet(assert, seen);
