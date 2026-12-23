@@ -1,7 +1,7 @@
 {
   "name": "subagent-console",
   "version": "0.1.0",
-  "description": "Subagent Console for Claude: see every Claude Code subagent and read each one's whole workflow, live.",
+  "description": "Subagent Console for Claude: see every Claude Code subagent and read each one's whole workflow, live. Read-only, runs on your own computer.",
   "type": "module",
   "bin": {
     "subagent-console": "app/cli.mjs"
@@ -9,15 +9,17 @@
   "files": [
     "app/",
     "!app/tests/",
-    "README.md",
-    "LICENSE"
+    "!app/scripts/",
+    "!app/.claude-plugin/types/"
   ],
   "engines": {
     "node": ">=18.3"
   },
   "scripts": {
     "start": "node app/cli.mjs",
-    "test": "node --test test/",
+    "build": "node app/scripts/build-standalone.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node --test test/browser.test.mjs test/e2e/*.test.mjs",
     "check:mod": "claude plugin validate . --strict && claude plugin validate app --strict && claude plugin test app"
   },
   "repository": {
@@ -25,11 +27,13 @@
     "url": "git+https://github.com/Altisdank/subagent-console.git"
   },
   "homepage": "https://github.com/Altisdank/subagent-console#readme",
+  "bugs": "https://github.com/Altisdank/subagent-console/issues",
   "license": "MIT",
   "keywords": [
     "claude",
     "claude-code",
     "subagents",
+    "agents",
     "transcript",
     "viewer",
     "console"

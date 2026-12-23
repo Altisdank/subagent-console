@@ -1,7 +1,7 @@
 {
   "name": "subagent-console",
   "version": "0.1.0",
-  "description": "See every Claude Code subagent of a session and read each one's whole workflow: the prompt it got, what it thinks and writes, every tool call with its result, and its final report. Live while the agents run, and afterwards.",
+  "description": "Subagent Console for Claude: see every Claude Code subagent of a session and read each one's whole workflow - the prompt it got, what it thinks and writes, every tool call with its result, and its final report. Live while the agents run, and afterwards. Read-only; nothing leaves your computer. An independent tool, not affiliated with Anthropic.",
   "author": {
     "name": "Altisdank",
     "url": "https://github.com/Altisdank"
@@ -9,5 +9,14 @@
   "homepage": "https://github.com/Altisdank/subagent-console#readme",
   "repository": "https://github.com/Altisdank/subagent-console",
   "license": "MIT",
-  "keywords": ["subagents", "agents", "workflow", "transcript", "console", "viewer", "monitoring"]
+  "keywords": ["subagents", "agents", "workflow", "transcript", "console", "viewer", "monitoring"],
+  "userConfig": {
+    "language": {
+      "type": "string",
+      "title": "Språk / Language",
+      "description": "Språk i Subagent Console: sv (svenska) eller en (engelska). The console's own language: sv (Swedish) or en (English).",
+      "options": ["sv", "en"],
+      "default": "sv"
+    }
+  }
 }

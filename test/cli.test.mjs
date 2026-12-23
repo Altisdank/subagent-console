@@ -10,15 +10,18 @@ import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { browserCommand, canOpenBrowser } from '../app/server/open-browser.mjs';
+import { detectLang, TEXT } from '../app/server/text.mjs';
 import { candidateRoots, resolveRoots, looksLikeProjectsDir } from '../app/server/roots.mjs';
-import { inlineModules } from '../app/server/snapshot.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BIN = path.join(HERE, '..', 'app', 'cli.mjs');
 const SID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
+const temp = []; // removed when this file is done
+test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true }); });
 function fixtureRoot() {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-cli-'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-cli-'));
+  temp.push(base);
   const sub = path.join(base, 'projects', '-work-invented', SID, 'subagents');
   fs.mkdirSync(sub, { recursive: true });
   const row = (o) => JSON.stringify(o);
@@ -27,9 +30,11 @@ function fixtureRoot() {
   fs.writeFileSync(path.join(sub, 'agent-a1.meta.json'), row({ description: 'Invented agent', agentType: 'general-purpose', finished: true }));
   return base;
 }
-const env = { ...process.env, SUBAGENT_CONSOLE_NO_OPEN: '1', HOME: '/nonexistent-home', CLAUDE_CONFIG_DIR: '' };
-function start(args) {
-  const child = spawn(process.execPath, [BIN, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+const env = { ...process.env, SUBAGENT_CONSOLE_NO_OPEN: '1', HOME: '/nonexistent-home', CLAUDE_CONFIG_DIR: '', LC_ALL: 'C' };
+// spawnSync that cannot hang the run if a server starts where none should
+const run = (args, extra = {}) => spawnSync(process.execPath, [BIN, ...args], { env: { ...env, ...extra }, encoding: 'utf8', timeout: 20_000 });
+function start(args, extra = {}) {
+  const child = spawn(process.execPath, [BIN, ...args], { env: { ...env, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
   child.stderr.on('data', (d) => { out += d; });
@@ -44,8 +49,8 @@ function start(args) {
 const getJson = (port, p) => new Promise((resolve, reject) => { http.get({ host: '127.0.0.1', port, path: p, agent: false }, (res) => { let b = ''; res.on('data', (d) => { b += d; }); res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(b || 'null') })); }).on('error', reject); });
 
 test('argument errors exit with code 2 and print usage; --help and --version exit 0', () => {
-  for (const args of [['--port', 'abc'], ['--port', '70000'], ['--lang', 'de'], ['--nope'], ['--root', '/definitely/not/here'], ['--session', '../../x'], ['stray']]) {
-    const r = spawnSync(process.execPath, [BIN, ...args], { env, encoding: 'utf8' });
+  for (const args of [['--port', 'abc'], ['--port', '70000'], ['--lang', 'de'], ['--nope'], ['--root', '/definitely/not/here'], ['--session', '../../x'], ['--allow-host', 'a/b'], ['--allow-host', 'x y'], ['--port', '-1'], ['stray']]) {
+    const r = run(args);
     assert.equal(r.status, 2, args.join(' '));
     assert.match(r.stderr, /Usage: subagent-console/);
   }
@@ -64,7 +69,7 @@ test('port taken by something else -> next free port; SIGINT ends cleanly even w
   try {
     const { port } = await s.ready;
     assert.ok(port > 47480 && port <= 47500, 'fell back to ' + port);
-    assert.match(s.out(), /port 47480 was taken, using/);
+    assert.match(s.out(), /Port 47480 was taken, using 474/);
     const h = await getJson(port, '/api/health');
     assert.equal(h.json.app, 'subagent-console');
     assert.equal(h.json.counts.agents, 2);
@@ -88,7 +93,75 @@ test('second start on the same port finds the first one and exits 0 without star
     const second = spawnSync(process.execPath, [BIN, '--port', String(port), '--no-open', '--root', base, '--lang', 'en'], { env, encoding: 'utf8' });
     assert.equal(second.status, 0);
     assert.match(second.stdout, /already running/);
+    assert.equal(run(['--port', String(port), '--no-open', '--root', base]).stdout.includes('already running'), true);
+    // the running one shows secrets, or does not read this folder: it is not what was asked for
+    const other = fixtureRoot();
+    for (const args of [['--root', base, '--redact'], ['--root', other]]) {
+      const own = start(['--port', String(port), '--no-open', ...args]);
+      try { assert.notEqual((await own.ready).port, port, args.join(' ')); } finally { own.child.kill('SIGTERM'); await own.exited; }
+    }
   } finally { first.child.kill('SIGTERM'); await first.exited; }
+});
+
+test('something else, or another API version, answers on the port: start our own beside it', async () => {
+  const base = fixtureRoot();
+  for (const health of [{ app: 'other', apiVersion: 1, mode: 'full' }, { app: 'subagent-console', apiVersion: 99, mode: 'full', auth: 'none', redact: true, roots: [{ label: path.join(fs.realpathSync(base), 'projects') }] }, { app: 'subagent-console', apiVersion: 1, mode: 'mini' }, null]) {
+    const fake = http.createServer((req, res) => { if (health) res.end(JSON.stringify(health)); }); // null: never answers
+    await new Promise((r) => fake.listen(47494, '127.0.0.1', r));
+    const s = start(['--port', '47494', '--no-open', '--root', base]);
+    try { assert.notEqual((await s.ready).port, 47494); } finally { s.child.kill('SIGTERM'); await s.exited; fake.closeAllConnections(); await new Promise((r) => fake.close(r)); }
+  }
+});
+
+test('--no-watch, --allow-host, --lang and the text in the window', async () => {
+  const base = fixtureRoot();
+  const s = start(['--port', '47498', '--no-open', '--root', base, '--no-watch', '--lang', 'sv']);
+  try {
+    const { port } = await s.ready;
+    const h = (await getJson(port, '/api/health')).json;
+    assert.deepEqual([h.watch.mode, h.watch.watchers, h.lang, h.mode, h.auth], ['poll', 0, 'sv', 'full', 'none']);
+    assert.match(s.out(), /Subagent Console for Claude \d/);
+    assert.match(s.out(), /Öppna: http/);
+    assert.match(await getPage(port), /<html[^>]* lang="sv"/);
+  } finally { s.child.kill('SIGTERM'); await s.exited; }
+  const t = start(['--port', '47499', '--no-open', '--root', base, '--allow-host', 'console.example']);
+  try {
+    const { port, url } = await t.ready;
+    assert.match(url, /\?t=[A-Za-z0-9_-]{20,}$/, 'reachable from outside: only with a code');
+    assert.deepEqual(Object.keys((await getJson(port, '/api/health')).json).sort(), ['apiVersion', 'app', 'auth', 'version']);
+  } finally { t.child.kill('SIGTERM'); await t.exited; }
+});
+
+const getPage = (port) => new Promise((resolve, reject) => { http.get({ host: '127.0.0.1', port, path: '/', agent: false }, (res) => { let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => resolve(res.statusCode === 200 ? t : 'status ' + res.statusCode)); }).on('error', reject); });
+
+test('the page is Swedish until --lang says otherwise, whatever language the computer has', async () => {
+  const base = fixtureRoot();
+  for (const [args, inPage] of [[[], 'sv'], [['--lang', 'en'], 'en']]) {
+    const s = start(['--port', '47497', '--no-open', '--root', base, ...args], { LC_ALL: 'en_US.UTF-8' });
+    try {
+      const { port } = await s.ready;
+      assert.match(s.out(), /Open: http/, 'the window follows the computer');
+      assert.equal(/<html[^>]* lang="(\w+)"/.exec(await getPage(port))[1], inPage);
+      assert.equal((await getJson(port, '/api/health')).json.lang, inPage);
+    } finally { s.child.kill('SIGTERM'); await s.exited; }
+    const file = path.join(base, 'page.html');
+    assert.equal(run(['--root', base, '--export', file, ...args], { LC_ALL: 'en_US.UTF-8' }).status, 0);
+    assert.equal(/<html[^>]* lang="(\w+)"/.exec(fs.readFileSync(file, 'utf8'))[1], inPage);
+  }
+});
+
+test('language of the computer', () => {
+  const L = (env, platform, locale) => detectLang({ env, platform, locale });
+  assert.equal(L({ LANG: 'sv_SE.UTF-8' }, 'linux', 'en-US'), 'sv');
+  assert.equal(L({ LANG: 'sv_SE.UTF-8', LC_ALL: 'en_US.UTF-8' }, 'linux', 'sv-SE'), 'en');
+  assert.equal(L({ LANG: 'C.UTF-8' }, 'linux', 'sv-SE'), 'sv');
+  assert.equal(L({}, 'darwin', 'sv-SE'), 'sv');
+  assert.equal(L({ LANG: 'en_US.UTF-8' }, 'win32', 'sv-SE'), 'sv', 'Git Bash says English on a Swedish Windows');
+  assert.equal(L({}, 'win32', 'de-DE'), 'en');
+  assert.deepEqual(Object.keys(TEXT.sv), Object.keys(TEXT.en));
+  assert.match(run(['--help'], { LC_ALL: 'sv_SE.UTF-8' }).stdout, /Användning: subagent-console/);
+  assert.match(run(['--help', '--lang', 'en'], { LC_ALL: 'sv_SE.UTF-8' }).stdout, /4477/);
+  assert.match(run(['--port', 'x', '--lang', 'sv']).stderr, /^--port ska vara/);
 });
 
 test('--export writes one self-contained file and redacts by default', () => {
@@ -106,7 +179,7 @@ test('--export writes one self-contained file and redacts by default', () => {
 });
 
 test('browser command per OS (pure function)', () => {
-  const url = 'http://127.0.0.1:4317/?t=abcDEF_123-x';
+  const url = 'http://127.0.0.1:4477/?t=abcDEF_123-x';
   const w = browserCommand(url, { platform: 'win32', env: { ComSpec: 'C:\\Windows\\system32\\cmd.exe' } });
   assert.deepEqual([w.cmd, ...w.args], ['C:\\Windows\\system32\\cmd.exe', '/d', '/s', '/c', 'start', '""', url]);
   assert.equal(w.opts.windowsVerbatimArguments, true);
@@ -114,7 +187,7 @@ test('browser command per OS (pure function)', () => {
   assert.equal(browserCommand(url, { platform: 'darwin' }).cmd, 'open');
   assert.equal(browserCommand(url, { platform: 'linux' }).cmd, 'xdg-open');
   assert.equal(browserCommand(url, { platform: 'linux', isWsl: true }).cmd, 'cmd.exe');
-  for (const bad of ['http://127.0.0.1:4317/?a=1&b=2', 'http://127.0.0.1:4317/ & calc', 'file:///etc/passwd', 'http://127.0.0.1:4317/?t=%41', 'javascript:alert(1)', 'http://127.0.0.1:4317/"x']) assert.throws(() => browserCommand(bad, { platform: 'win32' }), /refusing/, bad);
+  for (const bad of ['http://127.0.0.1:4477/?a=1&b=2', 'http://127.0.0.1:4477/ & calc', 'file:///etc/passwd', 'http://127.0.0.1:4477/?t=%41', 'javascript:alert(1)', 'http://127.0.0.1:4477/"x']) assert.throws(() => browserCommand(bad, { platform: 'win32' }), /refusing/, bad);
   assert.equal(canOpenBrowser({ platform: 'linux', env: {}, isWsl: false }), false, 'no display, no attempt');
   assert.equal(canOpenBrowser({ platform: 'linux', env: { DISPLAY: ':0' }, isWsl: false }), true);
   assert.equal(canOpenBrowser({ platform: 'win32', env: {} }), true);
@@ -134,11 +207,11 @@ test('default roots per OS (pure function) and root resolution', () => {
   const roots = resolveRoots({ extra: [base, path.join(base, 'projects'), path.join(base, 'alias')], home: '/nonexistent-home', env: {}, probe: false });
   assert.equal(roots.length, 1);
   assert.equal(roots[0].dir, fs.realpathSync(path.join(base, 'projects')));
+  const home = path.join(base, 'home');
+  fs.mkdirSync(home);
+  fs.renameSync(path.join(base, 'projects'), path.join(base, 'moved'));
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.renameSync(path.join(base, 'moved'), path.join(home, '.claude', 'projects'));
+  assert.equal(resolveRoots({ extra: [home], home: '/nonexistent-home', env: {}, probe: false })[0].dir, fs.realpathSync(path.join(home, '.claude', 'projects')), 'the folder that holds .claude');
 });
 
-test('inlineModules: strips module syntax, refuses what it cannot handle', () => {
-  const out = inlineModules([{ name: 'a.js', code: "export const A = 1;\nexport function f() { return A; }\n" }, { name: 'b.js', code: "import { A, f } from './a.mjs';\nexport { A };\nconsole.log(f());\n" }]);
-  assert.ok(!/\b(import|export)\b/.test(out));
-  assert.throws(() => inlineModules([{ name: 'x.js', code: "export default 1;\n" }]), /unsupported/);
-  assert.throws(() => inlineModules([{ name: 'x.js', code: "const s = '</scr' + 'ipt>'; const t = '</script>';\n" }]), /not allowed/);
-});

@@ -1,4 +1,4 @@
-// Where to look for transcripts (PROTOTYPE). Pure path logic with injectable platform/env/home so
+// Where to look for transcripts. Pure path logic with injectable platform/env/home so
 // that Windows and macOS behaviour can be unit-tested on Linux.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -98,10 +98,10 @@ export function resolveRoots(opts = {}) {
   };
   for (const c of candidateRoots(opts)) {
     if (c.kind === 'given') {
-      // accept either a projects dir, a config dir (has ./projects) or any folder that contains transcripts
-      const sub = path.join(c.dir, 'projects');
-      if (fs.existsSync(sub) && looksLikeProjectsDir(sub)) push(sub, c.why);
-      else push(c.dir, c.why);
+      // accept a projects folder, a config folder (has ./projects), the folder that holds .claude, or
+      // any folder with transcripts in it
+      const sub = [path.join(c.dir, 'projects'), path.join(c.dir, '.claude', 'projects')].find((d) => looksLikeProjectsDir(d));
+      push(sub || c.dir, c.why);
     } else if (c.kind === 'claude') push(c.dir, c.why);
     else if (opts.probe !== false) for (const p of probeForProjects(c.dir, { msix: c.kind === 'probe-msix' })) push(p, c.why);
   }

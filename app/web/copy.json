@@ -36,7 +36,9 @@
       "saveCopy": "Spara en kopia att dela",
       "saveCopyWarning": "Kopian kan innehålla lösenord, nycklar och privata filer. Titta igenom den innan du delar.",
       "sample": "Allt här är påhittad exempeldata.",
-      "noScript": "Sidan behöver JavaScript för att visa stegen."
+      "noScript": "Sidan behöver JavaScript för att visa stegen.",
+      "fullName": "Subagent Console for Claude",
+      "forClaude": "for Claude"
     },
     "conversation": {
       "pick": "Byt samtal",
@@ -44,7 +46,17 @@
       "startedAt": "Startade {time}",
       "project": "Projekt",
       "latest": "Senaste samtalet",
-      "earlier": "Tidigare samtal"
+      "earlier": "Tidigare samtal",
+      "search": "Sök bland samtalen…",
+      "noAgents": "Inga subagenter",
+      "running": "{n} jobbar",
+      "withoutAgents": "Utan subagenter",
+      "showMore_one": "Visa {n} samtal till",
+      "showMore_other": "Visa {n} samtal till",
+      "noMatch": "Inget samtal passar det du sökte på.",
+      "untitled": "Samtal utan namn",
+      "newer": "Ett nyare samtal har subagenter igång.",
+      "switchTo": "Byt dit"
     },
     "status": {
       "pending": "Väntar på sin tur",
@@ -59,7 +71,8 @@
       "noResult": "Inget resultat",
       "noLog": "Ingen logg",
       "unknown": "Okänt läge",
-      "wasRunning": "Jobbade när kopian sparades"
+      "wasRunning": "Jobbade när kopian sparades",
+      "wasRunningShort": "Jobbade då"
     },
     "statusHelp": {
       "pending": "Subagenten är skapad men har inte börjat än.",
@@ -81,6 +94,8 @@
       "summaryRunning_one": "{n} jobbar just nu.",
       "summaryRunning_other": "{n} jobbar just nu.",
       "summaryNoneRunning": "Ingen jobbar just nu.",
+      "summaryQuiet_one": "{n} är tyst.",
+      "summaryQuiet_other": "{n} är tysta.",
       "summaryDone": "{done} av {total} är klara.",
       "summaryAllDone": "Alla {total} är klara.",
       "summaryFailed_one": "{n} gick fel.",
@@ -115,7 +130,15 @@
       "nowWaitingAgent": "Väntar på en annan subagent.",
       "nowQuiet": "Inget nytt på {duration}. Den kan vänta på ett långt kommando.",
       "nowKilled": "Stoppades innan den hann bli klar.",
-      "nowFailed": "Kom inte i mål."
+      "nowFailed": "Kom inte i mål.",
+      "internalShow_one": "Visa {n} intern subagent",
+      "internalShow_other": "Visa {n} interna subagenter",
+      "internalHide": "Dölj de interna",
+      "internalNote": "Claude Code startar ibland egna små subagenter, till exempel för att korta ner ett långt samtal.",
+      "nowNoResult": "Slutade utan att lämna något.",
+      "nowDone": "Blev klar {time}.",
+      "clearSearch": "Rensa sökningen",
+      "internalTag": "Intern"
     },
     "agent": {
       "lineRunning": "Jobbar sedan {time}. Har hållit på i {duration}.",
@@ -160,7 +183,13 @@
       "rawData": "Visa rådata",
       "rawDataTooltip": "Loggen precis som Claude Code sparade den, rad för rad.",
       "openLogFile": "Öppna loggfilen",
-      "copyReport": "Kopiera slutrapporten"
+      "copyReport": "Kopiera slutrapporten",
+      "onlyAll": "Alla steg",
+      "olderSteps": "Visa äldre steg",
+      "newerSteps": "Visa nyare steg",
+      "onlyEmpty": "Det finns inga sådana steg här.",
+      "storyTitle": "Så gick det till",
+      "partialSearch": "Söker även i de äldre stegen…"
     },
     "block": {
       "promptTitle": "Uppdraget",
@@ -201,7 +230,9 @@
       "moreLines_other": "+{n} rader",
       "toolFailed": "Gick fel",
       "toolRunning": "Pågår…",
+      "toolNoAnswer": "Blev inte klart",
       "toolSavedToDisk": "Resten ligger i en egen fil.",
+      "toolNotInCopy": "Resten finns inte med i den sparade kopian.",
       "toolShowWhole": "Visa hela ({size})",
       "image": "Bild",
       "imageEnlarge": "Tryck för att förstora",
@@ -232,7 +263,28 @@
       "liveTitle": "Just nu",
       "endCompleted": "Klar {time}",
       "endFailed": "Avbröts av ett fel {time}",
-      "endKilled": "Stoppad {time}"
+      "endKilled": "Stoppad {time}",
+      "followUpTitle": "Nytt besked till subagenten",
+      "noticeTitle": "Besked från Claude Code",
+      "compactTitle": "Samtalet kortades ner. Det här är sammanfattningen",
+      "changedTitle": "Det här ändrades",
+      "savedTitle": "Det här sparades",
+      "imageMissing": "Bilden följer inte med här.",
+      "interrupted": "Här blev det avbrutet.",
+      "thinkingHow": "Så får du med tankarna nästa gång",
+      "thinkingHowSteps": "Öppna filen {file} i mappen {folder} och lägg till det här:",
+      "thinkingHowNote": "Det gäller bara nya samtal. Claude Code sparar då en kort sammanfattning av tankarna, på engelska. Gamla loggar går inte att fylla på.",
+      "thinkingHowEnv": "Delen som heter {env} behövs för subagenter i arbetsflöden och för dem som huvudsamtalet väntar på.",
+      "thinkingHowAsk": "Osäker? Kopiera texten och be Claude Code lägga in den åt dig.",
+      "mailReport": "Slutrapport från {name}",
+      "mailMessage": "Besked från {name}",
+      "thinkingUpdate": "Skrev en kort lägesrapport",
+      "thinkingSummary": "Sammanfattning",
+      "dropped_one": "{n} äldre steg fick inte plats i kopian.",
+      "dropped_other": "{n} äldre steg fick inte plats i kopian.",
+      "promptNoteFlow": "Det här bad arbetsflödet subagenten att göra.",
+      "unread_one": "{n} rad i loggen gick inte att läsa.",
+      "unread_other": "{n} rader i loggen gick inte att läsa."
     },
     "tool": {
       "Read": "Läste {file}",
@@ -278,7 +330,13 @@
       "sumAgent_one": "tog hjälp av {n} subagent",
       "sumAgent_other": "tog hjälp av {n} subagenter",
       "sumOther_one": "använde {n} annat verktyg",
-      "sumOther_other": "använde {n} andra verktyg"
+      "sumOther_other": "använde {n} andra verktyg",
+      "ReadImage": "Tittade på bilden {file}",
+      "AskUserQuestion": "Ställde en fråga till dig",
+      "ExitPlanMode": "Visade sin plan",
+      "TaskOutput": "Kollade hur det går i bakgrunden",
+      "TaskStop": "Stoppade något som körde i bakgrunden",
+      "WorkflowPlain": "Startade ett arbetsflöde"
     },
     "toolNow": {
       "Read": "Läser {file}…",
@@ -327,7 +385,10 @@
       "costNote": "Räknat på listpris. Inte vad du betalar i ditt abonnemang.",
       "folder": "Mapp",
       "logFile": "Loggfil",
-      "id": "Id"
+      "id": "Id",
+      "errors": "Fel",
+      "partial": "Räknat på de senaste {n} stegen.",
+      "whyNoThoughts": "Varför syns inte tankarna?"
     },
     "chart": {
       "tokensTitle": "Tokens över tid",
@@ -378,7 +439,10 @@
       "offlineAction": "Försök nu",
       "tooBig": "Den här loggen är väldigt stor. Det senaste visas först.",
       "copyFailed": "Kunde inte kopiera. Markera texten och kopiera själv.",
-      "generic": "Något gick fel. Försök igen."
+      "generic": "Något gick fel. Försök igen.",
+      "notFoundTitle": "Den här subagenten finns inte kvar",
+      "notFoundBody": "Loggen kan ha tagits bort eller flyttats.",
+      "stillRunning": "Är Subagent Console fortfarande igång på datorn?"
     },
     "tooltip": {
       "elapsed": "Hur länge subagenten har hållit på",
@@ -397,7 +461,9 @@
       "minutesOnly": "{m}\u00a0min",
       "hours": "{h}\u00a0tim {m}\u00a0min",
       "ago": "för {duration} sedan",
-      "at": "kl. {time}"
+      "at": "kl. {time}",
+      "days_one": "{n}\u00a0dygn",
+      "days_other": "{n}\u00a0dygn"
     },
     "units": {
       "kb": "{n}\u00a0kB",
@@ -411,7 +477,39 @@
       "collapse": "Visa mindre",
       "statusIs": "Läge: {status}",
       "selected": "Öppnad",
-      "fleetBar": "Så många subagenter är i varje läge"
+      "fleetBar": "Så många subagenter är i varje läge",
+      "newSteps": "Nya steg"
+    },
+    "start": {
+      "title": "Dra hit mappen {folder}",
+      "body": "Släpp den var som helst på sidan. Då ser du alla dina samtal och vad subagenterna gör, medan de jobbar.",
+      "private": "Allt läses här i webbläsaren. Ingenting skickas någonstans.",
+      "whereTitle": "Var ligger mappen?",
+      "whereWindows": "På Windows: öppna Utforskaren, klicka i adressfältet, skriv {path} och tryck Enter. Där ligger {folder}.",
+      "whereMac": "På Mac: öppna Finder, välj Gå och sedan Hem. Tryck Kommando, Skift och punkt samtidigt så syns {folder}.",
+      "pick": "Välj mappen",
+      "pickNote": "Då läses en kopia som inte uppdateras av sig själv.",
+      "drop": "Släpp mappen här",
+      "reading": "Läser mappen…",
+      "wrongTitle": "Hittade inga samtal i den mappen",
+      "wrongBody": "Prova med hela mappen {folder}, eller med mappen {projects} som ligger i den.",
+      "phone": "Loggarna ligger i mappen {folder} på datorn, inte på mobilen.",
+      "phoneTitle": "Öppna sidan på datorn",
+      "or": "Går det inte att dra?",
+      "pickTitle": "Välj mappen {folder}",
+      "pickBody": "Då ser du alla dina samtal och vad subagenterna har gjort fram till nu.",
+      "pickOnly": "Sidan läser en kopia. Välj mappen igen när du vill se det senaste.",
+      "pickAsk": "Webbläsaren kan fråga om du vill ladda upp filerna. Svara ja. De läses bara här på sidan.",
+      "noDropTitle": "Webbläsaren släpper inte in mappen den vägen",
+      "noDropBody": "Använd knappen i stället.",
+      "again": "Läs in mappen igen"
+    },
+    "keys": {
+      "title": "Kortkommandon",
+      "move": "Gå upp och ner i listan",
+      "open": "Öppna subagenten",
+      "back": "Tillbaka eller stäng",
+      "search": "Sök"
     }
   },
   "en": {
@@ -451,7 +549,9 @@
       "saveCopy": "Save a copy to share",
       "saveCopyWarning": "The copy may contain passwords, keys and private files. Look through it before you share.",
       "sample": "Everything here is invented sample data.",
-      "noScript": "This page needs JavaScript to show the steps."
+      "noScript": "This page needs JavaScript to show the steps.",
+      "fullName": "Subagent Console for Claude",
+      "forClaude": "for Claude"
     },
     "conversation": {
       "pick": "Switch conversation",
@@ -459,7 +559,17 @@
       "startedAt": "Started {time}",
       "project": "Project",
       "latest": "Latest conversation",
-      "earlier": "Earlier conversations"
+      "earlier": "Earlier conversations",
+      "search": "Search the conversations…",
+      "noAgents": "No subagents",
+      "running": "{n} working",
+      "withoutAgents": "Without subagents",
+      "showMore_one": "Show {n} more conversation",
+      "showMore_other": "Show {n} more conversations",
+      "noMatch": "No conversation fits what you searched for.",
+      "untitled": "Unnamed conversation",
+      "newer": "A newer conversation has subagents at work.",
+      "switchTo": "Switch to it"
     },
     "status": {
       "pending": "Waiting its turn",
@@ -474,7 +584,8 @@
       "noResult": "No result",
       "noLog": "No log",
       "unknown": "Unknown",
-      "wasRunning": "Was working when the copy was saved"
+      "wasRunning": "Was working when the copy was saved",
+      "wasRunningShort": "Was working"
     },
     "statusHelp": {
       "pending": "The subagent has been created but has not started yet.",
@@ -496,6 +607,8 @@
       "summaryRunning_one": "{n} is working right now.",
       "summaryRunning_other": "{n} are working right now.",
       "summaryNoneRunning": "None are working right now.",
+      "summaryQuiet_one": "{n} is quiet.",
+      "summaryQuiet_other": "{n} are quiet.",
       "summaryDone": "{done} of {total} are done.",
       "summaryAllDone": "All {total} are done.",
       "summaryFailed_one": "{n} went wrong.",
@@ -530,7 +643,15 @@
       "nowWaitingAgent": "Waiting for another subagent.",
       "nowQuiet": "Nothing new for {duration}. It may be waiting for a long command.",
       "nowKilled": "Stopped before it could finish.",
-      "nowFailed": "Did not finish."
+      "nowFailed": "Did not finish.",
+      "internalShow_one": "Show {n} internal subagent",
+      "internalShow_other": "Show {n} internal subagents",
+      "internalHide": "Hide the internal ones",
+      "internalNote": "Claude Code sometimes starts small subagents of its own, for example to shorten a long conversation.",
+      "nowNoResult": "Ended without handing anything back.",
+      "nowDone": "Finished at {time}.",
+      "clearSearch": "Clear the search",
+      "internalTag": "Internal"
     },
     "agent": {
       "lineRunning": "Working since {time}. Has been at it for {duration}.",
@@ -575,7 +696,13 @@
       "rawData": "Show raw data",
       "rawDataTooltip": "The log exactly as Claude Code saved it, line by line.",
       "openLogFile": "Open the log file",
-      "copyReport": "Copy the final report"
+      "copyReport": "Copy the final report",
+      "onlyAll": "All steps",
+      "olderSteps": "Show older steps",
+      "newerSteps": "Show newer steps",
+      "onlyEmpty": "There are no such steps here.",
+      "storyTitle": "How it went",
+      "partialSearch": "Searching the older steps too…"
     },
     "block": {
       "promptTitle": "The task",
@@ -616,7 +743,9 @@
       "moreLines_other": "+{n} lines",
       "toolFailed": "Went wrong",
       "toolRunning": "Running…",
+      "toolNoAnswer": "Did not finish",
       "toolSavedToDisk": "The rest is in a file of its own.",
+      "toolNotInCopy": "The rest is not in the saved copy.",
       "toolShowWhole": "Show all ({size})",
       "image": "Picture",
       "imageEnlarge": "Press to enlarge",
@@ -647,7 +776,28 @@
       "liveTitle": "Right now",
       "endCompleted": "Done at {time}",
       "endFailed": "Ended by an error at {time}",
-      "endKilled": "Stopped at {time}"
+      "endKilled": "Stopped at {time}",
+      "followUpTitle": "New message to the subagent",
+      "noticeTitle": "Message from Claude Code",
+      "compactTitle": "The conversation was shortened. This is the summary",
+      "changedTitle": "This was changed",
+      "savedTitle": "This was saved",
+      "imageMissing": "The picture is not included here.",
+      "interrupted": "It was interrupted here.",
+      "thinkingHow": "How to include the thoughts next time",
+      "thinkingHowSteps": "Open the file {file} in the folder {folder} and add this:",
+      "thinkingHowNote": "This only affects new conversations. Claude Code then saves a short summary of the thoughts, in English. Old logs cannot be filled in.",
+      "thinkingHowEnv": "The part called {env} is needed for subagents in workflows and for the ones the main conversation waits for.",
+      "thinkingHowAsk": "Not sure? Copy the text and ask Claude Code to add it for you.",
+      "mailReport": "Final report from {name}",
+      "mailMessage": "Message from {name}",
+      "thinkingUpdate": "Wrote a short progress note",
+      "thinkingSummary": "Summary",
+      "dropped_one": "{n} older step did not fit in the copy.",
+      "dropped_other": "{n} older steps did not fit in the copy.",
+      "promptNoteFlow": "This is what the workflow asked the subagent to do.",
+      "unread_one": "{n} line in the log could not be read.",
+      "unread_other": "{n} lines in the log could not be read."
     },
     "tool": {
       "Read": "Read {file}",
@@ -693,7 +843,13 @@
       "sumAgent_one": "got help from {n} subagent",
       "sumAgent_other": "got help from {n} subagents",
       "sumOther_one": "used {n} other tool",
-      "sumOther_other": "used {n} other tools"
+      "sumOther_other": "used {n} other tools",
+      "ReadImage": "Looked at the picture {file}",
+      "AskUserQuestion": "Asked you a question",
+      "ExitPlanMode": "Showed its plan",
+      "TaskOutput": "Checked on the background work",
+      "TaskStop": "Stopped something running in the background",
+      "WorkflowPlain": "Started a workflow"
     },
     "toolNow": {
       "Read": "Reading {file}…",
@@ -742,7 +898,10 @@
       "costNote": "Based on list prices. Not what you pay on your plan.",
       "folder": "Folder",
       "logFile": "Log file",
-      "id": "Id"
+      "id": "Id",
+      "errors": "Errors",
+      "partial": "Counted on the latest {n} steps.",
+      "whyNoThoughts": "Why are the thoughts not shown?"
     },
     "chart": {
       "tokensTitle": "Tokens over time",
@@ -793,7 +952,10 @@
       "offlineAction": "Try now",
       "tooBig": "This log is very large. The latest part is shown first.",
       "copyFailed": "Could not copy. Select the text and copy it yourself.",
-      "generic": "Something went wrong. Try again."
+      "generic": "Something went wrong. Try again.",
+      "notFoundTitle": "This subagent is no longer here",
+      "notFoundBody": "The log may have been deleted or moved.",
+      "stillRunning": "Is Subagent Console still running on your computer?"
     },
     "tooltip": {
       "elapsed": "How long the subagent has been at it",
@@ -812,7 +974,9 @@
       "minutesOnly": "{m}\u00a0min",
       "hours": "{h}\u00a0h {m}\u00a0min",
       "ago": "{duration} ago",
-      "at": "at {time}"
+      "at": "at {time}",
+      "days_one": "{n}\u00a0day",
+      "days_other": "{n}\u00a0days"
     },
     "units": {
       "kb": "{n}\u00a0kB",
@@ -826,7 +990,39 @@
       "collapse": "Show less",
       "statusIs": "State: {status}",
       "selected": "Open",
-      "fleetBar": "How many subagents are in each state"
+      "fleetBar": "How many subagents are in each state",
+      "newSteps": "New steps"
+    },
+    "start": {
+      "title": "Drag the {folder} folder here",
+      "body": "Drop it anywhere on the page. You will see all your conversations and what the subagents are doing, while they work.",
+      "private": "Everything is read right here in the browser. Nothing is sent anywhere.",
+      "whereTitle": "Where is the folder?",
+      "whereWindows": "On Windows: open File Explorer, click the address bar, type {path} and press Enter. You will find {folder} there.",
+      "whereMac": "On a Mac: open Finder, choose Go and then Home. Press Command, Shift and period together and {folder} shows up.",
+      "pick": "Choose the folder",
+      "pickNote": "That reads a copy that does not update by itself.",
+      "drop": "Drop the folder here",
+      "reading": "Reading the folder…",
+      "wrongTitle": "Found no conversations in that folder",
+      "wrongBody": "Try the whole {folder} folder, or the {projects} folder inside it.",
+      "phone": "The logs are in the {folder} folder on your computer, not on your phone.",
+      "phoneTitle": "Open the page on your computer",
+      "or": "Dragging does not work?",
+      "pickTitle": "Choose the {folder} folder",
+      "pickBody": "You will see all your conversations and what the subagents have done so far.",
+      "pickOnly": "The page reads a copy. Choose the folder again when you want to see the latest.",
+      "pickAsk": "The browser may ask if you want to upload the files. Say yes. They are only read here on the page.",
+      "noDropTitle": "The browser does not let the folder in that way",
+      "noDropBody": "Use the button instead.",
+      "again": "Read the folder again"
+    },
+    "keys": {
+      "title": "Keyboard shortcuts",
+      "move": "Move up and down in the list",
+      "open": "Open the subagent",
+      "back": "Go back or close",
+      "search": "Search"
     }
   }
 }

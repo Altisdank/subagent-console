@@ -1,4 +1,4 @@
-// Open the default browser (PROTOTYPE). Pure command construction is separated from spawning so
+// Open the default browser. Pure command construction is separated from spawning so
 // that the Windows/macOS branches can be unit-tested on Linux.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';

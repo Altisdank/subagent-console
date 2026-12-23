@@ -5,18 +5,21 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { Index } from '../app/server/index.mjs';
 
 const SID = '11111111-2222-4333-8444-555555555555';
+const temp = []; // removed when this file is done
+test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true }); });
 let n = 0;
 const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 const row = (o) => JSON.stringify(o);
 const promptRow = (text) => row({ parentUuid: null, isSidechain: true, agentId: 'a1', type: 'user', message: { role: 'user', content: text }, uuid: uuid(), timestamp: new Date(1750000000000 + n * 1000).toISOString() });
 const textRow = (text) => row({ parentUuid: null, isSidechain: true, agentId: 'a1', message: { model: 'm', id: 'msg_' + n, type: 'message', role: 'assistant', content: [{ type: 'text', text }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 2 } }, type: 'assistant', uuid: uuid(), timestamp: new Date(1750000000000 + n * 1000).toISOString() });
 
-function setup() {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-tail-'));
+function setup(opts = {}) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-tail-'));
+  temp.push(base);
   const root = path.join(base, 'projects');
   const sub = path.join(root, '-proj', SID, 'subagents');
   fs.mkdirSync(sub, { recursive: true });
@@ -24,7 +27,7 @@ function setup() {
   const file = path.join(sub, 'agent-a1.jsonl');
   fs.writeFileSync(file, '');
   fs.writeFileSync(path.join(sub, 'agent-a1.meta.json'), JSON.stringify({ description: 'invented agent', agentType: 'general-purpose' }));
-  const index = new Index({ roots: [{ id: 'r0', dir: root, label: 'test' }] });
+  const index = new Index({ roots: [{ id: 'r0', dir: root, label: 'test' }], watch: false, ...opts });
   index.rescan();
   const a = index.agents.get(SID + '.a1');
   a.subs = 1; // somebody is watching: appended rows are normalised and emitted
@@ -117,6 +120,57 @@ test('replacement by rename (new inode) -> reset', () => {
   assert.deepEqual(t.texts().slice(-3), ['v2 a', 'v2 b', 'v2 c']);
 });
 
+test('a request that notices a change before the poller does loses nothing of it', async () => {
+  const t = setup();
+  const told = [];
+  t.index.on('agent', (m) => { if (m.agent.id === t.a.key) told.push(m.agent); });
+  fs.writeFileSync(t.file, promptRow('one') + '\n' + textRow('two') + '\n');
+  await t.index.ensureScanned(t.a);
+  t.index.tick();
+  assert.deepEqual(t.texts(), ['one', 'two']);
+  assert.ok(told.length > 0, 'open pages hear about the growth');
+  const heard = told.length;
+  await t.index.ensureScanned(t.a);
+  assert.equal(told.length, heard, 'nothing new, nothing said');
+  fs.writeFileSync(t.file, promptRow('new') + '\n'); // shorter
+  await t.index.ensureScanned(t.a);
+  t.index.tick();
+  assert.equal(t.resets.length, 1);
+  assert.deepEqual([t.texts(), t.a.stats.prompts, t.a.stats.texts], [['one', 'two', 'new'], 1, 0]);
+  fs.writeFileSync(path.join(t.sub, 'agent-a1.meta.json'), JSON.stringify({ description: 'renamed agent' }));
+  const later = new Date(Date.now() + 5000);
+  fs.utimesSync(path.join(t.sub, 'agent-a1.meta.json'), later, later);
+  await t.index.ensureScanned(t.a);
+  assert.equal(told.at(-1).description, 'renamed agent');
+});
+
+test('a file that is locked for a moment (antivirus, sync) is read as soon as it can be', async (tc) => {
+  const t = setup();
+  const { openSync, readSync } = fs;
+  tc.after(() => { fs.openSync = openSync; fs.readSync = readSync; });
+  const busy = () => { throw Object.assign(new Error('locked'), { code: 'EBUSY' }); };
+  let told = 0;
+  t.index.on('agent', (m) => { if (m.agent.id === t.a.key) told++; });
+  fs.appendFileSync(t.file, promptRow('one') + '\n');
+  t.index.tick();
+  fs.appendFileSync(t.file, textRow('last words') + '\n');
+  fs.openSync = (p, ...x) => (p === t.file ? busy() : openSync(p, ...x));
+  const before = told;
+  t.index.tick();
+  t.index.tick();
+  assert.deepEqual([t.texts(), told], [['one'], before], 'cannot be read, so there is nothing to tell');
+  fs.openSync = openSync;
+  t.index.tick();
+  assert.deepEqual(t.texts(), ['one', 'last words']);
+  // the lock comes in the middle of a read: start over, nothing is counted twice
+  fs.appendFileSync(t.file, textRow('more') + '\n');
+  fs.readSync = busy;
+  t.index.tick();
+  fs.readSync = readSync;
+  t.index.tick();
+  assert.deepEqual([t.resets.length, t.texts().slice(2), t.a.stats.texts, t.a.stats.prompts], [1, ['one', 'last words', 'more'], 2, 1]);
+});
+
 test('deletion -> removed, and the session disappears when its last file goes', () => {
   const t = setup();
   fs.appendFileSync(t.file, textRow('x') + '\n');
@@ -178,4 +232,215 @@ test('live writer process: 400 rows appended in random fragments while we poll',
   for (let i = 0; i < N; i++) assert.equal(texts[i], 'row ' + i + ' ' + 'åäö🦐'.repeat(i % 40));
   assert.equal(new Set(t.got.map((e) => e.id)).size, N, 'no duplicate event ids');
   assert.equal(t.a.stats.texts, N, 'index counters agree');
+});
+
+/* ------------------------------------------------------ status over time */
+
+const at = (msAgo) => ({ uuid: uuid(), timestamp: new Date(Date.now() - msAgo).toISOString() });
+const side = { parentUuid: null, isSidechain: true, agentId: 'a1' };
+const R = {
+  prompt: (text, ago = 0, extra = {}) => row({ ...side, type: 'user', message: { role: 'user', content: text }, ...extra, ...at(ago) }),
+  assistant: (block, stop, ago = 0, extra = {}) => row({ ...side, message: { model: 'claude-test', id: 'msg_s' + ++n, type: 'message', role: 'assistant', content: [block], stop_reason: stop, usage: { input_tokens: 10, output_tokens: 5 } }, ...extra, type: 'assistant', ...at(ago) }),
+  think: (ago) => R.assistant({ type: 'thinking', thinking: '', signature: 'c2ln' }, 'tool_use', ago, { thinkingDurationMs: 900 }),
+  call: (id, name, input, ago) => R.assistant({ type: 'tool_use', id, name, input }, 'tool_use', ago),
+  result: (id, text, ago = 0, extra = {}, error = false) => row({ ...side, type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text, ...(error ? { is_error: true } : {}) }] }, ...extra, ...at(ago) }),
+  final: (text, ago) => R.assistant({ type: 'text', text }, 'end_turn', ago),
+  interrupt: (ago = 0) => row({ ...side, type: 'user', message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user]' }] }, rowSource: 'harness', ...at(ago) }),
+  apiError: (text, ago = 0) => row({ ...side, type: 'assistant', message: { id: 'not-a-msg-id', model: '<synthetic>', role: 'assistant', type: 'message', stop_reason: 'stop_sequence', usage: { input_tokens: 0, output_tokens: 0 }, content: [{ type: 'text', text }] }, error: 'rate_limit', isApiErrorMessage: true, apiErrorStatus: 429, ...at(ago) }),
+};
+
+test('status follows the END of the transcript: finished, continued, refused, failed, stopped', () => {
+  const t = setup();
+  const meta = (o) => fs.writeFileSync(path.join(t.sub, 'agent-a1.meta.json'), JSON.stringify({ description: 'invented agent', ...o }));
+  const step = (...rows) => { fs.appendFileSync(t.file, rows.join('\n') + '\n'); t.index.tick(); return t.index.summary(t.a); };
+  assert.equal(step(R.prompt('Count the boats')).status, 'running');
+  let s = step(R.think(), R.call('toolu_1', 'Bash', { command: 'ls', description: 'List boats' }), R.call('toolu_2', 'Read', { file_path: '/x/boats.txt' }));
+  assert.deepEqual([s.status, s.phase, s.activity.tool, s.activity.summary], ['running', 'tool', 'Read', 'boats.txt']);
+  s = step(R.result('toolu_2', 'three'));
+  assert.deepEqual([s.phase, s.activity.tool, s.activity.summary], ['tool', 'Bash', 'List boats'], 'one of two parallel calls is back: it still waits for the other');
+  s = step(R.result('toolu_1', 'three'));
+  assert.deepEqual([s.phase, s.activity.kind], ['model', 'tool_result']);
+  s = step(R.call('toolu_r1', 'StructuredOutput', { boats: 'three' }));
+  assert.equal(s.status, 'completed');
+  s = step(R.result('toolu_r1', 'Does not match the schema', 0, {}, true));
+  assert.equal(s.status, 'running', 'a refused report is not the end');
+  s = step(R.call('toolu_r2', 'SubagentHandback', { message: 'Three boats.' }), R.result('toolu_r2', 'ok', 0, { toolEndsTurn: true }));
+  meta({ finished: true });
+  t.index.tick();
+  s = t.index.summary(t.a);
+  assert.deepEqual([s.status, s.toolCalls, s.toolErrors, typeof s.endedAt], ['completed', 2, 1, 'number'], 'report tools are not counted as tool calls');
+  // the parent continues the finished agent in the same file; meta.finished stays true
+  s = step(R.prompt('The coordinator sent a message while you were working:\nCount again.\n\nAddress this before completing your current task.', 0, { isMeta: true, origin: { kind: 'coordinator' } }));
+  assert.equal(s.status, 'running');
+  assert.equal(t.got.at(-1).text, 'Count again.');
+  assert.deepEqual([t.got.at(-1).kind, t.got.at(-1).from, t.got.at(-1).followUp], ['prompt', 'parent', true]);
+  assert.equal(step(R.final('Still three.')).status, 'completed');
+  // an API error ends it; more rows mean that it went on
+  s = step(R.prompt('And now?'), R.apiError('Invented limit reached'));
+  assert.deepEqual([s.status, s.error, s.model, s.tokens.context], ['failed', 'Invented limit reached', 'claude-test', 15]);
+  assert.equal(step(R.think()).status, 'running');
+  s = step(R.interrupt());
+  assert.deepEqual([s.status, s.error], ['stopped', null]);
+  assert.equal(step(R.prompt('Go on')).status, 'running');
+});
+
+test('silence: running becomes stalled without any change on disk, and clients are told', () => {
+  const t = setup({ tuning: { modelIdleMs: 60_000, toolIdleMs: 120_000 } });
+  const told = [];
+  t.index.on('agent', (m) => { if (m.agent.id === t.a.key) told.push(m.agent.status); });
+  fs.appendFileSync(t.file, R.prompt('Wait here', 1000) + '\n');
+  t.index.tick();
+  assert.deepEqual(told, ['running']);
+  t.index.tick(Date.now() + 30_000);
+  assert.deepEqual(told, ['running'], 'a short silence is normal');
+  t.index.tick(Date.now() + 90_000);
+  assert.deepEqual(told, ['running', 'stalled']);
+});
+
+test('old rows in a new file (copied folder) are not mistaken for work in progress', () => {
+  const t = setup();
+  fs.appendFileSync(t.file, R.prompt('Old task', 5 * 86400_000) + '\n' + R.call('toolu_1', 'Bash', { command: 'sleep' }, 5 * 86400_000) + '\n');
+  t.index.tick();
+  const s = t.index.summary(t.a);
+  assert.equal(s.status, 'stalled');
+  assert.ok(Date.now() - s.lastActivityAt > 4 * 86400_000);
+});
+
+test('the tool was cut off by a shutdown: stalled at once', () => {
+  const t = setup();
+  fs.appendFileSync(t.file, [R.prompt('Sleep'), R.call('toolu_1', 'Bash', { command: 'sleep 99' }), R.result('toolu_1', 'Exit code 137', 0, { interruptedBySystem: true }, true)].join('\n') + '\n');
+  t.index.tick();
+  assert.equal(t.index.summary(t.a).status, 'stalled');
+});
+
+test('session registry: a living process explains a long silence, a dead one ends it', () => {
+  const t = setup();
+  const dir = path.join(t.base, 'sessions');
+  fs.mkdirSync(dir);
+  const hourAgo = 3600_000;
+  fs.appendFileSync(t.file, R.prompt('Long job', hourAgo) + '\n' + R.call('toolu_1', 'Bash', { command: 'make' }, hourAgo) + '\n');
+  fs.utimesSync(t.file, new Date(Date.now() - hourAgo), new Date(Date.now() - hourAgo));
+  t.index.check(t.a);
+  t.index.readRegistry();
+  assert.equal(t.index.summary(t.a).status, 'stalled', 'nothing known about the process');
+  const entry = (pid, extra = {}) => fs.writeFileSync(path.join(dir, pid + '.json'), JSON.stringify({ pid, sessionId: SID, startedAt: Date.now() - 2 * hourAgo, ...extra }));
+  entry(process.pid);
+  t.index.readRegistry();
+  assert.equal(t.index.summary(t.a).status, 'running');
+  entry(process.pid, { startedAt: Date.now() });
+  t.index.readRegistry();
+  assert.equal(t.index.summary(t.a).status, 'stalled', 'a process that started later is not the one the agent ran in');
+  entry(process.pid, { pidDomain: 'otheros:abc' });
+  t.index.readRegistry();
+  assert.equal(t.index.summary(t.a).status, 'stalled', 'process numbers of another system mean nothing here');
+  fs.rmSync(path.join(dir, process.pid + '.json'));
+  const gone = spawnSync(process.execPath, ['-e', '']).pid;
+  entry(gone);
+  fs.writeFileSync(path.join(dir, '1.deadbeef.key'), 'never read');
+  const recent = new Date(Date.now() - 120_000);
+  fs.appendFileSync(t.file, R.result('toolu_1', 'done', 120_000) + '\n');
+  fs.utimesSync(t.file, recent, recent);
+  t.index.check(t.a);
+  assert.equal(t.index.summary(t.a).status, 'running', 'two minutes of silence alone mean nothing');
+  t.index.readRegistry();
+  assert.equal(t.index.summary(t.a).status, 'stalled', 'but the process is gone');
+});
+
+test('session registry: after a restart the agents of the old process are not shown as running', () => {
+  const t = setup();
+  const dir = path.join(t.base, 'sessions');
+  fs.mkdirSync(dir);
+  const min = 60_000;
+  const now = Date.now();
+  fs.appendFileSync(t.file, R.prompt('Job', 5 * min) + '\n' + R.call('toolu_1', 'Bash', { command: 'make' }, 3 * min) + '\n');
+  fs.utimesSync(t.file, new Date(now - 3 * min), new Date(now - 3 * min));
+  t.index.check(t.a);
+  const entry = (pid, startedAt, extra = {}) => fs.writeFileSync(path.join(dir, pid + '.json'), JSON.stringify({ pid, sessionId: SID, startedAt, ...extra }));
+  const status = () => { t.index.readRegistry(); return t.index.summary(t.a).status; };
+  entry(process.pid, now - 2 * min);
+  assert.equal(status(), 'stalled', 'its process is gone, another one goes on with the session');
+  entry(process.ppid, now - 60 * min);
+  assert.equal(status(), 'running', 'the same session is open twice: the older process may run it');
+  fs.rmSync(path.join(dir, process.ppid + '.json'));
+  entry(4242, now - 60 * min, { pidDomain: 'otheros:abc' });
+  assert.equal(status(), 'running', 'another computer has the session too: nobody can tell');
+  fs.rmSync(path.join(dir, '4242.json'));
+  fs.appendFileSync(t.file, R.result('toolu_1', 'done', 0) + '\n');
+  t.index.check(t.a);
+  assert.equal(status(), 'running', 'continued by the new process');
+});
+
+test('workflow run: phases from the script, then results, errors and the end from the run file', async () => {
+  const t = setup();
+  const sdir = path.dirname(t.sub);
+  const run = path.join(t.sub, 'workflows', 'wf_demo');
+  fs.mkdirSync(run, { recursive: true });
+  fs.mkdirSync(path.join(sdir, 'workflows', 'scripts'), { recursive: true });
+  fs.writeFileSync(path.join(sdir, 'workflows', 'scripts', 'harbour-wf_demo.js'), "export const meta = {\n  name: 'harbour',\n  phases: [\n    { title: 'Räkna', detail: \"count the boats\" },\n    { title: 'Check' },\n  ],\n}\nagent('x', { title: 'not a phase' })\n");
+  const journal = (o) => fs.appendFileSync(path.join(run, 'journal.jsonl'), row(o) + '\n');
+  journal({ type: 'launched', inputSha256: 'x' });
+  for (const [id, label] of [['w1', 'räkna:båtar'], ['w2', 'count:gulls'], ['w3', 'count:quays']]) {
+    journal({ type: 'started', key: id, agentId: id, label, phase: 'Räkna' });
+    fs.writeFileSync(path.join(run, 'agent-' + id + '.jsonl'), R.prompt('[Workflow harness \u2014 user request] The harness relays:\n  Hur många båtar?', 60_000, { rowSource: 'recorded' }) + '\n'
+      + R.prompt('[Workflow harness \u2014 computed task] The task text follows:\n  Count.\n    Twice.', 1000, { brief: 'other' }) + '\n' + R.call('toolu_' + id, 'Bash', { command: 'ls' }) + '\n');
+  }
+  t.index.rescan();
+  for (const id of ['w1', 'w2', 'w3']) await t.index.ensureScanned(t.index.agents.get(SID + '.' + id));
+  let s = t.index.session(SID);
+  let [wf] = s.workflows;
+  assert.deepEqual([wf.name, wf.status, wf.running, wf.phases], ['harbour', 'running', 3, [{ title: 'Räkna', detail: 'count the boats' }, { title: 'Check', detail: null }]]);
+  const w1 = s.agents.find((a) => a.agentId === 'w1');
+  assert.deepEqual([w1.kind, w1.description, w1.workflow], ['workflow-agent', 'räkna:båtar', { runId: 'wf_demo', label: 'räkna:båtar', phase: 'Räkna' }], 'labels keep å, ä, ö');
+  journal({ type: 'result', key: 'w1', agentId: 'w1', result: 'three' });
+  const progress = [{ type: 'workflow_phase', index: 1, title: 'Räkna' }, { type: 'workflow_agent', agentId: 'w1', state: 'done' }, { type: 'workflow_agent', agentId: 'w2', state: 'error', error: 'Invented failure' }, { type: 'workflow_agent', agentId: 'w3', state: 'running' }];
+  fs.writeFileSync(path.join(sdir, 'workflows', 'wf_demo.json'), row({ runId: 'wf_demo', workflowName: 'harbour-count', summary: 'Counts things', status: 'completed', startTime: Date.now() - 5000, durationMs: 6000, timestamp: new Date(Date.now() + 1000).toISOString(), phases: [{ title: 'Räkna' }, { title: 'Check' }], workflowProgress: progress }));
+  t.index.rescan();
+  s = t.index.session(SID);
+  [wf] = s.workflows;
+  assert.deepEqual([wf.name, wf.summary, wf.status, wf.finished, wf.failed, wf.running, wf.agents.length], ['harbour-count', 'Counts things', 'completed', 1, 1, 0, 3]);
+  const byId = Object.fromEntries(s.agents.map((a) => [a.agentId, a]));
+  assert.deepEqual([byId.w1.status, byId.w2.status, byId.w2.error, byId.w3.status], ['completed', 'failed', 'Invented failure', 'stalled'], 'the run is over and w3 never ended');
+});
+
+test('while running: a new agent is read at once and a new conversation tells clients to read the tree', async () => {
+  const t = setup({ tuning: { tickMs: 20, dirsEvery: 1, rescanEvery: 2 } });
+  const resync = new Promise((r) => t.index.once('resync', r));
+  const awake = setInterval(() => {}, 1000); // the index alone does not keep a process alive
+  t.index.start();
+  try {
+    await resync;
+    fs.writeFileSync(path.join(t.sub, 'agent-n1.jsonl'), [R.prompt('Quick job'), R.call('toolu_q', 'Bash', { command: 'ls' }), R.result('toolu_q', 'x'), R.final('Done.')].join('\n') + '\n');
+    const seen = await new Promise((resolve) => t.index.on('agent', (m) => { if (m.agent.agentId === 'n1' && m.agent.exact) resolve(m.agent); }));
+    assert.deepEqual([seen.status, seen.toolCalls], ['completed', 1], 'it was finished before we saw it');
+    const again = new Promise((r) => t.index.once('resync', r));
+    fs.writeFileSync(path.join(t.root, '-proj', '22222222-2222-4222-8222-222222222222.jsonl'), row({ parentUuid: null, isSidechain: false, type: 'user', message: { role: 'user', content: 'another conversation' }, ...at(0) }) + '\n');
+    await again;
+    assert.equal(t.index.session('22222222-2222-4222-8222-222222222222').title, 'another conversation');
+  } finally { clearInterval(awake); t.index.stop(); }
+});
+
+test('tier 1: a screenshot larger than the window at the end does not hide what came before it', () => {
+  const t = setup();
+  const picture = [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'A'.repeat(300_000) } }];
+  fs.appendFileSync(t.file, [R.prompt('Look'), ...Array.from({ length: 60 }, (_, i) => R.call('toolu_p' + i, 'Read', { file_path: '/x/' + 'y'.repeat(2000) }) + '\n' + R.result('toolu_p' + i, 'ok')), R.call('toolu_z', 'Read', { file_path: '/x/shot.png' }), R.result('toolu_z', picture)].join('\n') + '\n');
+  t.index.quickLook(t.a);
+  const s = t.index.summary(t.a);
+  assert.deepEqual([t.a.tier, s.exact, s.toolCalls, s.activity.kind, s.status], [1, false, null, 'tool_result', 'running']);
+});
+
+test('tier 1: the size of the conversation is found even when the last window holds no answer of the model', () => {
+  const t = setup();
+  const call = (id, tokens) => { const o = JSON.parse(R.call(id, 'Read', { file_path: '/x/a' })); o.message.id = 'msg_' + id; o.message.usage = { input_tokens: tokens, output_tokens: 0 }; return JSON.stringify(o); };
+  fs.appendFileSync(t.file, [R.prompt('Look'), call('toolu_first', 10), R.result('toolu_first', 'x'.repeat(200_000)), call('toolu_a', 700), call('toolu_b', 900), R.result('toolu_a', 'x'.repeat(100_000)), R.result('toolu_b', 'ok')].join('\n') + '\n');
+  t.index.quickLook(t.a);
+  const s = t.index.summary(t.a);
+  assert.deepEqual([s.exact, s.tokens.context, s.status], [false, 900, 'running']);
+});
+
+test('a half-written last row does not make the counters unknown', async () => {
+  const t = setup();
+  fs.appendFileSync(t.file, R.prompt('x') + '\n' + R.call('toolu_1', 'Bash', { command: 'ls' }) + '\n' + '{"parentUuid":nu');
+  await t.index.ensureScanned(t.a);
+  const s = t.index.summary(t.a);
+  assert.deepEqual([s.exact, s.toolCalls], [true, 1]);
 });

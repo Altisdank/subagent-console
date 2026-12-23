@@ -1,222 +1,281 @@
-// Real-browser proof (Chromium via Playwright): strict CSP page works, hostile transcript text stays
-// text, Trusted Types blocks innerHTML, the shared core gives identical output in Node and in the
-// browser, a snapshot works from file:// with no network, and other origins can neither read nor frame us.
+// The same promises as sources.test.mjs, now in a real browser: real EventSource, a real drop of a real
+// folder, a real folder input, pages opened from disk. Plus the security rules only a browser can prove:
+// text from the logs never becomes markup, one-file pages make no request, other origins get nothing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import http from 'node:http';
-import { createRequire } from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Index } from '../app/server/index.mjs';
-import { createApp, listenWithFallback } from '../app/server/http.mjs';
+import { createApp, staticTable } from '../app/server/http.mjs';
 import { exportSnapshot } from '../app/server/snapshot.mjs';
 import { normalizeJsonl } from '../app/core/normalize.mjs';
+import { renderStandalone } from '../app/scripts/build-standalone.mjs';
+import { say, tool, CANARIES } from './fixtures/gen-fixtures.mjs';
+import { ROOT, workspace, openPage, openAgent, agentPane, assertQuiet, steps, roster, skip, until, wait } from './e2e/harness.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-const AID = SID + '.a1';
-let n = 0;
-const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
-const ts = () => new Date(1750000000000 + n * 1000).toISOString();
-const J = JSON.stringify;
-const HOSTILE = '<img src=x onerror="window.__pwned=1"><script>window.__pwned=2</script><a href="javascript:window.__pwned=3">x</a></div><svg onload=window.__pwned=4>';
-const prompt = (t) => J({ parentUuid: null, isSidechain: true, agentId: 'a1', type: 'user', message: { role: 'user', content: t }, uuid: uuid(), timestamp: ts() });
-const call = (id, name, input) => J({ parentUuid: null, isSidechain: true, agentId: 'a1', message: { model: 'claude-test', id: 'msg_' + n, type: 'message', role: 'assistant', content: [{ type: 'tool_use', id, name, input }], stop_reason: 'tool_use', usage: { input_tokens: 3, output_tokens: 20 } }, type: 'assistant', uuid: uuid(), timestamp: ts() });
-const result = (id, text) => J({ parentUuid: null, isSidechain: true, agentId: 'a1', type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text }] }, uuid: uuid(), timestamp: ts() });
+const w = workspace();
+test.after(() => w.close());
+const APP = path.join(ROOT, 'app');
 
-async function boot() {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-browser-'));
-  const root = path.join(base, 'projects');
-  const sdir = path.join(root, '-work-invented', SID);
-  fs.mkdirSync(path.join(sdir, 'subagents'), { recursive: true });
-  fs.writeFileSync(path.join(root, '-work-invented', SID + '.jsonl'), J({ parentUuid: null, isSidechain: false, type: 'user', message: { role: 'user', content: 'Invented main prompt ' + HOSTILE }, uuid: uuid(), timestamp: ts() }) + '\n');
-  const file = path.join(sdir, 'subagents', 'agent-a1.jsonl');
-  const jsonl = [prompt('Hostile prompt: ' + HOSTILE), call('toolu_1', 'Bash', { command: 'echo ' + HOSTILE, description: HOSTILE }), result('toolu_1', HOSTILE + ' räksmörgås 🦐')].join('\n') + '\n';
-  fs.writeFileSync(file, jsonl);
-  fs.writeFileSync(path.join(sdir, 'subagents', 'agent-a1.meta.json'), J({ agentType: 'general-purpose', description: 'Hostile ' + HOSTILE }));
-  const index = new Index({ roots: [{ id: 'r0', dir: root, label: 'fixture' }], watch: true, tuning: { tickMs: 100 } });
-  const web = path.join(HERE, '..', 'app', 'web');
-  const app = createApp({ index, version: 'test', staticFiles: {
-    '/': { file: path.join(web, 'index.html'), type: 'text/html; charset=utf-8' },
-    '/app.mjs': { file: path.join(web, 'app.mjs'), type: 'text/javascript; charset=utf-8' },
-    '/style.css': { file: path.join(web, 'style.css'), type: 'text/css; charset=utf-8' },
-    '/core/normalize.mjs': { file: path.join(HERE, '..', 'app', 'core', 'normalize.mjs'), type: 'text/javascript; charset=utf-8' },
-  } });
-  const port = await listenWithFallback(app.server, { port: 47460 });
-  app.setPort(port);
+async function serve(projects, port = 0) {
+  const index = new Index({ roots: [{ id: 'r0', dir: projects, label: 'fixtures' }], watch: true, tuning: { tickMs: 100 } });
+  const files = staticTable({ web: path.join(APP, 'web'), core: path.join(APP, 'core') });
+  const blank = path.join(w.dir, 'blank.html');
+  fs.writeFileSync(blank, '<!doctype html><title>blank</title><p>drop here</p><input type="file" webkitdirectory>');
+  files['/blank.html'] = { file: blank, type: 'text/html; charset=utf-8' };
+  const app = createApp({ index, version: 'test', staticFiles: files });
+  await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
+  app.setPort(app.server.address().port);
   index.start();
-  return { base, root, file, jsonl, index, app, port, origin: 'http://127.0.0.1:' + port, close: () => new Promise((r) => { index.stop(); app.closeStreams(); app.server.close(r); app.server.closeAllConnections(); }) };
+  let up = true;
+  const stop = async () => { if (!up) return; up = false; index.stop(); app.closeStreams(); app.server.closeAllConnections(); await new Promise((r) => app.server.close(r)); };
+  w.onClose(stop);
+  return { index, stop, port: app.server.address().port, url: 'http://127.0.0.1:' + app.server.address().port };
 }
+/** Drop real paths on the page: Chromium builds the same DataTransfer as for a drop from the desktop. */
+async function drop(page, ...paths) {
+  const cdp = await page.context().newCDPSession(page);
+  for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: 200, y: 200, data: { items: [], files: paths, dragOperationsMask: 1 } });
+}
+/** A blank page of the server, with the modules loaded and three sources open: window.src = { name: source }. */
+async function lab(srv, fx, dropped = fx.claudeDir) {
+  const { page, seen, close } = await openPage(await browser(), srv.url, { hash: 'blank.html' });
+  await page.evaluate(async () => {
+    const [server, folder] = [await import('/sources/server.mjs'), await import('/sources/folder.mjs')];
+    window.src = { server: server.createServerSource() };
+    const got = {};
+    window.dropped = new Promise((ok, no) => { got.drop = [ok, no]; });
+    window.picked = new Promise((ok, no) => { got.pick = [ok, no]; });
+    addEventListener('dragover', (e) => e.preventDefault());
+    addEventListener('drop', (e) => { e.preventDefault(); folder.folderSourceFromDrop(e.dataTransfer, { pollMs: 100, fullMs: 500 }).then(...got.drop); });
+    document.querySelector('input').addEventListener('change', (e) => folder.folderSourceFromInput(e.target.files).then(...got.pick));
+  });
+  await drop(page, dropped);
+  await page.setInputFiles('input', dropped);
+  await page.evaluate(async () => { window.src['dropped folder'] = await window.dropped; window.src['picked folder'] = await window.picked; });
+  return { page, seen, close };
+}
+let shared = null;
+const browser = () => shared || (shared = w.browser());
 
-test('browser suite', async (t) => {
-  const s = await boot();
-  const browser = await chromium.launch();
-  try {
-    await t.test('page works under the strict CSP; hostile text is inert; live append reaches the DOM', async () => {
-      const page = await browser.newPage();
-      const problems = [];
-      page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text()); });
-      page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-      page.on('dialog', (d) => { problems.push('dialog: ' + d.message()); d.dismiss(); });
-      await page.goto(s.origin + '/');
-      await page.waitForSelector('#tree button');
-      await page.click('#tree button[data-id="' + AID + '"]');
-      await page.waitForFunction(() => document.querySelectorAll('#events .ev').length === 3);
-      const dom = await page.evaluate(() => ({
-        injected: document.querySelectorAll('#events img, #events script, #events a, #events svg, #tree img, #tree script, #tree svg').length,
-        pwned: window.__pwned === undefined,
-        text: document.querySelector('#events .ev.tool_result').textContent,
-        firstButton: document.querySelector('#tree button[data-id$=".a1"]').textContent,
-      }));
-      assert.equal(dom.injected, 0, 'no element was created from transcript text');
-      assert.equal(dom.pwned, true, 'no handler ran');
-      assert.ok(dom.text.includes('<img src=x onerror=') && dom.text.includes('räksmörgås 🦐'), 'the markup is shown as literal text');
-      assert.ok(dom.firstButton.includes('<script>'));
-      // live: append a row on disk, expect it in the DOM without reload
-      fs.appendFileSync(s.file, call('toolu_2', 'Read', { file_path: '/work/invented/live.txt' }) + '\n');
-      await page.waitForFunction(() => [...document.querySelectorAll('#events .ev.tool_call')].some((e) => e.textContent.includes('live.txt')), null, { timeout: 5000 });
-      assert.deepEqual(problems, [], 'no console errors, CSP violations or dialogs');
-      await page.close();
-    });
+const fx = w.fixtures(['core', 'xss']);
+const M = fx.manifest;
+const srv = await serve(fx.projects);
 
-    await t.test('Trusted Types: innerHTML with a string throws; eval is blocked; inline script is blocked', async () => {
-      const page = await browser.newPage();
-      const violations = [];
-      await page.goto(s.origin + '/');
-      await page.waitForSelector('#tree button');
-      const r = await page.evaluate(() => {
-        const out = {};
-        document.addEventListener('securitypolicyviolation', (e) => (window.__v = (window.__v || []).concat(e.violatedDirective)));
-        try { document.getElementById('events').innerHTML = '<b>x</b>'; out.innerHTML = 'ALLOWED'; } catch (e) { out.innerHTML = e.name; }
-        try { document.getElementById('events').insertAdjacentHTML('beforeend', '<i>y</i>'); out.insertAdjacentHTML = 'ALLOWED'; } catch (e) { out.insertAdjacentHTML = e.name; }
-        try { document.write('<p>z</p>'); out.documentWrite = 'ALLOWED'; } catch (e) { out.documentWrite = e.name; }
-        // eval must be tried from a normal task: code run through the DevTools protocol (which is how
-        // this test drives the page) is exempt from the CSP eval restriction.
-        out.later = new Promise((resolve) => setTimeout(() => {
-          const r = {};
-          try { (0, eval)('1+1'); r.eval = 'ALLOWED'; } catch (e) { r.eval = e.name; }
-          try { new Function('return 1')(); r.Function = 'ALLOWED'; } catch (e) { r.Function = e.name; }
-          resolve(r);
-        }, 0));
-        const sc = document.createElement('script');
-        try { sc.textContent = 'window.__inline = 1'; out.scriptText = 'ALLOWED'; } catch (e) { out.scriptText = e.name; }
-        try { sc.src = 'data:text/javascript,window.__inline=2'; out.scriptSrc = 'ALLOWED'; } catch (e) { out.scriptSrc = e.name; }
-        document.body.append(sc);
-        out.inlineScriptRan = window.__inline !== undefined;
-        const el = document.createElement('div'); el.setAttribute('style', 'color:red'); document.body.append(el);
-        out.safeApisWork = (() => { const d = document.createElement('div'); d.textContent = '<b>ok</b>'; return d.children.length === 0 && d.textContent === '<b>ok</b>'; })();
-        out.markupCreated = document.querySelectorAll('#events b, #events i').length;
-        return out.later.then((l) => { delete out.later; return Object.assign(out, l); });
-      });
-      assert.equal(r.innerHTML, 'TypeError');
-      assert.equal(r.insertAdjacentHTML, 'TypeError');
-      assert.equal(r.documentWrite, 'TypeError');
-      assert.equal(r.eval, 'EvalError');
-      assert.equal(r.Function, 'EvalError');
-      assert.equal(r.scriptText, 'TypeError', 'script text needs a TrustedScript');
-      assert.equal(r.scriptSrc, 'TypeError', 'script src needs a TrustedScriptURL');
-      assert.equal(r.inlineScriptRan, false);
-      assert.equal(r.markupCreated, 0);
-      assert.equal(r.safeApisWork, true);
-      void violations;
-      await page.close();
-    });
-
-    await t.test('same core module, same output: Node vs browser', async () => {
-      const page = await browser.newPage();
-      await page.goto(s.origin + '/');
-      await page.waitForFunction(() => typeof window.__scNormalizeJsonl === 'function');
-      for (const opts of [{}, { skipAttachments: true }, { redact: true }, { full: true }]) {
-        const inBrowser = await page.evaluate(([text, o]) => window.__scNormalizeJsonl(text, o), [s.jsonl, opts]);
-        const inNode = JSON.parse(JSON.stringify(normalizeJsonl(s.jsonl, opts)));
-        assert.deepEqual(inBrowser, inNode, 'options ' + JSON.stringify(opts));
-      }
-      // and on a real-sized synthetic transcript, if it exists
-      const synth = path.join(HERE, '..', 'synth', 's1000', 'projects');
-      if (fs.existsSync(synth)) {
-        const proj = fs.readdirSync(synth)[0];
-        const sess = fs.readdirSync(path.join(synth, proj)).find((x) => !x.endsWith('.jsonl'));
-        const f = fs.readdirSync(path.join(synth, proj, sess, 'subagents')).find((x) => x.endsWith('.jsonl'));
-        const text = fs.readFileSync(path.join(synth, proj, sess, 'subagents', f), 'utf8');
-        const a = await page.evaluate((x) => { const r = window.__scNormalizeJsonl(x, { skipAttachments: true }); return { n: r.events.length, stats: r.stats, ids: r.events.map((e) => e.id).join(',') }; }, text);
-        const b = normalizeJsonl(text, { skipAttachments: true });
-        assert.equal(a.n, b.events.length);
-        assert.equal(a.ids, b.events.map((e) => e.id).join(','));
-        assert.deepEqual(a.stats, JSON.parse(JSON.stringify(b.stats)));
-      }
-      await page.close();
-    });
-
-    await t.test('another origin can neither read the API, nor subscribe, nor frame the page', async () => {
-      // a second local server on another port = "some other web page"
-      const evil = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<!doctype html><title>other origin</title><iframe id="f" src="' + s.origin + '/"></iframe>'); });
-      await new Promise((r) => evil.listen(0, '127.0.0.1', r));
-      t.after(() => evil.close()); // a failed assertion must not leave a listening server behind
-      const page = await browser.newPage();
-      await page.goto('http://127.0.0.1:' + evil.address().port + '/');
-      const r = await page.evaluate(async (origin) => {
-        const out = {};
-        try { const x = await fetch(origin + '/api/tree'); out.fetch = 'status ' + x.status + ' readable'; } catch (e) { out.fetch = 'blocked'; }
-        try { const x = await fetch(origin + '/api/tree', { mode: 'no-cors' }); out.noCors = x.type + ' status ' + x.status; } catch (e) { out.noCors = 'blocked'; }
-        out.sse = await new Promise((resolve) => { const es = new EventSource(origin + '/api/stream'); es.onopen = () => { es.close(); resolve('OPEN'); }; es.onerror = () => { es.close(); resolve('blocked'); }; });
-        out.script = await new Promise((resolve) => { const sc = document.createElement('script'); sc.src = origin + '/api/tree'; sc.onload = () => resolve('LOADED'); sc.onerror = () => resolve('blocked'); document.head.append(sc); });
-        const f = document.getElementById('f');
-        await new Promise((res) => setTimeout(res, 300));
-        try { out.frame = f.contentDocument && f.contentDocument.getElementById('tree') ? 'FRAMED' : 'blocked'; } catch (e) { out.frame = 'blocked'; }
-        return out;
-      }, s.origin);
-      assert.equal(r.fetch, 'blocked');
-      assert.equal(r.noCors, 'blocked', 'even an opaque no-cors load is refused (403 + Cross-Origin-Resource-Policy)');
-      assert.equal(r.sse, 'blocked');
-      assert.equal(r.script, 'blocked');
-      assert.equal(r.frame, 'blocked');
-      await page.close();
-      evil.closeAllConnections();
-    });
-
-    await t.test('snapshot: one HTML file from file://, no network at all, pinned script only', async () => {
-      const out = path.join(s.base, 'snapshot.html');
-      const idx = new Index({ roots: [{ id: 'r0', dir: s.root, label: 'fixture' }], watch: false, redact: true });
-      idx.rescan();
-      const info = await exportSnapshot(idx, { file: out, session: SID, coreFile: path.join(HERE, '..', 'app', 'core', 'normalize.mjs'), version: 'test' });
-      assert.ok(info.bytes > 20000 && info.agents === 2);
-      const html = fs.readFileSync(out, 'utf8');
-      assert.equal((html.match(/<\/script/gi) || []).length, 2, 'exactly two script elements end: the data block and the pinned module');
-      assert.equal((html.match(/<!--/g) || []).length, 0);
-      assert.ok(!/<script[^>]*>[^<]*<img src=x/.test(html.replace(/\\u003c/g, '')), 'no raw "<" from transcript text inside the data block');
-      const page = await browser.newPage();
-      const requests = [];
-      const problems = [];
-      const blockedByCsp = [];
-      page.on('requestfinished', (rq) => { if (!rq.url().startsWith('file://')) requests.push(rq.url()); });
-      page.on('requestfailed', (rq) => { const f = rq.failure(); if (f && /csp/i.test(f.errorText)) blockedByCsp.push(rq.url()); else if (!rq.url().startsWith('file://')) requests.push(rq.url() + ' ' + (f && f.errorText)); });
-      page.on('pageerror', (e) => problems.push(e.message));
-      page.on('dialog', (d) => { problems.push('dialog'); d.dismiss(); });
-      await page.goto(pathToFileURL(out).href);
-      await page.waitForSelector('#tree button');
-      await page.click('#tree button[data-id="' + AID + '"]');
-      await page.waitForFunction(() => document.querySelectorAll('#events .ev').length >= 3);
-      const r = await page.evaluate(async () => {
-        const out = { injected: document.querySelectorAll('#events img, #events script, #events svg').length, pwned: window.__pwned === undefined };
-        try { await fetch('https://example.invalid/x'); out.fetch = 'ALLOWED'; } catch (e) { out.fetch = 'blocked'; }
-        const sc = document.createElement('script'); sc.textContent = 'window.__inline = 1'; document.body.append(sc); out.inlineScriptRan = window.__inline === 1;
-        const img = new Image(); out.img = await new Promise((res) => { img.onload = () => res('LOADED'); img.onerror = () => res('blocked'); img.src = 'https://example.invalid/pixel.png'; });
-        out.status = document.getElementById('status').textContent;
-        return out;
-      });
-      assert.deepEqual({ injected: r.injected, pwned: r.pwned, fetch: r.fetch, inlineScriptRan: r.inlineScriptRan, img: r.img }, { injected: 0, pwned: true, fetch: 'blocked', inlineScriptRan: false, img: 'blocked' });
-      assert.match(r.status, /events/);
-      assert.deepEqual(requests, [], 'the snapshot made no network request');
-      assert.ok(blockedByCsp.length >= 1, 'the attempted loads were stopped by the snapshot CSP: ' + blockedByCsp.join(', '));
-      assert.deepEqual(problems, []);
-      await page.close();
-    });
-  } finally {
-    await browser.close();
-    await s.close();
+test('every source gives the same events in the browser as the core gives in Node', { skip }, async () => {
+  const { page, seen, close } = await lab(srv, fx);
+  const ids = ['report', 'xss', 'running'].map((k) => M.agents[k].id);
+  for (const id of [...ids, M.sessions.current.mainId]) {
+    const got = await page.evaluate(async (agent) => {
+      const out = {};
+      for (const [name, s] of Object.entries(window.src)) out[name] = (await s.events(agent, { limit: 2000 })).events;
+      return out;
+    }, id);
+    const a = srv.index.agents.get(id);
+    await srv.index.ensureScanned(a);
+    const text = fs.readFileSync(a.path, 'latin1'); // one character per byte, so that positions are byte offsets
+    const at = normalizeJsonl(text, { skipAttachments: true }).events.map((e) => e.id + '@' + e.at);
+    assert.ok(at.length > 3);
+    for (const [name, events] of Object.entries(got)) {
+      assert.deepEqual(events.map((e) => e.id + '@' + e.at), at, `${name}: ${id}`);
+      assert.deepEqual(events, got.server, `${name}: ${id}`);
+    }
   }
+  const kinds = await page.evaluate(() => Object.fromEntries(Object.entries(window.src).map(([n, s]) => [n, [s.kind, s.live, s.savedAt === null]])));
+  assert.deepEqual(kinds, { server: ['server', true, true], 'dropped folder': ['folder', true, true], 'picked folder': ['folder', false, false] });
+  assertQuiet(assert, seen);
+  await close();
+});
+
+test('live: appended rows reach the page through the event stream and through a dropped folder', { skip }, async () => {
+  const f2 = w.fixtures(['core'], 'live');
+  const a = f2.manifest.agents.running;
+  let s2 = await serve(f2.projects);
+  const { page, close } = await lab(s2, f2);
+  await page.evaluate(async (id) => {
+    window.log = {};
+    for (const [name, s] of Object.entries(window.src)) {
+      const l = window.log[name] = { texts: [], ids: [], states: [], agents: 0, resets: 0 };
+      const { next } = await s.events(id, { tail: 1 });
+      s.subscribe({ agentId: id, from: next }, (m) => {
+        if (m.type === 'append') for (const e of m.events) { l.ids.push(e.id); if (e.kind === 'text') l.texts.push(e.text); }
+        if (m.type === 'connection') l.states.push(m.state);
+        if (m.type === 'agent') l.agents++;
+        if (m.type === 'reset') l.resets++;
+      });
+    }
+  }, a.id);
+  const log = () => page.evaluate(() => window.log);
+  const both = async (n, what) => { await until(async () => { const l = await log(); return l.server.texts.length >= n && l['dropped folder'].texts.length >= n; }, what, 10_000); return log(); };
+  f2.live.append('running', [say('ett 🦐'), tool('Read', { file_path: '/x' }, 'y'), say('två')]);
+  await both(2, 'the new rows');
+  await until(async () => { const l = await log(); return l.server.agents > 0 && l['dropped folder'].agents > 0; }, 'the new state of the agent');
+  let l = await log();
+  for (const name of ['server', 'dropped folder']) assert.deepEqual([l[name].texts, new Set(l[name].ids).size === l[name].ids.length, l[name].states[0], l[name].agents > 0], [['ett 🦐', 'två'], true, 'live', true], name);
+  assert.deepEqual(l['picked folder'].texts, [], 'a picked folder is a copy');
+
+  // the server stops, the log grows, the server comes back on the same port
+  await s2.stop();
+  await until(async () => (await log()).server.states.includes('reconnecting'), 'the lost connection');
+  f2.live.append('running', [say('tre')]);
+  s2 = await serve(f2.projects, s2.port);
+  l = await both(3, 'the row written meanwhile');
+  f2.live.append('running', [say('fyra')]);
+  l = await both(4, 'the row after that');
+  for (const name of ['server', 'dropped folder']) assert.deepEqual([l[name].texts, new Set(l[name].ids).size === l[name].ids.length, l[name].resets], [['ett 🦐', 'två', 'tre', 'fyra'], true, 0], name);
+  assert.equal(l.server.states[l.server.states.length - 1], 'live');
+  await close();
+});
+
+/* ------------------------------------------------------------- whole pages */
+
+const hostileHash = `#agent-${M.agents.xss.sessionId.slice(0, 8)}-${M.agents.xss.agentId}`;
+const hostile = async (page) => { // the agent whose every field is hostile, with its steps opened
+  await agentPane(page).getByRole('heading', { name: M.agents.xss.description, exact: true }).first().waitFor();
+  await until(async () => (await steps(page).locator('button').count()) > 5, 'its steps');
+  for (const b of await steps(page).locator('button[aria-expanded="false"]').all()) await b.click({ timeout: 1000 }).catch(() => {});
+  await wait(300);
+  return page.evaluate(() => ({
+    made: document.querySelectorAll('iframe, object, embed, form, base, meta[http-equiv="refresh"], script[src]:not([type="module"]), [onerror], [onload], [onclick], [srcdoc], a[href^="javascript" i], a[href^="data" i], img:not([src^="data:image/"])').length,
+    scripts: document.querySelectorAll('script:not([type="application/json"])').length,
+  }));
+};
+
+test('page from the server: hostile text stays text', { skip }, async () => {
+  const { page, seen, close } = await openPage(await browser(), srv.url, { hash: hostileHash });
+  assert.deepEqual(await hostile(page), { made: 0, scripts: 1 });
+  assert.ok((await page.content()).includes('&lt;script&gt;'), 'it is there, as text');
+  assertQuiet(assert, seen);
+  await close();
+});
+
+test('saved copy from file://: same content, hostile text stays text, not one request', { skip }, async () => {
+  const file = path.join(w.dir, 'copy.html');
+  await exportSnapshot(new Index({ roots: [{ id: 'r0', dir: fx.projects, label: 'x' }], watch: false, redact: true }).rescan(), { file, session: M.agents.xss.sessionId });
+  const { page, seen, close } = await openPage(await browser(), pathToFileURL(file).href, { hash: hostileHash });
+  const requests = [];
+  page.on('request', (r) => { if (!/^(data|blob):/.test(r.url())) requests.push(r.url()); });
+  await page.reload();
+  assert.deepEqual(await hostile(page), { made: 0, scripts: 1 });
+  assertQuiet(assert, seen);
+  assert.deepEqual(requests.map((u) => u.split('#')[0]), [pathToFileURL(file).href]);
+  const tried = await page.evaluate(async () => {
+    const out = {};
+    try { await fetch('https://evil.invalid/x'); out.fetch = 'allowed'; } catch { out.fetch = 'blocked'; }
+    out.image = await new Promise((r) => { const i = new Image(); i.onload = () => r('loaded'); i.onerror = () => r('blocked'); i.src = 'https://evil.invalid/x.png'; });
+    const s = document.createElement('script'); s.textContent = 'window.ran = 1'; document.body.append(s);
+    out.script = window.ran === 1 ? 'ran' : 'blocked';
+    return out;
+  });
+  assert.deepEqual(tried, { fetch: 'blocked', image: 'blocked', script: 'blocked' });
+  assert.equal(requests.filter((u) => !u.startsWith('file:') && !u.includes('evil.invalid')).length, 0);
+  assert.deepEqual(seen.outside, [], 'the policy stops a request before it leaves');
+  await close();
+});
+
+/** Any web server that just hands out files, such as GitHub Pages. */
+async function staticHost(pages) {
+  const host = http.createServer((q, r) => { const p = pages[q.url.split('?')[0]]; r.writeHead(p ? 200 : 404, { 'content-type': 'text/html; charset=utf-8', ...(p && p.headers) }); r.end(p ? p.body : 'no'); });
+  await new Promise((r) => host.listen(0, '127.0.0.1', r));
+  w.onClose(() => { host.closeAllConnections(); host.close(); });
+  return 'http://127.0.0.1:' + host.address().port;
+}
+const firstWords = (text) => text.split('\n')[0].replace(/^#+\s*/, '').slice(0, 30);
+
+test('standalone page on any web address: drop the .claude folder, read, and follow it live', { skip }, async () => {
+  const f3 = w.fixtures(['core'], 'standalone');
+  const url = await staticHost({ '/': { body: renderStandalone().html } });
+  const { page, seen, close } = await openPage(await browser(), url);
+  await page.locator('input[webkitdirectory]').waitFor({ state: 'attached' });
+  await drop(page, f3.claudeDir);
+  await roster(page).waitFor();
+  const a = f3.manifest.agents.running;
+  await openAgent(page, a.description);
+  f3.live.append('running', [say('Nytt steg efter att mappen släpptes.')]);
+  await steps(page).getByText('Nytt steg efter att mappen släpptes.').first().waitFor({ timeout: 10_000 });
+  await openAgent(page, f3.manifest.agents.report.description);
+  await steps(page).getByText(firstWords(f3.manifest.agents.report.report)).first().waitFor();
+  const text = await page.content();
+  for (const [name, v] of Object.entries(CANARIES.never)) assert.ok(!text.includes(v), name);
+  assert.deepEqual([seen.outside, seen.csp, seen.dialogs, seen.errors.filter((e) => !/404/.test(e))], [[], [], [], []]); // the one 404: "is there a console server here?"
+  await close();
+});
+
+test('standalone page from disk: the folder input works; a drop is refused by the browser and the page survives it', { skip }, async () => {
+  const f4 = w.fixtures(['core'], 'fromdisk');
+  const file = path.join(w.dir, 'standalone.html');
+  fs.writeFileSync(file, renderStandalone().html);
+  const { page, seen, close } = await openPage(await browser(), pathToFileURL(file).href);
+  const input = page.locator('input[webkitdirectory]');
+  await input.waitFor({ state: 'attached' });
+  await drop(page, f4.claudeDir);
+  await page.getByRole('alert').first().waitFor();
+  await input.setInputFiles(f4.claudeDir);
+  await roster(page).waitFor();
+  // the log goes on after the folder was picked: what was there at that moment can still be read
+  f4.live.append('running', [say('Efter att mappen valdes.')]);
+  await openAgent(page, f4.manifest.agents.running.description);
+  await until(async () => (await steps(page).locator('button').count()) > 0, 'its steps');
+  await openAgent(page, f4.manifest.agents.report.description);
+  await steps(page).getByText(firstWords(f4.manifest.agents.report.report)).first().waitFor();
+  assertQuiet(assert, seen);
+  await close();
+});
+
+test('the page as an artifact: in a sandboxed frame, without storage, network or a policy of its own', { skip }, async () => {
+  const { html } = await exportSnapshot(new Index({ roots: [{ id: 'r0', dir: fx.projects, label: 'x' }], watch: false, redact: true }).rescan(), { session: M.sessions.current.id, csp: false });
+  assert.ok(!html.includes('Content-Security-Policy'));
+  const url = await staticHost({
+    '/': { body: '<!doctype html><title>host</title><iframe src="/page" sandbox="allow-scripts" style="width:1200px;height:800px"></iframe>' },
+    '/page': { body: html, headers: { 'content-security-policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:" } },
+  });
+  const { page, seen, close } = await openPage(await browser(), url);
+  const frame = page.frameLocator('iframe');
+  await frame.getByRole('navigation').first().waitFor();
+  await frame.getByText(M.agents.report.description).first().click();
+  await frame.getByText(firstWords(M.agents.report.report)).first().waitFor();
+  assert.deepEqual([seen.errors, seen.outside, seen.dialogs, seen.popups], [[], [], [], []]);
+  await close();
+});
+
+/* ---------------------------------------------------------- the server's page */
+
+test('policy of the served page: strings cannot become markup or script', { skip }, async () => {
+  const { page, close } = await openPage(await browser(), srv.url);
+  await roster(page).waitFor();
+  const r = await page.evaluate(() => {
+    const out = {};
+    const attempt = (name, fn) => { try { fn(); out[name] = 'ALLOWED'; } catch (e) { out[name] = e.name; } };
+    const el = document.createElement('div');
+    attempt('innerHTML', () => { el.innerHTML = '<b>x</b>'; });
+    attempt('insertAdjacentHTML', () => el.insertAdjacentHTML('beforeend', '<i>y</i>'));
+    attempt('document.write', () => document.write('<p>z</p>'));
+    attempt('script text', () => { document.createElement('script').textContent = 'window.ran = 1'; });
+    attempt('script src', () => { document.createElement('script').src = 'data:text/javascript,window.ran=2'; });
+    // from a task of its own: code sent by the test tool itself is not held to the eval rule
+    return new Promise((done) => setTimeout(() => { attempt('eval', () => (0, eval)('1')); attempt('Function', () => new Function('return 1')()); done(out); }, 0));
+  });
+  assert.deepEqual(r, { innerHTML: 'TypeError', insertAdjacentHTML: 'TypeError', 'document.write': 'TypeError', 'script text': 'TypeError', 'script src': 'TypeError', eval: 'EvalError', Function: 'EvalError' });
+  await close();
+});
+
+test('another origin can neither read the API, nor subscribe, nor frame the page', { skip }, async () => {
+  const evil = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end(`<!doctype html><title>other</title><iframe id="f" src="${srv.url}/"></iframe>`); });
+  await new Promise((r) => evil.listen(0, '127.0.0.1', r));
+  w.onClose(() => { evil.closeAllConnections(); evil.close(); });
+  const page = await (await (await browser()).newContext()).newPage();
+  await page.goto('http://127.0.0.1:' + evil.address().port + '/');
+  const r = await page.evaluate(async (origin) => {
+    const out = {};
+    for (const mode of ['cors', 'no-cors']) { try { const x = await fetch(origin + '/api/tree', { mode }); out[mode] = x.type + ' ' + x.status; } catch { out[mode] = 'blocked'; } }
+    out.stream = await new Promise((ok) => { const es = new EventSource(origin + '/api/stream'); es.onopen = () => { es.close(); ok('OPEN'); }; es.onerror = () => { es.close(); ok('blocked'); }; });
+    out.script = await new Promise((ok) => { const s = document.createElement('script'); s.src = origin + '/api/tree'; s.onload = () => ok('LOADED'); s.onerror = () => ok('blocked'); document.head.append(s); });
+    await new Promise((ok) => setTimeout(ok, 300));
+    try { out.frame = document.getElementById('f').contentDocument ? 'READABLE' : 'blocked'; } catch { out.frame = 'blocked'; }
+    return out;
+  }, srv.url);
+  assert.deepEqual(r, { cors: 'blocked', 'no-cors': 'blocked', stream: 'blocked', script: 'blocked', frame: 'blocked' });
+  await page.context().close();
 });

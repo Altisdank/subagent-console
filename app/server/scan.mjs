@@ -1,9 +1,10 @@
-// Node-side byte scanner (PROTOTYPE). Reads a transcript in bounded chunks, finds line boundaries on
+// Node-side byte scanner. Reads a transcript in bounded chunks, finds line boundaries on
 // BYTES (0x0A can never be part of a multi-byte UTF-8 character) and hands each complete line to
 // the shared core. Used by: the index (stats), the tailer (appended rows) and the events API (range reads).
 import fs from 'node:fs';
 import {
   LIMITS, LK, classifyHead, normalizeLine, addEventsToStats, addWindowsToStats, redactText,
+  SPAWN_TOOLS, parseLine, isTitleRow, titleFromLine, addTitleToStats, lazyAttachment,
 } from '../core/normalize.mjs';
 
 export const CHUNK = 1 << 20; // 1 MiB read buffer; grows only if a single row is larger
@@ -48,7 +49,7 @@ export function scanRange(fd, from, to, onLine, state) {
 
 // Whole-row searches, bounded to the row: subarray() is a zero-copy view, so indexOf stops at `e`
 // (Buffer.indexOf(pat, s) alone would run on to the end of the 1 MiB chunk for every miss).
-function lineAccess(buf, s, e) {
+export function lineAccess(buf, s, e) {
   let view = null;
   const v = () => view || (view = buf.subarray(s, e));
   return {
@@ -62,46 +63,38 @@ function lineAccess(buf, s, e) {
  *   'full'      JSON.parse every row (reference, slowest)
  *   'selective' skip attachment/bookkeeping rows by head test; parse the rest; rows > bigLine by windows
  *   'windows'   never parse unless the head test is unsure
- * `table` (optional) collects [offset, length, lk] of conversation rows for random access later.
+ * `table` (optional) collects [offset, length] of the listed rows for random access later.
  */
 export function foldLine(stats, mode, buf, s, e, off, table, calls) {
   const len = e - s;
+  const parse = () => {
+    const o = parseLine(buf.utf8Slice(s, e));
+    if (!o) { stats.bad = (stats.bad || 0) + 1; return null; }
+    addEventsToStats(stats, normalizeLine(o, { at: off, len, calls }));
+    return o;
+  };
   if (mode === 'full') {
     stats.lines++; stats.bytes += len;
-    let o;
-    try { o = JSON.parse(buf.utf8Slice(s, e)); } catch { stats.bad = (stats.bad || 0) + 1; return; }
-    addEventsToStats(stats, normalizeLine(o, { at: off, len, calls }));
-    if (table && (o.type === 'user' || o.type === 'assistant')) table.push(off, len);
+    const o = parse();
+    if (o && table && (o.type === 'user' || o.type === 'assistant')) table.push(off, len);
     return;
   }
   const head = buf.latin1Slice(s, Math.min(e, s + LIMITS.headWindow));
-  if (mode === 'selective') {
-    const k = classifyHead(head);
-    if (k.sure && (k.lk === LK.ATTACHMENT || k.lk === LK.BOOKKEEPING)) {
-      stats.lines++; stats.bytes += len; stats.skippedBytes += len;
-      if (k.lk === LK.ATTACHMENT) { stats.attachments++; if (table) table.push(off, len); } // listed (lazy), never parsed
-      return;
-    }
-    if (table) table.push(off, len);
-    if (k.sure && len > LIMITS.bigLine) {
-      addWindowsToStats(stats, head, buf.latin1Slice(Math.max(s, e - LIMITS.tailWindow), e), len, lineAccess(buf, s, e));
-      return;
-    }
-    stats.lines++; stats.bytes += len;
-    let o;
-    try { o = JSON.parse(buf.utf8Slice(s, e)); } catch { stats.bad = (stats.bad || 0) + 1; return; }
-    addEventsToStats(stats, normalizeLine(o, { at: off, len, calls }));
+  const k = classifyHead(head);
+  if (k.sure && k.lk === LK.BOOKKEEPING) {
+    stats.lines++; stats.bytes += len; stats.skippedBytes += len;
+    if (isTitleRow(k)) addTitleToStats(stats, titleFromLine(parseLine(buf.utf8Slice(s, e))));
     return;
   }
-  // 'windows'
-  const tail = buf.latin1Slice(Math.max(s, e - LIMITS.tailWindow), e);
-  const k = addWindowsToStats(stats, head, tail, len, lineAccess(buf, s, e));
-  if (!k.sure) {
-    let o;
-    try { o = JSON.parse(buf.utf8Slice(s, e)); } catch { stats.bad = (stats.bad || 0) + 1; return; }
-    addEventsToStats(stats, normalizeLine(o, { at: off, len, calls }));
-    if (table && (o.type === 'user' || o.type === 'assistant')) table.push(off, len);
-  } else if (table && (k.lk === LK.USER || k.lk === LK.ASSISTANT)) table.push(off, len);
+  if (table) table.push(off, len); // attachments are listed too (lazy), but never parsed
+  const known = calls && k.callId ? calls.get(k.callId) : null; // the result of a call that started an agent names the agent
+  if (k.sure && (mode === 'windows' || k.lk === LK.ATTACHMENT || len > LIMITS.bigLine) && !(known && SPAWN_TOOLS[known.tool])) {
+    addWindowsToStats(stats, head, buf.latin1Slice(Math.max(s, e - LIMITS.tailWindow), e), len, lineAccess(buf, s, e));
+    if (calls && k.tool) calls.set(k.callId, { tool: k.tool, ts: stats.last.ts });
+    return;
+  }
+  stats.lines++; stats.bytes += len;
+  parse();
 }
 
 /** Scan [from, size) of a file into stats; returns the new cursor. */
@@ -120,15 +113,11 @@ export function rowToEvents(buf, s, e, off, opts, out) {
   const o = opts || {};
   const len = e - s;
   const k = classifyHead(buf.latin1Slice(s, Math.min(e, s + LIMITS.headWindow)));
-  if (k.sure && k.lk === LK.BOOKKEEPING) return;
-  if (k.sure && k.lk === LK.ATTACHMENT && !o.full) {
-    // injected context: listed with name + size, body fetched only when somebody opens it
-    out.push({ id: 'L' + off, ts: null, kind: 'system', subtype: 'attachment', name: k.attType || 'attachment', bytes: len, at: off, lazy: true });
-    return;
-  }
-  let obj;
-  try { obj = JSON.parse(buf.utf8Slice(s, e)); } catch { out.push({ id: 'L' + off, ts: null, kind: 'error', source: 'parse', text: 'Unreadable row (' + len + ' bytes)', at: off }); return; }
-  for (const ev of normalizeLine(obj, { at: off, len, calls: o.calls, full: o.full, redact: o.redact ? redactText : null })) out.push(ev);
+  if (k.sure && k.lk === LK.BOOKKEEPING && !o.inline) return;
+  if (k.sure && k.lk === LK.ATTACHMENT && k.attType !== 'queued_command' && !o.full) { out.push(lazyAttachment(k, off, len)); return; }
+  const obj = parseLine(buf.utf8Slice(s, e));
+  if (!obj) { out.push({ id: 'L' + off, ts: null, kind: 'error', source: 'parse', text: 'Unreadable row (' + len + ' bytes)', at: off }); return; }
+  for (const ev of normalizeLine(obj, { at: off, len, calls: o.calls, full: o.full, inline: o.inline, redact: o.redact ? redactText : null })) out.push(ev);
 }
 
 const SPAN = 4 << 20;

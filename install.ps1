@@ -1,16 +1,16 @@
-# Subagent Console - installer for Windows (also runs on macOS/Linux with PowerShell 7).
+# Subagent Console for Claude - installer for Windows (also runs on macOS/Linux with PowerShell 7).
 #
-#   irm https://raw.githubusercontent.com/OWNER/subagent-console/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Altisdank/subagent-console/main/install.ps1 | iex
 #
-# What it does:
-#   1. downloads the repository as a zip file from GitHub (no git, no Node.js needed)
-#   2. unpacks it to %LOCALAPPDATA%\subagent-console\app  (replaces an older copy)
-#   3. creates the shortcut "Subagent Console" on the desktop and in the Start menu
-#   4. starts Subagent Console
+# What it does (no administrator rights, no git and no Node.js needed):
+#   1. downloads the repository as a zip file from GitHub
+#   2. unpacks it to %LOCALAPPDATA%\subagent-console  (replaces an older copy)
+#   3. creates the shortcut "Subagent Console for Claude" on the desktop and in the Start menu
+#   4. starts it
+# Run the same line again to update.
 #
 # With options (the script is then run as a script block):
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/OWNER/subagent-console/main/install.ps1))) -NoStart
-#   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Altisdank/subagent-console/main/install.ps1))) -Uninstall
 #
 # Rules for this file: pure ASCII (it is executed from a downloaded string and by
 # Windows PowerShell 5.1), no "exit" (it would close the user's PowerShell window
@@ -19,13 +19,11 @@
 
 & {
     param(
-        # GitHub repository "owner/name".
-        [string]$Repo = '',
         # Branch or tag to install.
         [string]$Ref = 'main',
         # Where to install. Default: %LOCALAPPDATA%\subagent-console
         [string]$InstallDir = '',
-        # Download this zip file instead of the GitHub one (for tests / mirrors).
+        # Download this zip file instead of the GitHub one (for tests).
         [string]$ZipUrl = '',
         [switch]$NoStart,
         [switch]$NoShortcut,
@@ -50,8 +48,7 @@
         return
     }
 
-    $defaultRepo = 'OWNER/subagent-console'      # <- replaced with the real owner when the repository is published
-    $appTitle = 'Subagent Console'
+    $appTitle = 'Subagent Console for Claude'
     $launcherName = 'subagent-console.ps1'
 
     function U([string]$Text) { return [regex]::Unescape($Text) }
@@ -66,33 +63,32 @@
         foreach ($n in $names) { if ($n -like 'sv*') { $uiLang = 'sv' } }
     }
     $messages = @{
-        download  = @{ sv = 'H\u00e4mtar Subagent Console fr\u00e5n {0} ...'; en = 'Downloading Subagent Console from {0} ...' }
-        unpack    = @{ sv = 'Packar upp till {0} ...'; en = 'Unpacking to {0} ...' }
-        shortcut  = @{ sv = 'Skapade genv\u00e4gen "{0}" p\u00e5 skrivbordet och i Start-menyn.'; en = 'Created the shortcut "{0}" on the desktop and in the Start menu.' }
-        done      = @{
-            sv = 'Klart! Starta Subagent Console n\u00e4r du vill med genv\u00e4gen "{0}".'
-            en = 'Done! Start Subagent Console any time with the shortcut "{0}".'
+        download = @{ sv = 'H\u00e4mtar Subagent Console for Claude fr\u00e5n {0} ...'; en = 'Downloading Subagent Console for Claude from {0} ...' }
+        unpack   = @{ sv = 'Packar upp i {0} ...'; en = 'Unpacking to {0} ...' }
+        done     = @{
+            sv = 'Klart! N\u00e4sta g\u00e5ng startar du med genv\u00e4gen "{0}" p\u00e5 skrivbordet eller i Start-menyn.'
+            en = 'Done! Next time, start it with the shortcut "{0}" on the desktop or in the Start menu.'
         }
-        donefile  = @{ sv = 'Klart! Starta med: {0}'; en = 'Done! Start it with: {0}' }
-        starting  = @{ sv = 'Startar Subagent Console i ett nytt f\u00f6nster ...'; en = 'Starting Subagent Console in a new window ...' }
-        norepo    = @{
-            sv = 'Installationsskriptet vet inte vilket GitHub-konto det ska h\u00e4mta fr\u00e5n. Ange det s\u00e5 h\u00e4r: -Repo konto/subagent-console'
-            en = 'The installer does not know which GitHub account to download from. Pass it like this: -Repo account/subagent-console'
+        donefile = @{ sv = 'Klart! Starta med: {0}'; en = 'Done! Start it with: {0}' }
+        starting = @{ sv = 'Startar i ett nytt f\u00f6nster ...'; en = 'Starting in a new window ...' }
+        dlfail   = @{
+            sv = 'Kunde inte h\u00e4mta {0}. Kolla att du har internet och f\u00f6rs\u00f6k igen.'
+            en = 'Could not download {0}. Check your internet connection and try again.'
         }
-        dlfail    = @{
-            sv = 'Kunde inte h\u00e4mta {0}. Kontrollera internetanslutningen. Om GitHub-repot \u00e4r privat fungerar inte den h\u00e4r installationen - ladda d\u00e5 ner zip-filen fr\u00e5n GitHub-sidan n\u00e4r du \u00e4r inloggad.'
-            en = 'Could not download {0}. Check your internet connection. If the GitHub repository is private this installer cannot work - download the zip file from the GitHub page while signed in instead.'
+        badzip   = @{
+            sv = 'Den nedladdade filen inneh\u00e5ller inte Subagent Console for Claude ({0} saknas).'
+            en = 'The downloaded file does not contain Subagent Console for Claude ({0} is missing).'
         }
-        badzip    = @{
-            sv = 'Den nedladdade filen inneh\u00e5ller inte Subagent Console ({0} saknas).'
-            en = 'The downloaded file does not contain Subagent Console ({0} is missing).'
+        foreign  = @{
+            sv = 'Mappen {0} inneh\u00e5ller n\u00e5got annat \u00e4n Subagent Console for Claude, s\u00e5 jag r\u00f6r den inte.'
+            en = 'The folder {0} holds something other than Subagent Console for Claude, so I leave it alone.'
         }
-        inuse     = @{
-            sv = 'Kunde inte byta ut den gamla versionen i {0}. St\u00e4ng Subagent Console-f\u00f6nstret och k\u00f6r installationen igen.'
-            en = 'Could not replace the old version in {0}. Close the Subagent Console window and run the installer again.'
+        inuse    = @{
+            sv = 'Kunde inte byta ut {0}. St\u00e4ng f\u00f6nstret d\u00e4r Subagent Console for Claude k\u00f6rs och f\u00f6rs\u00f6k igen.'
+            en = 'Could not replace {0}. Close the window where Subagent Console for Claude is running and try again.'
         }
-        removed   = @{ sv = 'Subagent Console \u00e4r borttaget fr\u00e5n {0}.'; en = 'Subagent Console was removed from {0}.' }
-        notfound  = @{ sv = 'Hittar ingen installation i {0}.'; en = 'No installation found in {0}.' }
+        removed  = @{ sv = 'Subagent Console for Claude \u00e4r borttaget fr\u00e5n {0}.'; en = 'Subagent Console for Claude was removed from {0}.' }
+        notfound = @{ sv = 'Hittar ingen installation i {0}.'; en = 'No installation found in {0}.' }
     }
     function Say([string]$Id, [object[]]$FormatArgs = @()) {
         $template = U $messages[$Id][$uiLang]
@@ -114,44 +110,37 @@
         if (-not $local) { $local = [System.Environment]::GetFolderPath('LocalApplicationData') }
         $base = Join-Path $local 'subagent-console'
     }
-    $app = Join-Path $base 'app'
+    $base = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($base).TrimEnd('\', '/')
+    $launcher = Join-Path $base $launcherName
+    # The shortcuts open the .cmd file: unlike the .ps1 it keeps the window open when something goes wrong.
+    if ($isWin) { $starter = Join-Path $base 'Start-Subagent-Console.cmd' } else { $starter = $launcher }
     $shortcutDirs = @()
     if ($isWin -and -not $NoShortcut) {
         $shortcutDirs += [System.Environment]::GetFolderPath('Desktop')     # follows a desktop moved to OneDrive
         $shortcutDirs += [System.Environment]::GetFolderPath('Programs')    # Start menu
     }
-    $shortcutName = $appTitle + '.lnk'
+    # An existing folder is only ever replaced or removed when it is an earlier copy (or empty).
+    $hasOld = Test-Path -LiteralPath $base
+    if ($hasOld -and -not (Test-Path -LiteralPath $launcher -PathType Leaf) -and @(Get-ChildItem -LiteralPath $base -Force).Count -gt 0) {
+        Fail (Say 'foreign' @($base)); return
+    }
 
     # ---- uninstall
     if ($Uninstall) {
+        if (-not $hasOld) { Write-Host (Say 'notfound' @($base)); return }
+        try { Remove-Item -LiteralPath $base -Recurse -Force }
+        catch { Fail (Say 'inuse' @($base)) $_; return }
         foreach ($dir in $shortcutDirs) {
-            if (-not $dir) { continue }
-            $lnk = Join-Path $dir $shortcutName
-            if (Test-Path -LiteralPath $lnk) { Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue }
+            if ($dir) { Remove-Item -LiteralPath (Join-Path $dir ($appTitle + '.lnk')) -Force -ErrorAction SilentlyContinue }
         }
-        if (Test-Path -LiteralPath $base) {
-            try { Remove-Item -LiteralPath $base -Recurse -Force }
-            catch { Fail (Say 'inuse' @($base)) $_; return }
-            Write-Host (Say 'removed' @($base)) -ForegroundColor Green
-        } else {
-            Write-Host (Say 'notfound' @($base))
-        }
+        Write-Host (Say 'removed' @($base)) -ForegroundColor Green
         return
     }
 
     # ---- download
     $source = $ZipUrl
     if (-not $source) { $source = $env:SUBAGENT_CONSOLE_ZIP_URL }
-    if (-not $source) {
-        $repoName = $Repo
-        if (-not $repoName) { $repoName = $env:SUBAGENT_CONSOLE_REPO }
-        if (-not $repoName) { $repoName = $defaultRepo }
-        if ($repoName -notmatch '^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$' -or $repoName.StartsWith('OWNER/', [System.StringComparison]::Ordinal)) {
-            Fail (Say 'norepo'); return
-        }
-        $source = 'https://codeload.github.com/' + $repoName + '/zip/refs/heads/' + $Ref
-        if ($Ref -match '^v?\d+\.\d+') { $source = 'https://codeload.github.com/' + $repoName + '/zip/refs/tags/' + $Ref }
-    }
+    if (-not $source) { $source = 'https://codeload.github.com/Altisdank/subagent-console/zip/' + $Ref }
     # Windows PowerShell 5.1 on old Windows 10 builds may not offer TLS 1.2 by default; GitHub needs it.
     # (0 = "let Windows decide", which already includes TLS 1.2 - leave that alone.)
     try {
@@ -162,7 +151,10 @@
         }
     } catch { }
 
-    $work = Join-Path ([System.IO.Path]::GetTempPath()) ('subagent-console-' + [System.Guid]::NewGuid().ToString('N'))
+    # The work folder is next to the install folder: the same drive, so the swap below is two renames.
+    $id = [System.Guid]::NewGuid().ToString('N').Substring(0, 8)
+    $work = $base + '.new-' + $id
+    $old = $base + '.old-' + $id
     $zip = Join-Path $work 'download.zip'
     $unpacked = Join-Path $work 'unpacked'
     [void](New-Item -ItemType Directory -Path $unpacked -Force)
@@ -171,8 +163,9 @@
         try { Invoke-WebRequest -Uri $source -OutFile $zip -UseBasicParsing }
         catch { Fail (Say 'dlfail' @($source)) $_; return }
 
-        Write-Host (Say 'unpack' @($app))
-        Expand-Archive -LiteralPath $zip -DestinationPath $unpacked -Force
+        Write-Host (Say 'unpack' @($base))
+        try { Expand-Archive -LiteralPath $zip -DestinationPath $unpacked -Force -ErrorAction Stop }
+        catch { Fail (Say 'badzip' @($launcherName)) $_; return }
         # A GitHub zip has one top folder "<repo>-<ref>"; accept a flat zip too.
         $top = $unpacked
         $children = @(Get-ChildItem -LiteralPath $unpacked -Force)
@@ -181,53 +174,38 @@
             Fail (Say 'badzip' @($launcherName)); return
         }
 
-        # ---- swap the new copy in
-        [void](New-Item -ItemType Directory -Path $base -Force)
-        foreach ($stale in @(Get-ChildItem -LiteralPath $base -Directory -Filter 'app.old-*' -ErrorAction SilentlyContinue)) {
-            Remove-Item -LiteralPath $stale.FullName -Recurse -Force -ErrorAction SilentlyContinue
+        # ---- swap the new copy in; on any problem the old one goes back
+        if ($hasOld) {
+            try { Move-Item -LiteralPath $base -Destination $old }
+            catch { Fail (Say 'inuse' @($base)) $_; return }
         }
-        $old = $null
-        if (Test-Path -LiteralPath $app) {
-            $old = Join-Path $base ('app.old-' + [System.Guid]::NewGuid().ToString('N'))
-            try { Move-Item -LiteralPath $app -Destination $old }
-            catch { Fail (Say 'inuse' @($app)) $_; return }
+        try { Move-Item -LiteralPath $top -Destination $base }
+        catch {
+            if ($hasOld) { Move-Item -LiteralPath $old -Destination $base }
+            Fail (Say 'inuse' @($base)) $_; return
         }
-        try {
-            Move-Item -LiteralPath $top -Destination $app
-        } catch {
-            # Move-Item cannot move a folder to another drive in Windows PowerShell 5.1: copy instead.
-            Copy-Item -LiteralPath $top -Destination $app -Recurse -Force
-        }
-        if ($old) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
-        $stamp = '{"repo":"' + $Repo + '","ref":"' + $Ref + '","installedUtc":"' + [System.DateTime]::UtcNow.ToString('s') + 'Z"}'
-        [System.IO.File]::WriteAllText((Join-Path $base 'install.json'), $stamp)
+        if ($hasOld) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
     } finally {
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
 
-    $launcher = Join-Path $app $launcherName
-
     # ---- shortcuts (Windows only)
     $firstShortcut = $null
     if ($shortcutDirs.Count -gt 0) {
-        $powershellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        if (-not (Test-Path -LiteralPath $powershellExe)) { $powershellExe = 'powershell.exe' }
         try {
             $shell = New-Object -ComObject WScript.Shell
             foreach ($dir in $shortcutDirs) {
                 if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { continue }
-                $lnk = Join-Path $dir $shortcutName
+                $lnk = Join-Path $dir ($appTitle + '.lnk')
                 $shortcut = $shell.CreateShortcut($lnk)
-                $shortcut.TargetPath = $powershellExe
-                $shortcut.Arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "' + $launcher + '"'
-                $shortcut.WorkingDirectory = $app
-                $shortcut.Description = 'Subagent Console - see every Claude Code subagent'
-                $icon = Join-Path $app 'web\favicon.ico'
+                $shortcut.TargetPath = $starter
+                $shortcut.WorkingDirectory = $base
+                $shortcut.Description = $appTitle
+                $icon = Join-Path $base 'app\icon.ico'
                 if (Test-Path -LiteralPath $icon) { $shortcut.IconLocation = $icon }
                 $shortcut.Save()
                 if (-not $firstShortcut) { $firstShortcut = $lnk }
             }
-            if ($firstShortcut) { Write-Host (Say 'shortcut' @($appTitle)) }
         } catch {
             Write-Host ('  (shortcut not created: ' + $_.Exception.Message + ')') -ForegroundColor DarkGray
         }
@@ -235,14 +213,11 @@
 
     Write-Host ''
     if ($firstShortcut) { Write-Host (Say 'done' @($appTitle)) -ForegroundColor Green }
-    else { Write-Host (Say 'donefile' @($launcher)) -ForegroundColor Green }
+    else { Write-Host (Say 'donefile' @($starter)) -ForegroundColor Green }
 
     # ---- start
     if (-not $NoStart -and $isWin) {
         Write-Host (Say 'starting')
-        if ($firstShortcut) { Start-Process -FilePath $firstShortcut }
-        else {
-            Start-Process -FilePath 'powershell.exe' -WorkingDirectory $app -ArgumentList ('-NoLogo -NoProfile -ExecutionPolicy Bypass -File "' + $launcher + '"')
-        }
+        Start-Process -FilePath $starter -WorkingDirectory $base
     }
 } @args

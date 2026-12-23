@@ -1,170 +1,367 @@
-// Tests for scripts/launch.mjs. Run with: node --test test/launch.test.mjs
-// They use two tiny fixtures in place of the real server and exporter, so they
-// check the launcher's own promises: one report per run, exit code 0 always,
-// a server that outlives the launcher, and a snapshot wherever a server cannot be.
-import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import { after, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
+// Tests for app/launch.mjs. Run with: node --test test/launch.test.mjs
+//
+// Most of them copy the launcher into a temp plugin folder beside a tiny stand-in for cli.mjs, so
+// they check the launcher's own promises (and that it needs nothing outside its folder): one report
+// per run, exit code 0 always, a console that outlives the launcher, a snapshot wherever a console
+// cannot be. The last ones run the real cli.mjs on invented logs, then check what ships.
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-const here = path.dirname(fileURLToPath(import.meta.url))
-const launcher = path.join(here, '..', 'scripts', 'launch.mjs')
-const fixtures = path.join(here, 'fixtures')
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-'))
-let counter = 0
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const APP = path.join(REPO, 'app');
+const SID = '11111111-2222-4333-8444-555555555555';
+const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-')));
+const read = (...parts) => fs.readFileSync(path.join(...parts), 'utf8');
+const readJson = (...parts) => JSON.parse(read(...parts));
 
-function sandbox() {
-  const dir = path.join(scratch, `case-${++counter}`)
-  fs.mkdirSync(path.join(dir, 'state'), { recursive: true })
-  fs.mkdirSync(path.join(dir, 'cwd'), { recursive: true })
-  return dir
+// The smallest cli.mjs that keeps to the command line the launcher uses.
+const STUB_CLI = `
+import fs from 'node:fs';
+import http from 'node:http';
+const arg = (name) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : undefined; };
+const args = JSON.stringify(process.argv.slice(2));
+const file = arg('export');
+if (file) {
+  if (process.env.STUB_EXPORT_FAIL) { console.error('stub export told to fail'); process.exit(5); }
+  fs.writeFileSync(file, args);
+} else {
+  if (process.env.STUB_SERVER_FAIL) { console.error('stub server told to fail'); process.exit(7); }
+  http.createServer((req, res) => {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ app: 'subagent-console', version: '9.9.9', pid: process.pid, args: process.argv.slice(2), cwd: process.cwd() }));
+  }).listen(Number(arg('port')), '127.0.0.1');
 }
+`;
 
-function run(dir, args, extraEnv = {}) {
-  const env = { ...process.env }
-  // The tests decide the mode themselves, whatever kind of session runs them.
-  delete env.SUBAGENT_CONSOLE_MODE
-  delete env.CLAUDE_CODE_REMOTE
-  Object.assign(env, {
-    SUBAGENT_CONSOLE_STATE_DIR: path.join(dir, 'state'),
-    SUBAGENT_CONSOLE_SERVER: path.join(fixtures, 'stub-server.mjs'),
-    SUBAGENT_CONSOLE_EXPORTER: path.join(fixtures, 'stub-export.mjs'),
-    CLAUDE_CODE_SESSION_ID: '11111111-2222-3333-4444-555555555555',
-    ...extraEnv,
-  })
-  for (const [key, value] of Object.entries(extraEnv)) if (value === undefined) delete env[key]
-  const result = spawnSync(process.execPath, [launcher, ...args], { cwd: path.join(dir, 'cwd'), env, encoding: 'utf8', timeout: 30000 })
-  const fields = {}
-  for (const line of result.stdout.split('\n')) {
-    const at = line.indexOf(': ')
-    if (at > 0) fields[line.slice(0, at)] = line.slice(at + 2)
+const boxes = [];
+let counter = 0;
+const used = new Set();
+async function freePort() {
+  for (;;) {
+    const port = 47000 + Math.floor(Math.random() * 1000);
+    if (used.has(port)) continue;
+    used.add(port);
+    const free = await new Promise((resolve) => {
+      const probe = net.createServer().once('error', () => resolve(false));
+      probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
+    });
+    if (free) return port;
   }
-  return { status: result.status, stdout: result.stdout, fields }
 }
+
+/** A person's computer in a folder: home, settings, working folder, state, and an installed plugin. */
+async function sandbox({ app } = {}) {
+  const dir = path.join(scratch, `case-${++counter}`);
+  for (const name of ['state', 'cwd', 'home/Downloads', 'claude']) fs.mkdirSync(path.join(dir, name), { recursive: true });
+  if (!app) {
+    app = path.join(dir, 'plugin copy');
+    fs.mkdirSync(app);
+    fs.copyFileSync(path.join(APP, 'launch.mjs'), path.join(app, 'launch.mjs'));
+    fs.writeFileSync(path.join(app, 'cli.mjs'), STUB_CLI);
+  }
+  const box = { dir, app, port: await freePort(), stateFile: path.join(dir, 'state', 'server.json') };
+  boxes.push(box);
+  return box;
+}
+
+function run(box, args, extraEnv = {}) {
+  const env = { ...process.env };
+  // The tests decide these themselves, whatever kind of session runs them.
+  for (const key of ['SUBAGENT_CONSOLE_MODE', 'CLAUDE_CODE_REMOTE', 'SSH_CONNECTION', 'SSH_TTY']) delete env[key];
+  const home = path.join(box.dir, 'home');
+  Object.assign(env, {
+    HOME: home,
+    USERPROFILE: home,
+    XDG_CONFIG_HOME: path.join(home, '.config'),
+    CLAUDE_CONFIG_DIR: path.join(box.dir, 'claude'),
+    CLAUDE_CODE_SESSION_ID: SID,
+    SUBAGENT_CONSOLE_STATE_DIR: path.join(box.dir, 'state'),
+    SUBAGENT_CONSOLE_NO_OPEN: '1',
+    ...extraEnv,
+  });
+  for (const [key, value] of Object.entries(env)) if (value === undefined) delete env[key];
+  const port = args.includes('--port') ? [] : ['--port', String(box.port)];
+  const result = spawnSync(process.execPath, [path.join(box.app, 'launch.mjs'), ...args, ...port], {
+    cwd: path.join(box.dir, 'cwd'), env, encoding: 'utf8', timeout: 60000,
+  });
+  const fields = {};
+  for (const line of result.stdout.split('\n')) {
+    const at = line.indexOf(': ');
+    if (at > 0) fields[line.slice(0, at)] = line.slice(at + 2);
+  }
+  assert.equal(result.status, 0, `exit code 0 always; stderr: ${result.stderr}`);
+  return { stdout: result.stdout, fields };
+}
+
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const ask = async (port, where = '/api/health') => (await fetch(`http://127.0.0.1:${port}${where}`)).json();
 
 after(() => {
-  // Stop anything a failed test left running, then remove the scratch folder.
-  for (const name of fs.readdirSync(scratch)) run(path.join(scratch, name), ['stop'])
-  fs.rmSync(scratch, { recursive: true, force: true })
-})
+  for (const box of boxes) run(box, ['stop']);
+  fs.rmSync(scratch, { recursive: true, force: true });
+});
 
-test('status says not-running when nothing was started', () => {
-  const dir = sandbox()
-  const { status, stdout, fields } = run(dir, ['status', '--mode', 'local'])
-  assert.equal(status, 0)
-  assert.ok(stdout.startsWith('SUBAGENT-CONSOLE-RESULT\n'))
-  assert.equal(fields.result, 'not-running')
-})
+/* ------------------------------------------------- the console on this computer */
 
-test('open starts a server that outlives the launcher, reuses it, and stop ends it', () => {
-  const dir = sandbox()
-  const first = run(dir, ['open', '--mode', 'local', '--no-browser', '--port', '0'])
-  assert.equal(first.status, 0)
-  assert.equal(first.fields.result, 'started')
-  assert.match(first.fields.url, /^http:\/\/127\.0\.0\.1:\d+\/\?session=11111111-2222-3333-4444-555555555555$/)
-  const pid = Number(first.fields.pid)
-  assert.doesNotThrow(() => process.kill(pid, 0), 'the server is still alive after the launcher exited')
+test('open starts a console that outlives the launcher, reuses it, and stop ends it', async () => {
+  const box = await sandbox();
+  assert.equal(run(box, ['status']).fields.result, 'not-running');
 
-  const state = JSON.parse(fs.readFileSync(path.join(dir, 'state', 'server.json'), 'utf8'))
-  assert.equal(state.root, path.resolve(here, '..'))
+  const first = run(box, ['open']);
+  assert.ok(first.stdout.startsWith('SUBAGENT-CONSOLE-RESULT\n'));
+  assert.equal(first.fields.result, 'started');
+  assert.equal(first.fields.url, `http://127.0.0.1:${box.port}/#list-11111111`);
+  const pid = Number(first.fields.pid);
+  assert.ok(alive(pid), 'still running after the launcher has exited');
+  const health = await ask(box.port);
+  assert.deepEqual(health.args, ['--no-open', '--port', String(box.port)]);
+  assert.notEqual(health.cwd, box.app, 'does not hold the plugin folder open');
 
-  const second = run(dir, ['open', '--mode', 'local', '--no-browser'])
-  assert.equal(second.fields.result, 'already-running')
-  assert.equal(Number(second.fields.pid), pid)
+  const second = run(box, ['open']);
+  assert.equal(second.fields.result, 'already-running');
+  assert.equal(Number(second.fields.pid), pid);
 
-  assert.equal(run(dir, ['status']).fields.result, 'running')
-  assert.equal(run(dir, ['stop']).fields.result, 'stopped')
-  assert.equal(run(dir, ['status']).fields.result, 'not-running')
-  assert.equal(fs.existsSync(path.join(dir, 'state', 'server.json')), false)
-})
+  assert.equal(run(box, ['status']).fields.result, 'running');
+  assert.equal(run(box, ['stop']).fields.result, 'stopped');
+  assert.equal(run(box, ['status']).fields.result, 'not-running');
+  assert.equal(run(box, ['stop']).fields.result, 'not-running');
+  assert.equal(fs.existsSync(box.stateFile), false);
+});
 
-test('a server started by another copy of the plugin is replaced', () => {
-  const dir = sandbox()
-  const first = run(dir, ['open', '--mode', 'local', '--no-browser', '--port', '0'])
-  const stateFile = path.join(dir, 'state', 'server.json')
-  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'))
-  fs.writeFileSync(stateFile, JSON.stringify({ ...state, root: '/somewhere/else/old-version' }))
-  const second = run(dir, ['open', '--mode', 'local', '--no-browser', '--port', '0'])
-  assert.equal(second.fields.result, 'started')
-  assert.notEqual(second.fields.pid, first.fields.pid)
-  run(dir, ['stop'])
-})
+test('a console from another version, settings folder or language is replaced, on the same port', async () => {
+  const box = await sandbox();
+  const manifest = path.join(box.app, '.claude-plugin', 'plugin.json');
+  const setVersion = (version) => fs.writeFileSync(manifest, JSON.stringify({ version }));
+  fs.mkdirSync(path.dirname(manifest));
+  setVersion('1.0.0');
+  let before = run(box, ['open']).fields.pid;
+  const replaced = (args, env) => {
+    const now = run(box, ['open', ...args], env).fields;
+    assert.equal(now.result, 'started');
+    assert.notEqual(now.pid, before);
+    assert.equal(now.url, `http://127.0.0.1:${box.port}/#list-11111111`, 'the old one has let go of the port');
+    before = now.pid;
+  };
+  setVersion('1.0.1');
+  replaced([]);
+  replaced(['--lang', 'en']);
+  replaced([], { CLAUDE_CONFIG_DIR: path.join(box.dir, 'other') });
+});
 
-test('a stale state file does not count as a running server', () => {
-  const dir = sandbox()
-  fs.writeFileSync(path.join(dir, 'state', 'server.json'), JSON.stringify({ app: 'subagent-console', pid: 999999, port: 9 }))
-  assert.equal(run(dir, ['status']).fields.result, 'not-running')
-})
+test('a stale state file does not count as a running console', async () => {
+  const box = await sandbox();
+  fs.writeFileSync(box.stateFile, JSON.stringify({ app: 'subagent-console', pid: 2 ** 22 + 1, port: box.port }));
+  assert.equal(run(box, ['status']).fields.result, 'not-running');
+  // A living process with that id that is not the console must never be stopped.
+  fs.writeFileSync(box.stateFile, JSON.stringify({ app: 'subagent-console', pid: process.pid, port: box.port }));
+  assert.equal(run(box, ['stop']).fields.result, 'not-running');
+});
 
-test('in a cloud session open writes a snapshot into a folder git ignores', () => {
-  const dir = sandbox()
-  const { status, fields } = run(dir, ['open'], { CLAUDE_CODE_REMOTE: 'true' })
-  assert.equal(status, 0)
-  assert.equal(fields.result, 'snapshot')
-  assert.equal(fields.mode, 'cloud')
-  const folder = path.join(fs.realpathSync(path.join(dir, 'cwd')), '.subagent-console')
-  assert.equal(path.dirname(fs.realpathSync(fields.file)), folder)
-  assert.equal(fs.readFileSync(path.join(folder, '.gitignore'), 'utf8'), '*\n')
-  assert.match(fields.next, /SendUserFile/)
-})
+// Answers from a child process: the launcher runs synchronously, so this process cannot.
+async function foreignServer(port, body) {
+  const code = `require('http').createServer((q, s) => s.end(${JSON.stringify(JSON.stringify(body))})).listen(${port}, '127.0.0.1', () => console.log('up'))`;
+  const child = spawn(process.execPath, ['-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((resolve) => child.stdout.once('data', resolve));
+  return { child, end: () => new Promise((resolve) => { child.once('exit', resolve); child.kill(); }) };
+}
 
-test('snapshot honours --out and passes the session on', () => {
-  const dir = sandbox()
-  const out = path.join(dir, 'chosen', 'snap.html')
-  const { fields } = run(dir, ['snapshot', '--mode', 'local', '--no-browser', '--out', out])
-  assert.equal(fields.result, 'snapshot')
-  assert.equal(fields.file, out)
-  assert.match(fs.readFileSync(out, 'utf8'), /session=11111111-2222-3333-4444-555555555555/)
-})
+test('a console started another way is reused and never stopped', async () => {
+  const box = await sandbox();
+  const other = await foreignServer(box.port, { app: 'subagent-console', version: '1.0.0' });
+  try {
+    const { fields } = run(box, ['open']);
+    assert.equal(fields.result, 'already-running');
+    assert.equal(fields.url, `http://127.0.0.1:${box.port}/#list-11111111`);
+    assert.equal(run(box, ['stop']).fields.result, 'running-elsewhere');
+    assert.equal(other.child.exitCode, null);
+  } finally { await other.end(); }
+});
 
-test('a snapshot asked for on the person\'s own computer goes to their Downloads folder', () => {
-  const dir = sandbox()
-  const home = path.join(dir, 'home')
-  fs.mkdirSync(path.join(home, 'Downloads'), { recursive: true })
-  const { fields } = run(dir, ['snapshot', '--mode', 'local', '--no-browser'], { HOME: home, USERPROFILE: home })
-  assert.equal(fields.result, 'snapshot')
-  assert.equal(path.dirname(fields.file), path.join(home, 'Downloads'))
-  assert.match(path.basename(fields.file), /^subagent-console-11111111-\d{8}T\d{6}\.html$/)
-})
+test('a port held by another program, or by a console that wants a code, is left alone', async () => {
+  for (const body of [{ hello: 'other program' }, { app: 'subagent-console', auth: 'required' }]) {
+    const box = await sandbox();
+    const other = await foreignServer(box.port, body);
+    try {
+      const { fields } = run(box, ['open']);
+      assert.equal(fields.result, 'started');
+      const port = Number(new URL(fields.url).port);
+      assert.notEqual(port, box.port);
+      assert.equal((await ask(port)).app, 'subagent-console');
+      assert.equal(run(box, ['stop']).fields.result, 'stopped');
+    } finally { await other.end(); }
+  }
+});
 
-test('a session id that is not a plain id is dropped, never passed on', () => {
-  const dir = sandbox()
-  const out = path.join(dir, 'snap.html')
-  const { fields } = run(dir, ['snapshot', '--mode', 'local', '--no-browser', '--out', out, '--session', '../../etc/passwd'], {
-    CLAUDE_CODE_SESSION_ID: undefined,
-  })
-  assert.equal(fields.result, 'snapshot')
-  assert.match(fs.readFileSync(out, 'utf8'), /session=</)
-})
+test('when the console cannot start, open falls back to a snapshot and says why', async () => {
+  const box = await sandbox();
+  const { fields } = run(box, ['open'], { STUB_SERVER_FAIL: '1' });
+  assert.equal(fields.result, 'snapshot');
+  assert.match(fields.note, /could not start.*exit code 7.*stub server told to fail/);
+  assert.equal(path.dirname(fields.file), path.join(box.dir, 'state'), 'nobody asked for it, so it does not land in Downloads');
+});
 
-test('when the server cannot start, open falls back to a snapshot and says why', () => {
-  const dir = sandbox()
-  const { status, fields } = run(dir, ['open', '--mode', 'local', '--no-browser'], { STUB_SERVER_FAIL: '1' })
-  assert.equal(status, 0)
-  assert.equal(fields.result, 'snapshot')
-  assert.match(fields.note, /could not start/)
-})
+test('when nothing can be made the report is an error with a way on', async () => {
+  const box = await sandbox();
+  const { fields } = run(box, ['open'], { STUB_SERVER_FAIL: '1', STUB_EXPORT_FAIL: '1' });
+  assert.equal(fields.result, 'error');
+  assert.match(fields.error, /exit code 5.*stub export told to fail/);
+  assert.match(fields.next, /standalone\.html/);
+});
 
-test('when nothing can be made the report is an error and the exit code is still 0', () => {
-  const dir = sandbox()
-  const { status, fields } = run(dir, ['open', '--mode', 'local', '--no-browser'], { STUB_SERVER_FAIL: '1', STUB_EXPORT_FAIL: '1' })
-  assert.equal(status, 0)
-  assert.equal(fields.result, 'error')
-  assert.match(fields.error, /exit code 5/)
-})
+/* ------------------------------------------------------------------- snapshots */
 
-test('an unknown verb is an error report with exit code 0', () => {
-  const dir = sandbox()
-  const { status, fields } = run(dir, ['frobnicate'])
-  assert.equal(status, 0)
-  assert.equal(fields.result, 'error')
-})
+test('in a cloud session open writes a snapshot into a folder git ignores', async () => {
+  const box = await sandbox();
+  const { fields } = run(box, ['open'], { CLAUDE_CODE_REMOTE: 'true' });
+  assert.equal(fields.result, 'snapshot');
+  assert.equal(fields.mode, 'cloud');
+  assert.equal(fields.browser, undefined);
+  const folder = path.join(box.dir, 'cwd', '.subagent-console');
+  assert.equal(path.dirname(fields.file), folder);
+  assert.equal(read(folder, '.gitignore'), '*\n');
+  assert.match(fields.next, /SendUserFile/);
+  assert.deepEqual(readJson(fields.file), ['--export', fields.file, '--session', SID]);
+});
 
-test('--json prints the report as one JSON object', () => {
-  const dir = sandbox()
-  const { stdout } = run(dir, ['status', '--json', '--mode', 'local'])
-  assert.deepEqual(JSON.parse(stdout), { result: 'not-running', mode: 'local' })
-})
+test('a snapshot asked for on the person\'s own computer goes to their Downloads folder', async () => {
+  const box = await sandbox();
+  const { fields } = run(box, ['snapshot']);
+  assert.equal(fields.result, 'snapshot');
+  assert.equal(path.dirname(fields.file), path.join(box.dir, 'home', 'Downloads'));
+  assert.match(path.basename(fields.file), /^subagent-console-11111111-\d{8}T\d{6}\.html$/);
+});
+
+test('--out, --session and --root are passed on', async () => {
+  const box = await sandbox();
+  const out = path.join(box.dir, 'chosen', 'snap.html');
+  const { fields } = run(box, ['snapshot', '--out', out, '--session', 'abc-1', '--root', 'logs']);
+  assert.equal(fields.file, out);
+  assert.deepEqual(readJson(out), ['--export', out, '--session', 'abc-1', '--root', path.join(box.dir, 'cwd', 'logs')]);
+});
+
+test('a session id that is not a plain id is dropped, never passed on', async () => {
+  const box = await sandbox();
+  const out = path.join(box.dir, 'snap.html');
+  run(box, ['snapshot', '--out', out, '--session', '../../etc/passwd'], { CLAUDE_CODE_SESSION_ID: undefined });
+  assert.deepEqual(readJson(out), ['--export', out]);
+});
+
+/* --------------------------------------------------------------------- options */
+
+test('the language is --lang, else the plugin\'s own setting, else that setting\'s default', async () => {
+  const box = await sandbox();
+  const out = path.join(box.dir, 'snap.html');
+  const lang = (...args) => {
+    run(box, ['snapshot', '--out', out, ...args]);
+    const sent = readJson(out);
+    return sent.includes('--lang') ? sent[sent.indexOf('--lang') + 1] : null;
+  };
+  const settings = (text) => fs.writeFileSync(path.join(box.dir, 'claude', 'settings.json'), text);
+  assert.equal(lang(), null);
+  settings(JSON.stringify({ pluginConfigs: { 'other@x': { options: { language: 'sv' } }, 'subagent-console@subagent-console': { options: { language: 'en' } } } }));
+  assert.equal(lang(), 'en');
+  assert.equal(lang('--lang', 'sv'), 'sv');
+  settings('{ not json');
+  assert.equal(lang(), null);
+  fs.mkdirSync(path.join(box.app, '.claude-plugin'));
+  fs.copyFileSync(path.join(APP, '.claude-plugin', 'plugin.json'), path.join(box.app, '.claude-plugin', 'plugin.json'));
+  assert.equal(lang(), 'sv');
+});
+
+test('an unknown verb or option is an error report, and help is plain text', async () => {
+  const box = await sandbox();
+  assert.match(run(box, ['frobnicate']).fields.error, /unknown verb/);
+  assert.match(run(box, ['constructor']).fields.error, /unknown verb/);
+  assert.match(run(box, ['open', '--frobnicate']).fields.error, /--frobnicate/);
+  assert.match(run(box, ['--help']).stdout, /default 4477/);
+});
+
+test('--json prints the report as one JSON object', async () => {
+  const box = await sandbox();
+  assert.deepEqual(JSON.parse(run(box, ['status', '--json']).stdout), { result: 'not-running' });
+});
+
+/* ---------------------------------------------- the real console, invented logs */
+
+function inventLogs(box) {
+  const project = path.join(box.dir, 'claude', 'projects', '-demo-shop');
+  const agents = path.join(project, SID, 'subagents');
+  fs.mkdirSync(agents, { recursive: true });
+  const line = (type, content, extra, i) => JSON.stringify({
+    type, sessionId: SID, uuid: `00000000-0000-4000-8000-00000000000${i}`, timestamp: new Date(1750000000000 + i * 1000).toISOString(),
+    message: { role: type, content }, ...extra,
+  }) + '\n';
+  const agent = { isSidechain: true, agentId: 'demo1' };
+  fs.writeFileSync(path.join(project, `${SID}.jsonl`), line('user', 'Check the shop', {}, 1));
+  fs.writeFileSync(path.join(agents, 'agent-demo1.jsonl'),
+    line('user', 'Count the lamps', agent, 2) + line('assistant', [{ type: 'text', text: 'There are seven lamps.' }], agent, 3));
+  fs.writeFileSync(path.join(agents, 'agent-demo1.meta.json'), JSON.stringify({ agentType: 'general-purpose', description: 'Lamp counter' }));
+}
+
+test('the real console: open serves this session, stop ends it', async () => {
+  const box = await sandbox({ app: APP });
+  inventLogs(box);
+  const { fields } = run(box, ['open']);
+  assert.equal(fields.result, 'started', JSON.stringify(fields));
+  assert.equal(fields.version, readJson(APP, '.claude-plugin', 'plugin.json').version);
+  const tree = JSON.stringify(await ask(Number(new URL(fields.url).port), '/api/tree'));
+  assert.ok(tree.includes(SID) && tree.includes('Lamp counter'));
+  assert.equal(run(box, ['stop']).fields.result, 'stopped');
+  assert.ok(!alive(Number(fields.pid)) || (await ask(box.port).then(() => false, () => true)));
+});
+
+test('the real console: a cloud snapshot holds the session\'s subagent', async () => {
+  const box = await sandbox({ app: APP });
+  inventLogs(box);
+  const { fields } = run(box, ['open'], { CLAUDE_CODE_REMOTE: 'true' });
+  assert.equal(fields.result, 'snapshot', JSON.stringify(fields));
+  const html = read(fields.file);
+  assert.ok(html.includes('There are seven lamps.') && html.includes('Lamp counter'));
+});
+
+/* ----------------------------------------------------------------- what ships */
+
+test('one version, one name, and manifests that point at files that exist', () => {
+  const plugin = readJson(APP, '.claude-plugin', 'plugin.json');
+  const pkg = readJson(REPO, 'package.json');
+  const market = readJson(REPO, '.claude-plugin', 'marketplace.json');
+  assert.equal(pkg.version, plugin.version);
+  assert.equal(market.plugins[0].version, undefined, 'plugin.json alone holds the version');
+  for (const manifest of [plugin, pkg, market.plugins[0]]) assert.equal(manifest.name, 'subagent-console');
+  for (const text of [plugin.description, pkg.description, market.plugins[0].description]) assert.match(text, /^Subagent Console for Claude/);
+  assert.ok(fs.existsSync(path.join(REPO, market.plugins[0].source, '.claude-plugin', 'plugin.json')));
+  assert.ok(fs.existsSync(path.join(REPO, pkg.bin['subagent-console'])));
+  assert.deepEqual(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }), []);
+});
+
+test('icon.png is a square PNG of 512 px', () => {
+  const png = fs.readFileSync(path.join(APP, '.claude-plugin', 'icon.png'));
+  assert.equal(png.toString('latin1', 1, 4), 'PNG');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [512, 512]);
+});
+
+test('the skill and the commands run the launcher that exists, with verbs it knows', () => {
+  const files = ['skills/subagent-console/SKILL.md', ...fs.readdirSync(path.join(APP, 'commands')).map((name) => `commands/${name}`)];
+  for (const file of files) {
+    const text = read(APP, file);
+    assert.match(text, /^---\n/, `${file}: front matter first, no byte-order mark`);
+    const paths = [...text.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([\w./-]+)/g)].map((m) => m[1]);
+    assert.ok(paths.includes('launch.mjs'), file);
+    for (const name of paths) assert.ok(fs.existsSync(path.join(APP, name)), `${file}: ${name}`);
+    for (const [, verb] of text.matchAll(/launch\.mjs" ([a-z]+)/g)) assert.ok(['open', 'snapshot', 'status', 'stop'].includes(verb), `${file}: ${verb}`);
+    assert.ok(!/!`/.test(text), `${file}: no inline shell`);
+  }
+});
+
+test('the skill may open the pane without a second question, by the name the mod gives the tool', () => {
+  const tool = 'mcp__subagent-console__open_pane';
+  const [, allowed] = read(APP, 'skills/subagent-console/SKILL.md').match(/^allowed-tools: (.*)$/m);
+  assert.ok(allowed.split(', ').includes(tool));
+  assert.ok(read(APP, 'hooks/register.tsx').includes(tool));
+});

@@ -8,13 +8,17 @@ import path from 'node:path';
 import http from 'node:http';
 import net from 'node:net';
 import { Index } from '../app/server/index.mjs';
-import { createApp, listenWithFallback, CSP } from '../app/server/http.mjs';
+import crypto from 'node:crypto';
+import { createApp, listenWithFallback, staticTable, CSP } from '../app/server/http.mjs';
 
 const SID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 let n = 0;
 const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 const ts = () => new Date(1750000000000 + n * 1000).toISOString();
 const J = JSON.stringify;
+const temp = []; // removed when this file is done
+test.after(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true }); });
+function tempDir() { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'subagent-console-test-http-')); temp.push(d); return d; }
 const prompt = (t) => J({ parentUuid: null, isSidechain: true, agentId: 'a1', type: 'user', message: { role: 'user', content: t }, uuid: uuid(), timestamp: ts() });
 const think = () => J({ parentUuid: null, isSidechain: true, agentId: 'a1', message: { model: 'claude-test', id: 'msg_' + n, type: 'message', role: 'assistant', content: [{ type: 'thinking', thinking: '', signature: 'c2ln' }], stop_reason: 'tool_use', usage: { input_tokens: 3, output_tokens: 20, cache_read_input_tokens: 100, output_tokens_details: { thinking_tokens: 7 } } }, thinkingDurationMs: 1234, thinkingDisplay: 'omitted', type: 'assistant', uuid: uuid(), timestamp: ts() });
 const call = (id, name, input) => J({ parentUuid: null, isSidechain: true, agentId: 'a1', message: { model: 'claude-test', id: 'msg_' + n, type: 'message', role: 'assistant', content: [{ type: 'tool_use', id, name, input }], stop_reason: 'tool_use', usage: { input_tokens: 3, output_tokens: 20, cache_read_input_tokens: 100 } }, type: 'assistant', uuid: uuid(), timestamp: ts() });
@@ -22,7 +26,7 @@ const result = (id, text, err) => J({ parentUuid: null, isSidechain: true, agent
 const attach = (type, body) => J({ parentUuid: null, isSidechain: true, agentId: 'a1', attachment: { type, content: body }, type: 'attachment', uuid: uuid(), timestamp: ts(), rendered: [{ content: body }], renderedRole: 'system' });
 
 function fixture() {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-http-'));
+  const base = tempDir();
   const root = path.join(base, 'projects');
   const sdir = path.join(root, '-work-invented', SID);
   fs.mkdirSync(path.join(sdir, 'subagents'), { recursive: true });
@@ -50,6 +54,7 @@ function fixture() {
 async function boot(opts = {}) {
   const fx = fixture();
   const index = new Index({ roots: [{ id: 'r0', dir: fx.root, label: 'fixture' }], watch: false, tuning: { tickMs: 40 } });
+  if (opts.before) opts.before(fx);
   const app = createApp({ index, version: 'test', staticFiles: { '/': { file: new URL('../app/web/index.html', import.meta.url).pathname, type: 'text/html; charset=utf-8' } }, ...opts });
   const port = await listenWithFallback(app.server, { port: 47440, host: opts.lan ? '0.0.0.0' : '127.0.0.1' });
   app.setPort(port);
@@ -277,5 +282,132 @@ test('search: case-insensitive, non-ASCII, quotes; injected context is not searc
     assert.match(plain.text, /abcd1234efgh5678ijkl/);
     const red = (await get(s.port, '/api/agents/' + AID + '/events?limit=2000&redact=1')).json.events.find((e) => /API_TOKEN/.test(e.text || ''));
     assert.equal(red.text, 'export API_TOKEN=[redacted] and [redacted:anthropic-key]');
+  } finally { await s.close(); }
+});
+
+test('health says who answers: app, mode, version, folders and counts', async () => {
+  const s = await boot();
+  try {
+    const h = (await get(s.port, '/api/health')).json;
+    assert.deepEqual([h.app, h.mode, h.version, h.apiVersion, h.readOnly, h.pid], ['subagent-console', 'full', 'test', 1, true, process.pid]);
+    assert.deepEqual(h.roots, [{ id: 'r0', label: 'fixture', why: null }]);
+    assert.deepEqual([h.counts.projects, h.counts.sessions, h.counts.agents], [1, 1, 2]);
+  } finally { await s.close(); }
+});
+
+test('static files: exactly the page, from a list made at start', async () => {
+  const dir = tempDir();
+  const web = path.join(dir, 'web');
+  const core = path.join(dir, 'core');
+  const put = (p, text) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
+  const inline = 'console.log("inline")';
+  put(path.join(web, 'index.html'), '<!doctype html><title>x</title>');
+  put(path.join(web, 'standalone.html'), `<!doctype html><style>p{color:red}</style><script type="module">${inline}</script>`);
+  for (const f of ['app.mjs', 'style.css', 'tokens.css', 'copy.json', 'notes.txt', 'ui/tree.mjs', 'ui/tree.test.txt', 'ui/.hidden.mjs', 'sources/pick.mjs', 'ui/deep/x.mjs']) put(path.join(web, f), '/* ' + f + ' */');
+  put(path.join(core, 'normalize.mjs'), 'export {}');
+  put(path.join(core, 'normalize.d.mts'), 'types');
+  put(path.join(dir, 'secret.mjs'), 'OUTSIDE');
+  fs.symlinkSync(path.join(dir, 'secret.mjs'), path.join(web, 'ui', 'link.mjs'));
+  const table = staticTable({ web, core });
+  assert.deepEqual(Object.keys(table).sort(), ['/', '/app.mjs', '/copy.json', '/core/normalize.mjs', '/index.html', '/sources/pick.mjs', '/standalone.html', '/style.css', '/tokens.css', '/ui/tree.mjs']);
+  const s = await boot({ staticFiles: table });
+  try {
+    const types = { '/': /text\/html/, '/app.mjs': /text\/javascript/, '/style.css': /text\/css/, '/copy.json': /application\/json/, '/ui/tree.mjs': /text\/javascript/, '/core/normalize.mjs': /text\/javascript/ };
+    for (const [p, type] of Object.entries(types)) { const r = await get(s.port, p); assert.equal(r.status, 200, p); assert.match(r.headers['content-type'], type); assert.equal(r.headers['content-security-policy'], CSP); }
+    put(path.join(web, 'ui', 'late.mjs'), 'added after the start');
+    for (const p of ['/notes.txt', '/ui/link.mjs', '/ui/.hidden.mjs', '/ui/deep/x.mjs', '/ui/late.mjs', '/core/normalize.d.mts', '/ui', '/ui/', '/__proto__', '/constructor']) assert.equal((await get(s.port, p)).status, 404, p);
+    const alone = await get(s.port, '/standalone.html');
+    const hash = crypto.createHash('sha256').update(inline).digest('base64');
+    assert.ok(alone.headers['content-security-policy'].includes(`script-src 'self' 'sha256-${hash}';`), 'its own inline script is allowed, no other');
+    const icon = await get(s.port, '/favicon.ico');
+    assert.deepEqual([icon.status, icon.body], [204, '']);
+    const head = await get(s.port, '/api/stream', {}, 'HEAD');
+    assert.equal(head.status, 200);
+    assert.equal(s.app.streamCount, 0, 'HEAD does not open a stream');
+  } finally { await s.close(); }
+});
+
+test('the real page is served whole: everything it imports is in the list', async () => {
+  const app = new URL('../app/', import.meta.url);
+  const table = staticTable({ web: new URL('web', app).pathname, core: new URL('core', app).pathname });
+  const missing = [];
+  const seen = new Set();
+  (function walk(url) {
+    if (seen.has(url)) return;
+    seen.add(url);
+    if (!table[url]) { missing.push(url); return; }
+    if (!url.endsWith('.mjs')) return;
+    for (const m of fs.readFileSync(table[url].file, 'utf8').matchAll(/^\s*(?:import|export)\s[^;]*?from\s+['"]([^'"]+)['"]|^\s*import\s+['"]([^'"]+)['"]/gm)) walk(new URL(m[1] || m[2], 'http://x' + url).pathname);
+  })('/app.mjs');
+  assert.deepEqual(missing, []);
+});
+
+test('pictures: a page holds only their size, the row holds the picture', async () => {
+  const data = Buffer.from('not really a picture '.repeat(4000)).toString('base64');
+  const s = await boot({ before: (fx) => fs.appendFileSync(fx.file, call('toolu_pic', 'Read', { file_path: '/work/invented/shot.png' }) + '\n' + result('toolu_pic', [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data } }]) + '\n') });
+  try {
+    const page = await get(s.port, '/api/agents/' + AID + '/events?tail=2');
+    assert.ok(page.body.length < 5000);
+    const e = page.json.events.at(-1);
+    assert.deepEqual(e.images, [{ type: 'image/png', bytes: 84000, ok: true }]);
+    const row = (await get(s.port, '/api/agents/' + AID + '/rows/' + e.at)).json.events[0];
+    assert.equal(row.images[0].src, 'data:image/png;base64,' + data);
+    assert.equal(row.tool, 'Read');
+    assert.equal(row.id, e.id);
+  } finally { await s.close(); }
+});
+
+test('open streams are capped; a freed place can be used again', async () => {
+  const s = await boot({ maxStreams: 2 });
+  try {
+    const a = sse(s.port, '/api/stream');
+    const b = sse(s.port, '/api/stream');
+    await a.waitFor((e) => e.event === 'hello'); await b.waitFor((e) => e.event === 'hello');
+    const r = await get(s.port, '/api/stream');
+    assert.deepEqual([r.status, r.headers['retry-after']], [503, '10']);
+    a.close();
+    for (let i = 0; i < 100 && s.app.streamCount > 1; i++) await new Promise((res) => setTimeout(res, 10));
+    const c = sse(s.port, '/api/stream');
+    await c.waitFor((e) => e.event === 'hello');
+    b.close(); c.close();
+  } finally { await s.close(); }
+});
+
+test('subscribing to a large file nobody has read: everything arrives once, in order, in portions', async () => {
+  const N = 2600;
+  const s = await boot({ before: (fx) => fs.writeFileSync(fx.file, prompt('start') + '\n' + Array.from({ length: N }, (_, i) => result('toolu_n' + i, 'row ' + i)).join('\n') + '\n') });
+  try {
+    const st = sse(s.port, '/api/stream?agent=' + AID);
+    await st.waitFor((e) => e.event === 'append' && e.data.events.some((x) => x.text === 'row ' + (N - 1)), 8000);
+    fs.appendFileSync(s.file, result('toolu_last', 'live row') + '\n');
+    await st.waitFor((e) => e.event === 'append' && !e.data.backlog);
+    const appends = st.events.filter((e) => e.event === 'append');
+    assert.ok(appends.length >= 4);
+    assert.deepEqual(appends.flatMap((e) => e.data.events.map((x) => x.text)), ['start', ...Array.from({ length: N }, (_, i) => 'row ' + i), 'live row']);
+    st.close();
+  } finally { await s.close(); }
+});
+
+test('--allow-host: the extra name works, also behind https, and an access code is required', async () => {
+  const s = await boot({ extraHosts: ['console.example', 'https://Tunnel.example:8443/'] });
+  try {
+    assert.ok(s.app.token, 'other devices may reach it: never without a code');
+    const auth = { Authorization: 'Bearer ' + s.app.token };
+    for (const h of [{ Host: 'console.example' }, { Host: 'console.example:' + s.port }, { Host: 'tunnel.example:8443' }, { Host: 'console.example', Origin: 'https://console.example' }]) assert.equal((await get(s.port, '/api/tree', { ...auth, ...h })).status, 200, J(h));
+    for (const h of [{ Host: 'other.example' }, { Host: 'tunnel.example' }, { Host: 'console.example', Origin: 'https://other.example' }, { Origin: 'https://127.0.0.1:' + s.port }]) assert.equal((await get(s.port, '/api/tree', { ...auth, ...h })).status, 403, J(h));
+    assert.equal((await get(s.port, '/api/tree', { Host: 'console.example' })).status, 401);
+  } finally { await s.close(); }
+});
+
+test('opening a session: its main conversation is read first, the agents follow by themselves', async () => {
+  const s = await boot();
+  try {
+    const first = (await get(s.port, '/api/sessions/' + SID)).json;
+    assert.equal(first.project.label, '-work-invented');
+    assert.equal(first.session.main.exact, true);
+    let a;
+    for (let i = 0; i < 100; i++) { a = (await get(s.port, '/api/sessions/' + SID)).json.session.agents[0]; if (a.exact) break; await new Promise((r) => setTimeout(r, 10)); }
+    assert.deepEqual([a.exact, a.toolCalls, a.thinkingBlocks, a.thinkingMs, a.thinkingText, a.internal, a.error], [true, 31, 30, 30 * 1234, 'none', false, null]);
+    assert.equal((await get(s.port, '/api/sessions/nope')).status, 404);
   } finally { await s.close(); }
 });

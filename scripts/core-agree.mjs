@@ -1,44 +1,49 @@
-// Proves on the REAL transcripts that the window-based (no JSON.parse) stats equal the exact (parse) stats.
+// Checks, on real transcripts, that the statistics made from windows of a row (no JSON.parse) equal the
+// exact ones, and that no row is taken for something it is not. Reads only.
+//   node scripts/core-agree.mjs [folder]...      default: ~/.claude/projects
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { LIMITS, LK, normalizeLine, createStats, addEventsToStats, addWindowsToStats, classifyHead } from '../app/core/normalize.mjs';
+import { LIMITS, LK, normalizeLine, parseLine, createStats, addEventsToStats, addWindowsToStats } from '../app/core/normalize.mjs';
+import { lineAccess } from '../app/server/scan.mjs';
 
-const root = process.argv[2] || '/root/.claude/projects';
+const roots = process.argv.length > 2 ? process.argv.slice(2) : [path.join(os.homedir(), '.claude', 'projects')];
 const files = [];
-(function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.isFile() && e.name.endsWith('.jsonl') && e.name !== 'journal.jsonl') files.push(p); } })(root);
+function walk(d) {
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p);
+    else if (e.isFile() && e.name.endsWith('.jsonl') && e.name !== 'journal.jsonl') files.push(p);
+  }
+}
+for (const r of roots) walk(r);
 
-const FIELDS = ['startTs', 'interrupted', 'errors', 'prompts', 'thinking', 'thinkingMs', 'texts', 'toolCalls', 'toolResults', 'toolErrors', 'reports', 'attachments', 'firstTs', 'lastTs', 'outTokens', 'thinkingTokens', 'contextTokens', 'done'];
-let ok = 0, bad = 0, unsure = 0, lines = 0, misclass = 0;
+const FIELDS = ['startTs', 'firstTs', 'lastTs', 'prompts', 'thinking', 'thinkingWords', 'thinkingMs', 'texts', 'toolCalls', 'toolResults', 'toolErrors', 'reports', 'errors', 'attachments',
+  'outTokens', 'thinkingTokens', 'contextTokens', 'model', 'done', 'interrupted', 'failed', 'reopened', 'cut', 'open', 'doing', 'tools'];
+const view = (st) => ({ ...st, open: st.openCalls.map((c) => c.id).join(), doing: st.last && [st.last.kind, st.last.tool || '', st.last.ts].join(), tools: JSON.stringify(st.tools) });
+const total = { files: files.length, lines: 0, agree: 0, differ: 0, parsedAnyway: 0, misclassified: 0, damaged: 0 };
 for (const f of files) {
   const buf = fs.readFileSync(f);
   const exact = createStats();
   const win = createStats();
-  let start = 0;
-  while (start < buf.length) {
-    let nl = buf.indexOf(10, start); if (nl === -1) nl = buf.length;
-    const len = nl - start;
-    if (len > 0) {
-      lines++;
-      const o = JSON.parse(buf.toString('utf8', start, nl));
-      const evs = normalizeLine(o, { at: start, len });
-      addEventsToStats(exact, evs);
-      const head = buf.latin1Slice(start, Math.min(nl, start + LIMITS.headWindow));
-      const tail = buf.latin1Slice(Math.max(start, nl - LIMITS.tailWindow), nl);
-      const line = {
-        has: (pat) => { const i = buf.indexOf(pat, start, 'latin1'); return i !== -1 && i < nl; },
-        lastWindow: (pat, size) => { const i = buf.lastIndexOf(pat, nl - 1, 'latin1'); return i >= start ? buf.latin1Slice(i, Math.min(nl, i + size)) : null; },
-      };
-      const k = addWindowsToStats(win, head, tail, len, line);
-      if (!k.sure) { unsure++; addEventsToStats(win, evs); }
-      // classification must agree with the parsed type
-      const want = o.type === 'assistant' ? LK.ASSISTANT : o.type === 'user' ? LK.USER : o.type === 'attachment' ? LK.ATTACHMENT : o.type === 'system' ? LK.SYSTEM : LK.BOOKKEEPING;
-      if (k.sure && k.lk !== want) { misclass++; console.log('MISCLASS', path.basename(f), start, o.type, k); }
-    }
-    start = nl + 1;
+  for (let start = 0, nl; (nl = buf.indexOf(10, start)) !== -1; start = nl + 1) { // a last row without its end is still being written
+    if (nl === start) continue;
+    total.lines++;
+    const o = parseLine(buf.toString('utf8', start, nl));
+    if (!o) { total.damaged++; continue; }
+    const evs = normalizeLine(o, { at: start, len: nl - start });
+    addEventsToStats(exact, evs);
+    const head = buf.latin1Slice(start, Math.min(nl, start + LIMITS.headWindow));
+    const tail = buf.latin1Slice(Math.max(start, nl - LIMITS.tailWindow), nl);
+    const k = addWindowsToStats(win, head, tail, nl - start, lineAccess(buf, start, nl));
+    if (!k.sure) { total.parsedAnyway++; addEventsToStats(win, evs); }
+    const want = o.type === 'assistant' ? LK.ASSISTANT : o.type === 'user' ? LK.USER : o.type === 'attachment' ? LK.ATTACHMENT : o.type === 'system' ? LK.SYSTEM : LK.BOOKKEEPING;
+    if (k.sure && k.lk !== want) { total.misclassified++; console.log('MISCLASSIFIED', path.basename(f), start, o.type, k.lk); }
   }
-  const diff = FIELDS.filter((k) => exact[k] !== win[k]);
-  if (diff.length) { bad++; console.log('DIFF', path.relative(root, f), diff.map((k) => `${k}: exact=${exact[k]} win=${win[k]}`).join('; ')); }
-  else ok++;
+  const a = view(exact);
+  const b = view(win);
+  const diff = FIELDS.filter((x) => a[x] !== b[x]);
+  if (diff.length) { total.differ++; console.log('DIFFERS', path.basename(f), diff.map((x) => `${x}: exact=${a[x]} windows=${b[x]}`).join('; ').slice(0, 600)); } else total.agree++;
 }
-console.log(JSON.stringify({ files: files.length, lines, agree: ok, differ: bad, unsureLines: unsure, misclassified: misclass }));
-process.exit(bad || misclass ? 1 : 0);
+console.log(JSON.stringify(total));
+process.exit(total.differ || total.misclassified ? 1 : 0);

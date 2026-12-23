@@ -1,854 +1,538 @@
-// console-pane: a two-level pane beside the chat.
+// Subagent Console: a pane beside the chat with every subagent of the session,
+// and one press further in, all that one of them was asked, thought, did and
+// answered.
 //
-//   level 1  the list of subagents (one Button a row)
-//   level 2  one agent's workflow (prompt, thinking, text, tool calls, report),
-//            paged, under a header that stays put, with a Back button
+//   strings.ts  the words, Swedish and English
+//   text.ts     cleaning and cutting text
+//   files.ts    the session's log files, through `$.fs`
+//   roster.ts   which subagents there are and how each stands
+//   steps.ts    one log as the steps of a page
+//   draw.tsx    the two screens
+//   register.tsx (this file)  the command, the tool, the clock and the presses
 //
-// The data is fake for now (`seedDemo`): the real mod fills the same atoms
-// from `session.append`, `$.agent.list()` and `$.session.messages()`.
-//
-// Rules this file keeps to, each learned from the engine refusing a tree:
-//   - every text goes through `clean()`: one control character (an ANSI
-//     escape, NUL, BEL, DEL, a C1 control) refuses the WHOLE tree
-//   - a tree draws its first 100,000 characters of text and drops the controls
-//     after the cut, so a page stays far under that and the Buttons that
-//     matter (Back, the pager) are written BEFORE the long texts
-//   - a render hook only reads state; every write is in a handler
-//   - every Button in a list has its own `key`
+// It only reads. It hooks nothing of Claude's own work: no tool call, no model
+// request, no conversation row passes through here.
 import { atom, memberOf, read, update } from 'claude-code'
-import type {
-  Elements,
-  EngineInterface,
-  Register,
-  ThemeKey,
-  UiPressArgument,
-} from 'claude-code'
+import type { EngineInterface, Register, RenderSurface } from 'claude-code'
 
-import type {
-  ConsoleAgent,
-  ConsoleLanguage,
-  ConsoleRow,
-  ConsoleStatus,
-  ConsoleView,
-} from '../types'
+import type { ConsoleAgent, ConsolePage, ConsoleView } from '../types'
+import { MARKS, PLAIN_MARKS, detailScreen, glance, goneScreen, listAsText, listScreen } from './draw'
+import type { Press } from './draw'
+import { readNewLines, tailOf } from './files'
+import type { Tail } from './files'
+import { isActive, lookAgain, newRoster, pathOf } from './roster'
+import { addLines, newStory, pagesOf } from './steps'
+import type { Story } from './steps'
+import { wordsFor } from './strings'
+import type { Language } from './strings'
 
 const PANE = 'console'
-// The command's name is written as a literal where it is registered and where
-// it is matched: `claude plugin validate` then reads the `command.run` hook as
-// one that "answers its own command", not as a gate on someone else's.
-
-/** The texts of one page: far under the 100,000 a tree draws. */
-const PAGE_CHARS = 24_000
-/** One row's text; the rest is counted, not drawn. */
-const ROW_CHARS = 6_000
-/** The scrolling Box's right padding: where the terminal's scrollbar shows. */
-const GUTTER = 3
+const POLL_MS = 2000
+/** With nobody at work the ages are drawn anew every half minute. */
+const IDLE_TICKS = 15
+/** Opened agents kept in memory; an older one is read again when asked for. */
+const STORIES = 6
+const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
 // ---------------------------------------------------------------------------
 // State. The tags decline what an earlier version of this file stored, which
 // outlives a hot reload: change a tag when its value's fields change.
+//
+// It holds what the screens draw and no more: the list, and per surface the
+// one page it shows. Whole logs stay in this module's memory.
+//
+// `memberOf(family, { requestId: id })` names one member. It is written out at
+// each call: `claude plugin validate` reads `read` and `update` off the source.
 // ---------------------------------------------------------------------------
 
-const agents = atom({ plugin: 'console-pane', key: 'agents' } as const, [], {
+const LIST: ConsoleView = { screen: 'list', isWhole: false }
+const EMPTY: ConsolePage = { state: 'empty' }
+
+const agentsHere = atom({ plugin: 'subagent-console', key: 'agents' } as const, [], {
   shape: 'agents-1',
 })
-/** A family: `memberOf(rowsOf, { requestId: agentId })` is one agent's rows. */
-const rowsOf = atom({ plugin: 'console-pane', key: 'rows' } as const, [], {
-  shape: 'rows-1',
+const pageOf = atom({ plugin: 'subagent-console', key: 'page' } as const, EMPTY, {
+  shape: 'page-1',
 })
-/** A family: one view per surface, so a phone and a desktop each keep theirs. */
-const viewOf = atom(
-  { plugin: 'console-pane', key: 'view' } as const,
-  { screen: 'list' },
-  { shape: 'view-1' },
-)
-const language = atom(
-  { plugin: 'console-pane', key: 'language' } as const,
-  'sv',
-)
-
-// `memberOf(family, { requestId: id })` names one member. It is written out at
-// each call: `claude plugin validate` reads `read` and `update` calls off the
-// source, and refuses a source hidden behind a helper function of the mod's.
+const viewOf = atom({ plugin: 'subagent-console', key: 'view' } as const, LIST, {
+  shape: 'view-1',
+})
+const language = atom({ plugin: 'subagent-console', key: 'language' } as const, 'sv')
 
 // ---------------------------------------------------------------------------
-// Words: Swedish by default, English as the option.
+// This module's memory. Lost at a hot reload; the files fill it again.
 // ---------------------------------------------------------------------------
 
-type Words = {
-  title: string
-  summary: (total: number, running: number) => string
-  empty: string
-  emptyHint: string
-  other: string
-  back: string
-  showInMain: string
-  cannotShow: (reason: string) => string
-  gone: string
-  page: (page: number, pages: number) => string
-  older: string
-  newer: string
-  prompt: string
-  report: string
-  thinking: (seconds: number | undefined, tokens: number | undefined) => string
-  thinkingHidden: string
-  toolRunning: string
-  noRows: string
-  working: string
-  clipped: (count: number) => string
-  keys: string
-  keysDetail: string
-  tokens: (count: string) => string
-  tools: (count: number) => string
-  ago: (age: string) => string
-  status: Record<ConsoleStatus, string>
-  opened: string
-  closed: string
-  waiting: (reason: string) => string
-  seeded: (count: number) => string
+type OpenStory = { path: string; tail: Tail; story: Story; reading?: Promise<void> }
+
+let roster = newRoster('')
+let stories = new Map<string, OpenStory>()
+let looking: Promise<void> | undefined
+let timer: { cancel: () => void } | undefined
+let isWindows = false
+let ticks = 0
+
+/** Looks at the files and publishes the list. Calls meanwhile share one look. */
+function refresh($: EngineInterface): Promise<void> {
+  looking ??= lookAndPublish($).finally(() => {
+    looking = undefined
+  })
+
+  return looking
 }
 
-const WORDS: Record<ConsoleLanguage, Words> = {
-  sv: {
-    title: 'Subagenter',
-    summary: (total, running) =>
-      running > 0 ? `${total} st, ${running} arbetar` : `${total} st`,
-    empty: 'Inga subagenter än.',
-    emptyHint: 'De dyker upp här så fort Claude startar en.',
-    other: 'English',
-    back: 'Tillbaka',
-    showInMain: 'Visa i huvudfönstret',
-    cannotShow: reason => `Kan inte visa den i huvudfönstret: ${reason}`,
-    gone: 'Den här subagenten finns inte kvar.',
-    page: (page, pages) => `Sida ${page} av ${pages}`,
-    older: 'Föregående',
-    newer: 'Nästa',
-    prompt: 'Uppdraget den fick',
-    report: 'Slutrapport',
-    thinking: (seconds, tokens) =>
-      ['Tänker', seconds === undefined ? '' : `${seconds} s`, tokens === undefined ? '' : `${tokens} tokens`]
-        .filter(part => part !== '')
-        .join(' · '),
-    thinkingHidden: '(själva tankarna sparas inte i loggen)',
-    toolRunning: 'kör …',
-    noRows: 'Inget att visa än.',
-    working: 'Arbetar',
-    clipped: count => `… ${count} tecken till visas inte här`,
-    keys: 'Tab: flytta · Enter eller siffra: öppna · Esc: till prompten',
-    keysDetail: 'b eller ←: tillbaka · n/p: byt sida · PgUp/PgDn: rulla',
-    tokens: count => `${count} tokens`,
-    tools: count => `${count} verktygsanrop`,
-    ago: age => `${age} sedan`,
-    status: {
-      pending: 'väntar på start',
-      running: 'arbetar',
-      waiting: 'väntar',
-      idle: 'vilar',
-      completed: 'klar',
-      failed: 'misslyckades',
-      killed: 'stoppad',
-    },
-    opened: 'Subagentpanelen är öppen.',
-    closed: 'Subagentpanelen är stängd.',
-    waiting: reason => `Panelen är öppnad men visas inte än: ${reason}`,
-    seeded: count => `Laddade ${count} exempelagenter.`,
-  },
-  en: {
-    title: 'Subagents',
-    summary: (total, running) =>
-      running > 0 ? `${total}, ${running} working` : `${total}`,
-    empty: 'No subagents yet.',
-    emptyHint: 'They show up here as soon as Claude starts one.',
-    other: 'Svenska',
-    back: 'Back',
-    showInMain: 'Show in the main view',
-    cannotShow: reason => `Cannot show it in the main view: ${reason}`,
-    gone: 'This subagent is no longer here.',
-    page: (page, pages) => `Page ${page} of ${pages}`,
-    older: 'Previous',
-    newer: 'Next',
-    prompt: 'The task it was given',
-    report: 'Final report',
-    thinking: (seconds, tokens) =>
-      ['Thinking', seconds === undefined ? '' : `${seconds} s`, tokens === undefined ? '' : `${tokens} tokens`]
-        .filter(part => part !== '')
-        .join(' · '),
-    thinkingHidden: '(the thoughts themselves are not kept in the log)',
-    toolRunning: 'running …',
-    noRows: 'Nothing to show yet.',
-    working: 'Working',
-    clipped: count => `… ${count} more characters are not shown here`,
-    keys: 'Tab: move · Enter or a digit: open · Esc: to the prompt',
-    keysDetail: 'b or ←: back · n/p: turn the page · PgUp/PgDn: scroll',
-    tokens: count => `${count} tokens`,
-    tools: count => `${count} tool calls`,
-    ago: age => `${age} ago`,
-    status: {
-      pending: 'waiting to start',
-      running: 'working',
-      waiting: 'waiting',
-      idle: 'resting',
-      completed: 'done',
-      failed: 'failed',
-      killed: 'stopped',
-    },
-    opened: 'The subagent pane is open.',
-    closed: 'The subagent pane is closed.',
-    waiting: reason => `The pane is open but not drawn yet: ${reason}`,
-    seeded: count => `Loaded ${count} example agents.`,
-  },
+async function lookAndPublish($: EngineInterface): Promise<void> {
+  const info = await $.session.info()
+
+  isWindows = info.platform === 'windows'
+  // `/clear` starts another conversation in the same process.
+  if (info.transcriptPath !== roster.transcriptPath) {
+    roster = newRoster(info.transcriptPath)
+    stories = new Map()
+  }
+  const agents = await lookAgain($, roster)
+
+  // A write redraws every reader: only when something changed.
+  if (JSON.stringify(agents) !== JSON.stringify(await read($, agentsHere))) {
+    await update($, agentsHere, () => agents)
+  }
 }
 
-/** A stored value may be anything older code wrote: fall back to Swedish. */
-const wordsFor = (spoken: unknown): Words =>
-  spoken === 'en' ? WORDS.en : WORDS.sv
+async function readStory($: EngineInterface, open: OpenStory): Promise<void> {
+  const { lines, isNew } = await readNewLines($, open.tail)
 
-// ---------------------------------------------------------------------------
-// Text helpers.
-// ---------------------------------------------------------------------------
-
-const ANSI =
-  /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[@-Z\\-_]/g
-const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g
-
-/**
- * What the engine takes as text: tab and newline are the only control
- * characters a Text, Markdown, Code or label may hold. Anything else refuses
- * the whole tree, so escape sequences go and stray controls show as U+FFFD.
- */
-const clean = (text: string): string =>
-  text.replace(/\r\n?/g, '\n').replace(ANSI, '').replace(CONTROL, '\ufffd')
-
-/** The first `max` characters, never half of a surrogate pair. */
-const head = (text: string, max: number): string => {
-  const code = text.charCodeAt(max - 1)
-  const isHalf = code >= 0xd800 && code <= 0xdbff
-
-  return text.slice(0, isHalf ? max - 1 : max)
+  if (isNew) {
+    open.story = newStory()
+  }
+  addLines(open.story, lines)
 }
 
-const clip = (text: string, words: Words, max = ROW_CHARS): string => {
-  const safe = clean(text)
+/** One agent's workflow with everything its log holds now; absent without a log. */
+async function storyOf($: EngineInterface, agentId: string): Promise<OpenStory | undefined> {
+  const path = pathOf(roster, agentId)
 
-  return safe.length <= max
-    ? safe
-    : `${head(safe, max)}\n${words.clipped(safe.length - max)}`
-}
+  if (path === undefined) {
+    return undefined
+  }
+  let open = stories.get(agentId)
 
-const oneLine = (text: string, max: number): string => {
-  const line = clean(text).replace(/\s+/g, ' ').trim()
-
-  return line.length <= max ? line : `${head(line, max - 1)}…`
-}
-
-const compact = (count: number): string =>
-  count < 1000
-    ? String(count)
-    : count < 1_000_000
-      ? `${(count / 1000).toFixed(count < 10_000 ? 1 : 0)}k`
-      : `${(count / 1_000_000).toFixed(1)}M`
-
-const age = (ms: number): string => {
-  const seconds = Math.max(0, Math.round(ms / 1000))
-
-  return seconds < 60
-    ? `${seconds} s`
-    : seconds < 3600
-      ? `${Math.floor(seconds / 60)} min`
-      : `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`
-}
-
-// ---------------------------------------------------------------------------
-// Paging: whole rows to a page, by the characters the page would draw.
-// ---------------------------------------------------------------------------
-
-const cost = (row: ConsoleRow): number => {
-  const size = (text: string | undefined) =>
-    Math.min(text?.length ?? 0, ROW_CHARS)
-
-  return (
-    80 +
-    (row.kind === 'tool'
-      ? size(row.name) + size(row.input) + size(row.result)
-      : size(row.text))
-  )
-}
-
-const paginate = (rows: readonly ConsoleRow[]): ConsoleRow[][] => {
-  const pages: ConsoleRow[][] = []
-  let page: ConsoleRow[] = []
-  let used = 0
-
-  for (const row of rows) {
-    const size = cost(row)
-
-    if (page.length > 0 && used + size > PAGE_CHARS) {
-      pages.push(page)
-      page = []
-      used = 0
+  if (open === undefined || open.path !== path) {
+    open = { path, tail: tailOf(path), story: newStory() }
+  }
+  // Last used, last out.
+  stories.delete(agentId)
+  stories.set(agentId, open)
+  for (const old of stories.keys()) {
+    if (stories.size <= STORIES) {
+      break
     }
-    page.push(row)
-    used += size
+    stories.delete(old)
   }
-  pages.push(page)
+  const mine = open
 
-  return pages
+  // Two surfaces on one agent share a read: the same lines are added once.
+  mine.reading ??= readStory($, mine).finally(() => {
+    delete mine.reading
+  })
+  await mine.reading
+
+  return mine
+}
+
+async function pageFor(
+  $: EngineInterface,
+  view: Extract<ConsoleView, { screen: 'detail' }>,
+): Promise<ConsolePage> {
+  const { agentId } = view
+  const agents = await read($, agentsHere)
+  const agent = agents.find(one => one.id === agentId)
+  let open: OpenStory | undefined
+
+  try {
+    open = await storyOf($, agentId)
+  } catch {
+    return { state: 'unreadable', agentId }
+  }
+  if (open === undefined) {
+    return EMPTY
+  }
+  const { story, tail } = open
+  const { pages, steps, reportPage } = pagesOf(
+    story,
+    new Set(view.opened),
+    {
+      // Gone quiet is not over: its last call may still be running.
+      isOver: agent !== undefined && !isActive(agent) && agent.status !== 'stalled',
+      isDone: agent?.status === 'completed',
+    },
+    (callId, childId) =>
+      agents.find(one => one.id === childId || (callId !== '' && one.toolUseId === callId))?.id,
+  )
+  const page = view.page === 'last' ? pages.length - 1 : Math.min(view.page, pages.length - 1)
+
+  return {
+    state: 'ready',
+    agentId,
+    page,
+    pages: pages.length,
+    rows: pages[page] ?? [],
+    steps,
+    hidden: story.hidden,
+    thinking:
+      story.thoughtsWithout === 0
+        ? story.thoughtsWithText === 0
+          ? 'untold'
+          : 'all'
+        : story.thoughtsWithText === 0
+          ? 'none'
+          : 'some',
+    isCut: tail.isCut,
+    ...(reportPage === undefined ? {} : { reportPage }),
+  }
+}
+
+/** Writes the page a surface shows, unless the person has moved on meanwhile. */
+async function publishPage($: EngineInterface, surface: RenderSurface): Promise<void> {
+  const view = await read($, memberOf(viewOf, { requestId: surface }))
+
+  if (view.screen !== 'detail') {
+    return
+  }
+  const page = await pageFor($, view)
+  const now = await read($, memberOf(viewOf, { requestId: surface }))
+
+  if (JSON.stringify(now) !== JSON.stringify(view)) {
+    return
+  }
+  const shown = await read($, memberOf(pageOf, { requestId: surface }))
+
+  if (JSON.stringify(shown) !== JSON.stringify(page)) {
+    await update($, memberOf(pageOf, { requestId: surface }), () => page)
+  }
+}
+
+/** Shows a surface another screen, and reads what that screen needs. */
+async function go($: EngineInterface, surface: RenderSurface, view: ConsoleView): Promise<void> {
+  await update($, memberOf(viewOf, { requestId: surface }), () => view)
+  await publishPage($, surface)
+}
+
+/**
+ * Brings a place in the pane into view. A nicety, never a condition: a surface
+ * may refuse it, so neither outcome may fail the press that asked.
+ */
+function scrollTo($: EngineInterface, to: 'start' | 'end' | { key: string }): Promise<void> {
+  return $.ui.scroll({ in: PANE, to, block: 'start' }).then(
+    () => undefined,
+    () => undefined,
+  )
+}
+
+/**
+ * Moves the pane's focus ring onto one of its Buttons, by `key`: after a change
+ * of screen the ring would stand on nothing. Refused while the pane does not
+ * hold the keys, which is fine: nothing to move then.
+ */
+function focusOn($: EngineInterface, key: string): Promise<void> {
+  return $.ui.focus({ requestId: PANE, key }).then(
+    () => undefined,
+    () => undefined,
+  )
 }
 
 // ---------------------------------------------------------------------------
-// Drawing. The helpers take the surface's table: elements are not globals.
-// The ten elements below are on all four surfaces.
+// The clock: every two seconds while the pane is open, and not at all else.
 // ---------------------------------------------------------------------------
 
-type Table = Pick<
-  Elements['terminal'],
-  'Box' | 'Text' | 'Button' | 'Markdown' | 'Code' | 'Progress'
->
+async function tick($: EngineInterface): Promise<void> {
+  const pane = (await $.ui.panes()).find(one => one.id === PANE)
 
-const MARK: Record<ConsoleStatus, { glyph: string; color: ThemeKey }> = {
-  pending: { glyph: '○', color: 'inactive' },
-  running: { glyph: '●', color: 'claude' },
-  waiting: { glyph: '◐', color: 'warning' },
-  idle: { glyph: '○', color: 'inactive' },
-  completed: { glyph: '✔', color: 'success' },
-  failed: { glyph: '✘', color: 'error' },
-  killed: { glyph: '■', color: 'warning' },
+  if (pane === undefined) {
+    timer?.cancel()
+    timer = undefined
+
+    return
+  }
+  if (!pane.isPlaced) {
+    // Open but drawn nowhere yet: a surface may still attach.
+    return
+  }
+  await refresh($)
+  for (const surface of SURFACES) {
+    await publishPage($, surface)
+  }
+  ticks += 1
+  // Ages and times move without any value changing: by the second while someone
+  // works, and now and then when all are done.
+  if (ticks % IDLE_TICKS === 0 || (await read($, agentsHere)).some(isActive)) {
+    $.ui.invalidate('ui.render')
+  }
 }
 
-const rowView = (table: Table, words: Words, row: ConsoleRow) => {
-  const { Box, Text, Markdown, Code } = table
+function keepLooking($: EngineInterface): void {
+  let isBusy = false
 
-  switch (row.kind) {
-    case 'prompt':
-      return (
-        <Box
-          flexDirection="column"
-          borderStyle="round"
-          borderColor="promptBorder"
-          paddingX={1}
-        >
-          <Text weight="semibold" color="suggestion">
-            {words.prompt}
-          </Text>
-          <Markdown text={clip(row.text, words)} />
-        </Box>
-      )
-    case 'thinking': {
-      const seconds =
-        row.durationMs === undefined
-          ? undefined
-          : Math.max(1, Math.round(row.durationMs / 1000))
-
-      return (
-        <Box flexDirection="column">
-          <Text dimColor italic>
-            ✻ {words.thinking(seconds, row.tokens)}
-            {row.text === '' ? ` ${words.thinkingHidden}` : ''}
-          </Text>
-          {row.text !== '' && <Markdown dimColor text={clip(row.text, words)} />}
-        </Box>
-      )
+  timer ??= $.clock.every(POLL_MS, () => {
+    if (isBusy) {
+      return
     }
-    case 'text':
-      return <Markdown text={clip(row.text, words)} />
-    case 'tool':
-      return (
-        <Box flexDirection="column">
-          <Text>
-            <Text color={row.isError === true ? 'error' : 'claude'}>⏺</Text>{' '}
-            <Text weight="semibold">{oneLine(row.name, 80)}</Text>
-          </Text>
-          <Box paddingLeft={2} flexDirection="column">
-            <Code
-              source={clip(row.input, words)}
-              language={row.name === 'Bash' ? 'bash' : 'json'}
-            />
-            {row.result === undefined ? (
-              <Text dimColor>{words.toolRunning}</Text>
-            ) : row.isError === true ? (
-              <Text color="error">{clip(row.result, words)}</Text>
-            ) : (
-              <Text dimColor>{clip(row.result, words)}</Text>
-            )}
-          </Box>
-        </Box>
-      )
-    case 'report':
-      return (
-        <Box
-          flexDirection="column"
-          borderStyle="round"
-          borderColor="success"
-          paddingX={1}
-        >
-          <Text weight="semibold" color="success">
-            {words.report}
-          </Text>
-          <Markdown text={clip(row.text, words)} />
-        </Box>
-      )
-  }
+    isBusy = true
+    tick($)
+      // The session is ending, or a file moved: the next tick looks again.
+      .catch(() => undefined)
+      .finally(() => {
+        isBusy = false
+      })
+  })
 }
 
 // ---------------------------------------------------------------------------
-// Fake data, until the real feeds are wired in.
+// The language: what the person last chose in the pane, until the plugin's own
+// setting is changed after that.
 // ---------------------------------------------------------------------------
 
-const DEMO_AGENTS = (now: number): ConsoleAgent[] => [
-  {
-    id: 'a1f0c0ffee0000001',
-    description: 'Kartlägg loggformatet',
-    type: 'general-purpose',
-    status: 'completed',
-    model: 'claude-fable-5-2',
-    startTime: now - 14 * 60_000,
-    tokenCount: 88_473,
-    toolUseCount: 2,
-  },
-  {
-    id: 'a2f0c0ffee0000002',
-    description: 'Sök efter skills',
-    type: 'Explore',
-    status: 'running',
-    model: 'claude-fable-5-2',
-    startTime: now - 95_000,
-    tokenCount: 12_408,
-    toolUseCount: 7,
-  },
-  {
-    id: 'a3f0c0ffee0000003',
-    description: 'Granska säkerheten',
-    type: 'general-purpose',
-    status: 'failed',
-    model: 'claude-haiku-5-5',
-    startTime: now - 6 * 60_000,
-    tokenCount: 4_211,
-    toolUseCount: 1,
-  },
-]
+type Choice = { chosen: Language; setting: Language }
 
-const DEMO_ROWS: Record<string, ConsoleRow[]> = {
-  a1f0c0ffee0000001: [
-    {
-      kind: 'prompt',
-      text: 'Read the subagent log files and **report** which line types they hold.\n\n- one JSON object a line\n- look at `type` first',
-    },
-    { kind: 'thinking', text: '', durationMs: 4200, tokens: 311 },
-    { kind: 'text', text: 'I will list the folder first, then sample a file.' },
-    {
-      kind: 'tool',
-      id: 'toolu_01',
-      name: 'Bash',
-      input: 'ls ~/.claude/projects/-home-user/*/subagents | head',
-      // A real tool result holds escape sequences: `clean()` must take them out.
-      result: '\u001b[32magent-a805a818.jsonl\u001b[0m\r\nagent-a805a818.meta.json\r\n',
-    },
-    {
-      kind: 'tool',
-      id: 'toolu_02',
-      name: 'Read',
-      input: '{"file_path":"/root/.claude/projects/-home-user/x/subagents/agent-a805a818.jsonl"}',
-      result: '{"type":"user","message":{"role":"user","content":"…"}}',
-    },
-    // Long rows, so the workflow takes more than one page.
-    ...Array.from({ length: 8 }, (_, index): ConsoleRow => ({
-      kind: 'text',
-      text: `Step ${index + 1}. ${'The file holds user, assistant and attachment lines. '.repeat(110)}`,
-    })),
-    {
-      kind: 'report',
-      text: 'Line types: `user`, `assistant`, `attachment`, `data-flow-records`.',
-    },
-  ],
-  a2f0c0ffee0000002: [
-    { kind: 'prompt', text: 'Find skills that could help build the console.' },
-    {
-      kind: 'thinking',
-      text: 'The skills folder is the place to start.',
-      durationMs: 1800,
-      tokens: 96,
-    },
-    {
-      kind: 'tool',
-      id: 'toolu_11',
-      name: 'Grep',
-      input: '{"pattern":"console","path":"~/.claude/skills"}',
-    },
-  ],
-  a3f0c0ffee0000003: [
-    { kind: 'prompt', text: 'Review the server for unsafe file access.' },
-    {
-      kind: 'tool',
-      id: 'toolu_21',
-      name: 'Bash',
-      input: 'npm audit',
-      result: 'npm error code ENOLOCK',
-      isError: true,
-    },
-  ],
-}
-
-/**
- * Brings the top or the foot of the pane into view. A nicety, never a
- * condition: a surface may refuse it (`{ deny }`), and `claude plugin test`
- * has no implementation of a mod's own `$.ui.scroll` (it throws there), so
- * neither outcome may fail the press that asked.
- */
-const scrollTo = ($: EngineInterface, to: 'start' | 'end'): Promise<void> =>
-  $.ui.scroll({ in: PANE, to }).then(
-    () => undefined,
-    () => undefined,
-  )
-
-/**
- * Moves the pane's focus ring onto one of its elements, by `key`. The ring is
- * the person's: after they have moved it, `autoFocus` no longer applies, so a
- * screen change says where the ring belongs (Back on the detail screen, the
- * row just left on the list). Denied while the pane does not hold the keys,
- * which is fine: nothing to move then.
- */
-const focusOn = ($: EngineInterface, key: string): Promise<void> =>
-  $.ui.focus({ requestId: PANE, key }).then(
-    () => undefined,
-    () => undefined,
-  )
-
-const LIST: ConsoleView = { screen: 'list' }
-
-const seedDemo = async ($: EngineInterface): Promise<number> => {
-  const list = DEMO_AGENTS(await $.clock.now())
-
-  await update($, agents, () => list)
-  for (const agent of list) {
-    await update($, memberOf(rowsOf, { requestId: agent.id }), () => DEMO_ROWS[agent.id] ?? [])
-  }
-
-  return list.length
-}
-
-// ---------------------------------------------------------------------------
-// The module.
-// ---------------------------------------------------------------------------
+const choiceOf = (stored: unknown): Partial<Choice> =>
+  stored !== null && typeof stored === 'object' ? (stored as Partial<Choice>) : {}
 
 export const register: Register = (on, options) => {
+  const setting: Language = options.language === 'en' ? 'en' : 'sv'
+
   on('session.start', async ($, e, next) => {
-    await $.command.register({
-      name: 'console-pane',
-      description: 'Show every subagent and its workflow in a pane',
-      argumentHint: '[demo|close]',
-    })
+    const stored = choiceOf(await $.store.get('language').catch(() => undefined))
+    const spoken = stored.setting === setting && stored.chosen !== undefined ? stored.chosen : setting
 
-    // The language outlives the session in `$.store`; `$.state` holds it now.
-    const stored = await $.store.get('language').catch(() => undefined)
-
-    if (stored === 'sv' || stored === 'en') {
-      await update($, language, () => stored)
-    }
-    if ((await read($, agents)).length === 0) {
-      await seedDemo($)
-    }
-    if (options.openAtStart === true) {
-      // Unasked: the engine draws it only where it is a sidebar, and answers
-      // `{ isPlaced: false, reason }` anywhere else. Not awaited: the session
-      // does not wait on a pane.
-      void $.ui.open({ id: PANE, title: wordsFor(await read($, language)).title })
-    }
-    // Ages and the spinner move while an agent runs. `every` stops at a reload.
-    $.clock.every(5000, () => {
-      void read($, agents).then(list => {
-        if (list.some(agent => agent.status === 'running')) {
-          $.ui.invalidate('ui.render')
-        }
+    await update($, language, () => (spoken === 'en' ? 'en' : 'sv'))
+    await $.command
+      .register({
+        name: 'subagents',
+        description:
+          spoken === 'en'
+            ? 'See every subagent and what each one does, thinks and writes'
+            : 'Se alla subagenter och vad var och en gör, tänker och skriver',
+        argumentHint: '[list|close]',
+        // Typed while Claude works, it opens at once: that is when it is wanted.
+        immediate: true,
       })
-    })
+      .catch(() => undefined)
+    await $.tool
+      .register({
+        name: 'open_pane',
+        title: 'Subagent Console',
+        description:
+          'Opens the Subagent Console pane beside the chat, where the person can see every subagent of this session and read its whole workflow live. Changes nothing else. Use it when the person asks to see, watch or follow the subagents.',
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        searchHint: 'show watch subagents agents workflow pane console visa subagenter',
+        isReadOnly: true,
+        isDeferred: false,
+      })
+      .catch(() => undefined)
+    // A reload of the plugin finds its pane still open.
+    if ((await $.ui.panes().catch(() => [])).some(pane => pane.id === PANE)) {
+      keepLooking($)
+    }
 
     return next(e)
   })
 
-  on('command.run', { command: 'console-pane' }, async ($, e) => {
+  on('command.run', { command: 'subagents' }, async ($, e) => {
     const words = wordsFor(await read($, language))
-    const argument = e.args.trim()
+    const wish = e.args.trim().toLowerCase()
 
-    if (argument === 'close') {
+    if (wish === 'close' || wish === 'stäng') {
       await $.ui.close({ id: PANE })
 
-      // For the person alone: the model does not read this row.
-      return { text: words.closed, isTextDisplayOnly: true }
+      // For the person alone: the model does not read these rows.
+      return { text: words.pane.closed, isTextDisplayOnly: true }
     }
-    const seeded = argument === 'demo' ? await seedDemo($) : undefined
-    // Asked for: placed at any width. `focus` hands the pane the keyboard
-    // (Tab, arrows, hotkeys) where the prompt is empty; Esc gives it back.
-    const opened = await $.ui.open({ id: PANE, title: words.title, focus: true })
-    const lines = [
-      opened.isPlaced ? words.opened : words.waiting(opened.reason),
-      seeded === undefined ? '' : words.seeded(seeded),
-    ]
+    await refresh($)
+    const asText = async () =>
+      listAsText(words, await read($, agentsHere), await $.clock.now())
 
-    return {
-      text: lines.filter(line => line !== '').join(' '),
-      isTextDisplayOnly: true,
+    if (wish === 'list' || wish === 'lista') {
+      return { text: await asText(), isTextDisplayOnly: true }
     }
+    // `focus` hands the pane the keyboard where the prompt is empty.
+    const opened = await $.ui.open({ id: PANE, title: words.roster.title, focus: true })
+
+    if (opened.isPlaced) {
+      keepLooking($)
+
+      return { text: words.pane.opened, isTextDisplayOnly: true }
+    }
+    if (opened.reason.startsWith('no-surface')) {
+      // Nothing here draws a pane. Closed again, so none turns up later unasked.
+      await $.ui.close({ id: PANE })
+
+      return { text: `${await asText()}\n\n${words.pane.notDrawn}`, isTextDisplayOnly: true }
+    }
+    keepLooking($)
+
+    return { text: `${words.pane.notWideEnough}\n\n${await asText()}`, isTextDisplayOnly: true }
   })
 
-  // The terminal raises `ui.key` for a key pressed in the pane, before the
-  // pane handles it: the left arrow goes back, as in a browser. Only keys the
-  // matcher names wait on this hook, and it has 50 ms to answer. `{}` takes
-  // the key; `next(e)` lets it go on.
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => {
+  on('tool.run', { tool: 'mcp__subagent-console__open_pane' }, async $ => {
+    await refresh($)
+    const words = wordsFor(await read($, language))
+    const agents = await read($, agentsHere)
+    const opened = await $.ui.open({ id: PANE, title: words.roster.title })
+    const counts = `${agents.length} subagents in this session, ${agents.filter(isActive).length} at work.`
+
+    if (!opened.isPlaced && opened.reason.startsWith('no-surface')) {
+      await $.ui.close({ id: PANE })
+    } else {
+      keepLooking($)
+    }
+    const text = opened.isPlaced
+      ? `The Subagent Console pane is open beside the chat. ${counts} The person opens it again any time by typing /subagents.`
+      : opened.reason.startsWith('no-surface')
+        ? `Nothing here can draw a pane, so it was not opened. ${counts}`
+        : `The pane is not visible yet: the window is too narrow for a pane nobody asked for by hand. ${counts} Tell the person to type /subagents, which opens it at any width.`
+
+    // The engine takes a text here (or content blocks), and refuses an object.
+    return { result: text }
+  }).catch(() => ({
+    deny: 'The Subagent Console pane could not be opened. The person can type /subagents.',
+  }))
+
+  // The terminal raises `ui.key` for a key pressed in the pane, before the pane
+  // handles it: the left arrow goes back, as in a browser. `{}` takes the key.
+  on('ui.key', { component: 'Pane', requestId: 'console', key: 'left' }, async ($, e, next) => {
     const view = await read($, memberOf(viewOf, { requestId: 'terminal' }))
 
     if (view.screen !== 'detail') {
       return next(e)
     }
-    await update($, memberOf(viewOf, { requestId: 'terminal' }), () => LIST)
+    const list: ConsoleView = { screen: 'list', isWhole: view.isWhole }
+
+    await update($, memberOf(viewOf, { requestId: 'terminal' }), () => list)
     await focusOn($, `open:${view.agentId}`)
 
     return {}
   })
 
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+  // Reads state and draws; every write is in a handler below.
+  on('ui.render', { component: 'Pane', requestId: 'console' }, async ($, e) => {
     const table = $.ui.resolve(e)
-    const { Box, Text, Button, Progress } = table
     const words = wordsFor(await read($, language))
-    const list = await read($, agents)
-    const view: ConsoleView = await read($, memberOf(viewOf, { requestId: e.surface }))
-    const now = await $.clock.now()
-    const running = list.filter(agent => agent.status === 'running').length
-    // Cells across the scrolling Box: what a one-line row is fitted to.
-    const columns = Math.max(24, e.props.bodyColumns - GUTTER)
-    // The key hints are the terminal's: there the pane is worked by keys.
-    const isKeyed = e.surface === 'terminal' && e.props.isFocused
+    const agents = await read($, agentsHere)
+    const isTerminal = e.surface === 'terminal'
+    const isKeyed = isTerminal && e.props.isFocused
+    const marks = isTerminal && isWindows ? PLAIN_MARKS : MARKS
 
-    // -- handlers: closures the press runs, the only place state is written --
-    const back = (from: string) => async (press: UiPressArgument) => {
-      await update($, memberOf(viewOf, { requestId: press.surface }), () => LIST)
-      await focusOn($, `open:${from}`)
-    }
-
-    const open = (agent: ConsoleAgent) => async (press: UiPressArgument) => {
-      const isLive = agent.status === 'running'
-      const pages = paginate(await read($, memberOf(rowsOf, { requestId: agent.id }))).length
-
-      // A live agent opens at its newest page and follows the end; a finished
-      // one opens at its first page, where the task it was given stands.
-      const to: ConsoleView = {
-        screen: 'detail',
-        agentId: agent.id,
-        page: isLive ? pages - 1 : 0,
-      }
-
-      await update($, memberOf(viewOf, { requestId: press.surface }), () => to)
-      await scrollTo($, isLive ? 'end' : 'start')
-      await focusOn($, 'back')
-    }
-
-    const turn = (agentId: string, page: number) => async (press: UiPressArgument) => {
-      const to: ConsoleView = { screen: 'detail', agentId, page }
-
-      await update($, memberOf(viewOf, { requestId: press.surface }), () => to)
-      await scrollTo($, 'start')
-    }
-
-    const showInMain = (agentId: string) => async () => {
-      // Only a press may ask for it, and a surface may still say no.
-      const shown = await $.ui.view({ agentId })
-
-      if (shown.deny !== undefined) {
-        $.ui.toast(words.cannotShow(shown.deny))
-      }
-    }
-
-    const switchLanguage = async () => {
-      // `update` reads the value afresh: never write one captured at draw time.
-      const next = await update($, language, now => (now === 'sv' ? 'en' : 'sv'))
-
-      await $.store.set('language', next).catch(() => undefined)
-      // Opening an open id retitles it: no second pane.
-      await $.ui.open({ id: PANE, title: wordsFor(next).title })
-    }
-
-    // -- the widget seat (desktop app, minimized): a glance, no controls -----
     if (e.props.placement === 'widget') {
-      return (
-        <Box flexDirection="column">
-          <Text weight="semibold">{words.title}</Text>
-          <Text color={running > 0 ? 'claude' : 'inactive'}>
-            {words.summary(list.length, running)}
-          </Text>
-        </Box>
-      )
+      return glance(table, words, agents)
     }
+    const view = await read($, memberOf(viewOf, { requestId: e.surface }))
+    const now = await $.clock.now()
 
-    // -- level 2: one agent ---------------------------------------------------
-    if (view.screen === 'detail') {
-      const agent = list.find(one => one.id === view.agentId)
-
-      if (agent === undefined) {
-        return (
-          <Box flexDirection="column" gap={1}>
-            <Button
-              key="back"
-              hotkey="b"
-              label={`‹ ${words.back}`}
-              onPress={back(view.agentId)}
-            />
-            <Text dimColor>{words.gone}</Text>
-          </Box>
-        )
+    const openAgent =
+      (agent: Pick<ConsoleAgent, 'id' | 'status'>, isLive: boolean): Press =>
+      async press => {
+        // One at work opens at its newest step and follows it; a finished one
+        // opens at the top, where the task it was given stands.
+        await go($, press.surface, {
+          screen: 'detail',
+          agentId: agent.id,
+          page: isLive ? 'last' : 0,
+          opened: [],
+          isExplained: false,
+          isWhole: view.isWhole,
+        })
+        await scrollTo($, isLive ? 'end' : 'start')
+        await focusOn($, 'back')
       }
-      const pages = paginate(await read($, memberOf(rowsOf, { requestId: agent.id })))
-      const page = Math.min(Math.max(0, view.page), pages.length - 1)
-      const rows = pages[page] ?? []
-      const mark = MARK[agent.status]
-      const pager = (place: 'top' | 'bottom') => (
-        <Box gap="sm" alignItems="center">
-          {page > 0 && (
-            <Button
-              key={`older:${place}`}
-              {...(place === 'top' ? { hotkey: 'p' } : {})}
-              label={`‹ ${words.older}`}
-              onPress={turn(agent.id, page - 1)}
-            />
-          )}
-          <Text dimColor>{words.page(page + 1, pages.length)}</Text>
-          {page < pages.length - 1 && (
-            <Button
-              key={`newer:${place}`}
-              {...(place === 'top' ? { hotkey: 'n' } : {})}
-              label={`${words.newer} ›`}
-              onPress={turn(agent.id, page + 1)}
-            />
-          )}
-        </Box>
-      )
 
-      return (
-        <Box flexDirection="column">
-          {/* The header: written first, so no cut of the texts takes it. */}
-          <Box flexDirection="column">
-            <Box justifyContent="space-between">
-              <Button
-                key="back"
-                hotkey="b"
-                autoFocus
-                label={`‹ ${words.back}`}
-                onPress={back(agent.id)}
-              />
-              <Button
-                key="view"
-                plain
-                dimColor
-                label={words.showInMain}
-                onPress={showInMain(agent.id)}
-              />
-            </Box>
-            <Text weight="semibold" wrap="truncate-end">
-              <Text color={mark.color}>{mark.glyph}</Text>{' '}
-              {oneLine(agent.description, 200)}
-            </Text>
-            <Text dimColor wrap="truncate-end">
-              {[
-                oneLine(agent.type, 40),
-                agent.model === undefined ? '' : oneLine(agent.model, 40),
-                words.status[agent.status],
-                words.tokens(compact(agent.tokenCount)),
-                words.tools(agent.toolUseCount),
-              ]
-                .filter(part => part !== '')
-                .join(' · ')}
-            </Text>
-            {/* No `value`: a task with no known end (a spinner on the terminal).
-                `valueText` stands where a surface would write its own English
-                "Running…" beside the label. */}
-            {agent.status === 'running' && (
-              <Progress label={words.working} valueText="…" />
-            )}
-            {pages.length > 1 && pager('top')}
-            {isKeyed && <Text dimColor>{words.keysDetail}</Text>}
-          </Box>
-          {/* The body: the one Box that scrolls on the terminal. Elsewhere the
-              whole tree scrolls, so the pager is written again at its foot. */}
-          <Box overflowY="scroll" flexDirection="column" gap={1} paddingRight={GUTTER}>
-            {rows.length === 0 && <Text dimColor>{words.noRows}</Text>}
-            {rows.map(row => rowView(table, words, row))}
-            {pages.length > 1 && pager('bottom')}
-          </Box>
-        </Box>
+    if (view.screen === 'list') {
+      return listScreen(
+        table,
+        words,
+        marks,
+        {
+          agents,
+          now,
+          columns: e.props.bodyColumns,
+          isWhole: view.isWhole,
+          isKeyed,
+          mainAgentId: e.props.view.agentId,
+        },
+        {
+          open: agent => openAgent(agent, isActive(agent)),
+          whole: isWhole => press => go($, press.surface, { screen: 'list', isWhole }),
+          language: async () => {
+            // `update` reads the value afresh: never one captured at draw time.
+            const chosen = await update($, language, spoken => (spoken === 'en' ? 'sv' : 'en'))
+
+            await $.store.set('language', { chosen, setting }).catch(() => undefined)
+            // Opening an open id retitles it: no second pane.
+            await $.ui.open({ id: PANE, title: wordsFor(chosen).roster.title })
+          },
+        },
       )
     }
 
-    // -- level 1: the list ----------------------------------------------------
-    return (
-      <Box flexDirection="column">
-        <Box justifyContent="space-between">
-          <Text weight="semibold">
-            {words.title}{' '}
-            <Text dimColor>{words.summary(list.length, running)}</Text>
-          </Text>
-          <Button
-            key="language"
-            plain
-            dimColor
-            label={words.other}
-            onPress={switchLanguage}
-          />
-        </Box>
-        <Box overflowY="scroll" flexDirection="column" paddingRight={GUTTER}>
-          {list.length === 0 && (
-            <Box flexDirection="column">
-              <Text dimColor>{words.empty}</Text>
-              <Text dimColor>{words.emptyHint}</Text>
-            </Box>
-          )}
-          {list.map((agent, index) => {
-            const mark = MARK[agent.status]
-            const isInMain = e.props.view.agentId === agent.id
-            // One line a row: the terminal's `1: `, the mark, the name, then
-            // as many of the dim details as the width leaves room for, in
-            // this order. The name comes first: the mark already says the state.
-            const lead = 6
-            const name = oneLine(agent.description, 60)
-            const details: string[] = []
-            let used = lead + name.length
+    const back: Press = async press => {
+      await go($, press.surface, { screen: 'list', isWhole: view.isWhole })
+      await focusOn($, `open:${view.agentId}`)
+    }
+    const agent = agents.find(one => one.id === view.agentId)
 
-            for (const more of [
-              words.status[agent.status],
-              words.ago(age(now - agent.startTime)),
-              words.tokens(compact(agent.tokenCount)),
-              oneLine(agent.type, 24),
-            ]) {
-              const cost = more.length + (details.length === 0 ? 1 : 3)
+    if (agent === undefined) {
+      return goneScreen(table, words, back)
+    }
+    const page = await read($, memberOf(pageOf, { requestId: e.surface }))
+    const last = page.state === 'ready' ? page.pages - 1 : 0
+    const at = (to: number): number | 'last' => (to >= last && isActive(agent) ? 'last' : to)
 
-              if (used + cost > columns) {
-                break
-              }
-              details.push(more)
-              used += cost
-            }
-            const dim = details.join(' · ')
+    return detailScreen(
+      table,
+      words,
+      marks,
+      {
+        agent,
+        parentName: agents.find(one => one.id === agent.parentId)?.name,
+        page,
+        now,
+        isExplained: view.isExplained,
+        isKeyed,
+        settingsFolder: isWindows ? '%USERPROFILE%\\.claude' : '~/.claude',
+        isHeaderFixed: isTerminal,
+      },
+      {
+        back,
+        turn: to => async press => {
+          await go($, press.surface, { ...view, page: at(to) })
+          await scrollTo($, 'start')
+        },
+        toReport: to => async press => {
+          await go($, press.surface, { ...view, page: at(to) })
+          await scrollTo($, { key: 'report' })
+        },
+        toggle: id => press =>
+          go($, press.surface, {
+            ...view,
+            // An unfolded step makes a page longer: stay on the one shown.
+            page: page.state === 'ready' ? at(page.page) : view.page,
+            opened: view.opened.includes(id)
+              ? view.opened.filter(one => one !== id)
+              : [...view.opened, id],
+          }),
+        explain: press => go($, press.surface, { ...view, isExplained: !view.isExplained }),
+        openChild: id => {
+          const child = agents.find(one => one.id === id)
 
-            return (
-              // One Button a row: the whole row is one press. Its children
-              // change (an age, a count), so its address is the `key`.
-              <Button
-                key={`open:${agent.id}`}
-                plain
-                {...(index < 9 ? { hotkey: String(index + 1) } : {})}
-                {...(index === 0 ? { autoFocus: true as const } : {})}
-                onPress={open(agent)}
-              >
-                <Text color={mark.color}>{mark.glyph}</Text>{' '}
-                {oneLine(name, Math.max(8, columns - lead))}
-                <Text dimColor>
-                  {dim === '' ? '' : ` ${dim}`}
-                  {isInMain ? ' ◀' : ''}
-                </Text>
-              </Button>
-            )
-          })}
-        </Box>
-        {isKeyed && <Text dimColor>{words.keys}</Text>}
-      </Box>
+          return openAgent({ id, status: child?.status ?? 'completed' }, child !== undefined && isActive(child))
+        },
+        showInMain: async () => {
+          // Only a press may ask for it, and a surface may still say no.
+          const shown = await $.ui.view({ agentId: agent.id })
+
+          if (shown.deny !== undefined) {
+            $.ui.toast(words.pane.cannotShow)
+          }
+        },
+      },
     )
   })
 }

@@ -1,0 +1,80 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One job per system; the three Node.js versions run after each other in it.
+  node:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash # expands the file list on Windows too; Node.js 18 and 20 do not
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 18
+      - name: Tests on Node.js 18
+        run: node --test $(ls test/*.test.mjs | grep -v browser)
+
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 20
+      - name: Tests on Node.js 20
+        if: ${{ !cancelled() }}
+        run: node --test $(ls test/*.test.mjs | grep -v browser)
+
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 22
+      - name: Tests on Node.js 22
+        if: ${{ !cancelled() }}
+        run: node --test $(ls test/*.test.mjs | grep -v browser)
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Playwright (for the tests only; the product has no dependencies)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63
+          npx playwright install --with-deps chromium
+      - name: All tests, with a real browser
+        run: node --test test/*.test.mjs test/e2e/*.test.mjs
+        env:
+          SC_REQUIRE_E2E: '1'
+
+  windows-scripts:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Windows PowerShell 5.1 (the one built into Windows)
+        shell: powershell
+        run: .\test\windows\smoke.ps1 -Shell powershell -Port 47900
+      - name: PowerShell 7
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./test/windows/smoke.ps1 -Shell pwsh -Port 47910
