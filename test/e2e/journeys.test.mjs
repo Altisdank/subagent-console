@@ -264,6 +264,8 @@ journey('an address opens the same agent again', async (page) => {
 
 const phone = skip ? {} : { size: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['iPhone 14'].userAgent };
 journey('phone: list, into one subagent, and back again', async (page) => {
+  const tooTall = () => page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+  assert.equal(await tooTall(), 0, 'one scrollbar, not two');
   await row(page, A.report).waitFor();
   assert.equal(await agentPane(page).isVisible(), false, 'the list has the screen to itself');
   const fits = async (where) => { const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(wide <= 0, `${where}: ${wide}px too wide`); };

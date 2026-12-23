@@ -9,7 +9,7 @@ import http from 'node:http';
 import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { browserCommand, canOpenBrowser } from '../app/server/open-browser.mjs';
+import { browserCommand, canOpenBrowser, findAppBrowser, windowArgs, windowDir } from '../app/server/open-browser.mjs';
 import { candidateRoots, resolveRoots, looksLikeProjectsDir } from '../app/server/roots.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -145,10 +145,43 @@ test('--export writes one self-contained file and redacts by default', () => {
   if (process.platform !== 'win32') assert.equal(fs.statSync(out).mode & 0o777, 0o600, 'as private as the logs it was made from');
   assert.match(html, /Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/);
   assert.ok(html.includes('password=[redacted]') && !html.includes('hunter2hunter2'), 'secrets are masked in snapshots');
-  assert.ok(!/src=|href=/.test(html.split('<body>')[0]), 'no external resource in the head');
+  assert.ok(!/(?:src|href)="(?!data:)/.test(html.split('<body>')[0]), 'no external resource in the head');
   const keep = spawnSync(process.execPath, [BIN, '--root', base, '--export', out, '--no-redact'], { env, encoding: 'utf8' });
   assert.equal(keep.status, 0);
   assert.ok(fs.readFileSync(out, 'utf8').includes('hunter2hunter2'));
+});
+
+test('a window of its own: which browser, which folder, which arguments (pure functions)', () => {
+  const win = { 'ProgramFiles(x86)': 'C:\\Program Files (x86)', ProgramFiles: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\t\\AppData\\Local' };
+  const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+  const chrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+  const find = (platform, e, ...there) => findAppBrowser({ platform, env: e, exists: (f) => there.includes(f) });
+  assert.equal(find('win32', win, edge, chrome), edge, 'Edge first: it is on every Windows');
+  assert.equal(find('win32', win, chrome), chrome);
+  assert.equal(find('win32', win), null);
+  assert.equal(find('darwin', { HOME: '/Users/t' }, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'), '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+  assert.equal(find('linux', { PATH: '/usr/bin:/opt/x' }, '/opt/x/google-chrome'), '/opt/x/google-chrome');
+  assert.equal(find('win32', { ...win, SUBAGENT_CONSOLE_BROWSER: 'D:\\b.exe' }, edge), null, 'a named browser is used or none');
+  assert.equal(windowDir({ platform: 'win32', env: win, home: 'C:\\Users\\t' }), 'C:\\Users\\t\\AppData\\Local\\subagent-console-window');
+  const first = windowArgs('http://127.0.0.1:4477/', '/d', '460,1040,-460,0');
+  assert.deepEqual(first.slice(0, 2), ['--app=http://127.0.0.1:4477/', '--user-data-dir=/d']);
+  assert.deepEqual(first.slice(-2), ['--window-size=460,1040', '--window-position=-460,0']);
+  for (const place of ['', '460', '1,2;x', '460,1040 --evil']) assert.ok(!windowArgs('u', '/d', place).some((a) => a.startsWith('--window-')), place);
+});
+
+test('closing the window stops the console', { skip: process.platform === 'win32' && 'needs a script that runs as a program; test/windows covers it' }, async () => {
+  const base = fixtureRoot();
+  const fake = path.join(base, 'browser.mjs'); // opens the page's event stream as a page would, then "is closed"
+  fs.writeFileSync(fake, `#!${process.execPath}\nimport http from 'node:http';\nconst url = process.argv.find((a) => a.startsWith('--app=')).slice(6);\nhttp.get(new URL('/api/stream', url), { agent: false }, () => setTimeout(() => process.exit(0), 1200));\n`);
+  fs.chmodSync(fake, 0o755);
+  const s = start(['--port', '47520', '--root', base], { SUBAGENT_CONSOLE_NO_OPEN: '', CI: '', CLAUDE_CODE_REMOTE: '', DISPLAY: ':0', SUBAGENT_CONSOLE_BROWSER: fake, XDG_STATE_HOME: path.join(base, 'state'), HOME: base });
+  try {
+    await s.ready;
+    const ex = await Promise.race([s.exited, new Promise((r) => setTimeout(r, 15_000, null))]);
+    assert.ok(ex, 'it stopped by itself');
+    assert.equal(ex.code, 0);
+    assert.match(s.out(), /stops by itself when you close/);
+  } finally { s.child.kill('SIGKILL'); }
 });
 
 test('browser command per OS (pure function)', () => {

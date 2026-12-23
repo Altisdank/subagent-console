@@ -22,6 +22,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { canOpenBrowser, openWindow } from './server/open-browser.mjs'
+
 const APP = 'subagent-console'
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CLI = path.join(ROOT, 'cli.mjs')
@@ -317,9 +319,11 @@ async function startConsole(flags, dir, stateFile) {
 // Opens the default browser without going through a shell, so no part of a URL
 // or path is ever read as a command. The opener is not waited for: on Linux it
 // can stay in the foreground as long as the browser it started.
-function openInBrowser(target, flags) {
+async function openInBrowser(target, flags) {
   if (flags['no-open'] || process.env.SUBAGENT_CONSOLE_NO_OPEN) return 'not opened (switched off)'
   if (process.env.SSH_CONNECTION || process.env.SSH_TTY) return 'not opened (remote shell)'
+  // a window of its own where Edge or Chrome is found; a saved file opens like any other file
+  if (/^http:/.test(target) && canOpenBrowser() && (await openWindow(target))) return 'opened'
   let command = 'xdg-open'
   let args = [target]
   if (process.platform === 'win32') {

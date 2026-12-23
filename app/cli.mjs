@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { resolveRoots } from './server/roots.mjs';
 import { Index } from './server/index.mjs';
 import { createApp, listenWithFallback, staticTable, APP, API_VERSION, DEFAULT_PORT } from './server/http.mjs';
-import { openBrowser, canOpenBrowser } from './server/open-browser.mjs';
+import { openBrowser, openWindow, canOpenBrowser } from './server/open-browser.mjs';
 import { TEXT as T } from './server/text.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -27,7 +27,7 @@ try {
     // No `default:` here on purpose: parseArgs only learned defaults in Node 18.11 (on 18.3.0 they are
     // silently ignored). Defaults are applied by hand below.
     options: {
-      port: { type: 'string' }, 'no-open': { type: 'boolean' }, lan: { type: 'boolean' },
+      port: { type: 'string' }, 'no-open': { type: 'boolean' }, tab: { type: 'boolean' }, lan: { type: 'boolean' },
       root: { type: 'string', multiple: true }, export: { type: 'string' }, session: { type: 'string' },
       redact: { type: 'boolean' }, 'no-redact': { type: 'boolean' }, token: { type: 'boolean' },
       'allow-host': { type: 'string', multiple: true }, 'no-watch': { type: 'boolean' },
@@ -86,7 +86,7 @@ const guarded = args.lan || args.token || args['allow-host'].length > 0;
 if (!guarded && port !== 0 && (await probe(port))) {
   const url = `http://127.0.0.1:${port}/`;
   say(`${T.already}\n  ${url}`);
-  if (mayOpen) await openBrowser(url);
+  if (mayOpen && (args.tab || !(await openWindow(url)))) await openBrowser(url);
   process.exit(0);
 }
 
@@ -109,9 +109,27 @@ for (const r of roots) lines.push(`  ${T.reading}: ${r.label}`);
 lines.push('', `  ${T.open}: ${local}`);
 if (args.lan) for (const list of Object.values(os.networkInterfaces())) for (const i of list || []) if (!i.internal && i.family === 'IPv4') lines.push(`  ${T.phone}: http://${i.address}:${actual}/${q}`);
 for (const h of args['allow-host']) lines.push(`  ${h}/${q}`);
-lines.push('', `  ${T.stop}`, '');
+const win = mayOpen && !args.tab ? await openWindow(local) : null;
+lines.push('', `  ${win && !guarded ? T.stopWithWindow : T.stop}`, '');
 say(lines.join('\n'));
-if (mayOpen) openBrowser(local);
+if (win) followWindow(win);
+else if (mayOpen) openBrowser(local);
+
+// Like any program: close the window and the console is gone. A window that was handed to a browser
+// already running ends its process at once, so the open pages have the last word.
+function followWindow(child) {
+  const born = Date.now();
+  let closed = false;
+  let seen = false; // has the page been here at all?
+  let quiet = 0;
+  child.on('exit', (code) => {
+    if (code && Date.now() - born < 5000 && !app.streamCount) openBrowser(local); // it did not work: a tab then
+    else closed = !guarded; // with an access code others may be using it
+  });
+  setInterval(() => {
+    if (app.streamCount) { seen = true; quiet = 0; } else if (closed && ++quiet >= (seen ? 10 : 120)) shutdown(0);
+  }, 500).unref();
+}
 
 let closing = false;
 function shutdown(code) {

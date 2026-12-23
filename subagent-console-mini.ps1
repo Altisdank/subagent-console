@@ -35,8 +35,10 @@
 param(
     # TCP port. 0 = use the default port and move up if it is busy.
     [int]$Port = 0,
-    # Do not open the browser.
+    # Do not open it, only show the address.
     [switch]$NoOpen,
+    # Open an ordinary browser tab instead of a window of its own.
+    [switch]$Tab,
     # Extra Claude config folders to read (the folder that contains "projects"), in
     # addition to $env:CLAUDE_CONFIG_DIR and ~/.claude
     [string[]]$ClaudeDir = @(),
@@ -581,7 +583,12 @@ function Start-TcpServer([int]$ListenPort) {
     return $tcp
 }
 
-function Invoke-TcpLoop($Server, [int]$ListenPort) {
+function Invoke-TcpLoop($Server, [int]$ListenPort, $Window = $null) {
+    # Like any program: close the window and the console is gone. An open page asks for news all the time,
+    # at least once a minute when it is minimized, so a longer silence means that nobody is looking.
+    $born = [System.DateTime]::UtcNow
+    $lastRequest = $born
+    $closed = $null
     $pending = New-Object System.Collections.ArrayList
     $buffer = New-Object byte[] 16384
     while ($true) {
@@ -605,6 +612,7 @@ function Invoke-TcpLoop($Server, [int]$ListenPort) {
                     $end = $text.IndexOf("`r`n`r`n", [System.StringComparison]::Ordinal)
                     if ($end -ge 0) {
                         $remove = $true
+                        $lastRequest = [System.DateTime]::UtcNow
                         $lines = $text.Substring(0, $end).Split(@("`r`n"), [System.StringSplitOptions]::None)
                         $parts = $lines[0].Split(' ')
                         if ($parts.Count -ne 3 -or -not $parts[2].StartsWith('HTTP/1.', [System.StringComparison]::Ordinal)) {
@@ -639,6 +647,15 @@ function Invoke-TcpLoop($Server, [int]$ListenPort) {
             }
             if ($remove) { $pending.RemoveAt($i) }
         }
+        if ($Window -and -not $closed -and $Window.HasExited) { $closed = [System.DateTime]::UtcNow }
+        if ($closed) {
+            # ended at once = handed to a browser that already runs, and the page may be open there
+            $patience = 90
+            if (($closed - $born).TotalSeconds -gt 5) { $patience = 5 }
+            $since = $closed
+            if ($lastRequest -gt $since) { $since = $lastRequest }
+            if (([System.DateTime]::UtcNow - $since).TotalSeconds -gt $patience) { return }
+        }
         if (-not $busy) {
             if ($pending.Count -eq 0) {
                 # sleep until a connection arrives (max 250 ms, so Ctrl+C stays responsive)
@@ -648,6 +665,41 @@ function Invoke-TcpLoop($Server, [int]$ListenPort) {
             }
         }
     }
+}
+
+# ----------------------------------------------------- a window of its own ---
+# The same as app/server/open-browser.mjs: Edge or Chrome shows the page in a plain window, without
+# address bar and tabs, with a small browser profile of its own that remembers size and place.
+
+function Find-AppBrowser {
+    if ($env:SUBAGENT_CONSOLE_BROWSER) { return $env:SUBAGENT_CONSOLE_BROWSER }
+    foreach ($exe in @('Microsoft\Edge\Application\msedge.exe', 'Google\Chrome\Application\chrome.exe')) {
+        foreach ($dir in @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA)) {
+            if ($dir -and (Test-Path -LiteralPath (Join-Path $dir $exe) -PathType Leaf)) { return (Join-Path $dir $exe) }
+        }
+    }
+    return $null
+}
+
+function Open-Console([string]$Url) {
+    # Returns the process of the window, or nothing when an ordinary browser tab was opened.
+    if (-not $Tab -and $env:LOCALAPPDATA) {
+        try {
+            $exe = Find-AppBrowser
+            if ($exe) {
+                $dir = Join-Path $env:LOCALAPPDATA 'subagent-console-window'
+                $isNew = -not (Test-Path -LiteralPath $dir)
+                [void](New-Item -ItemType Directory -Path $dir -Force)
+                [System.IO.File]::WriteAllText((Join-Path $dir 'subagent-console-window.txt'), "Size and place of the Subagent Console window. Safe to delete when it is closed.`r`n")
+                $list = @(('--app=' + $Url), ('"--user-data-dir=' + $dir + '"'), '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--force-dark-mode')
+                if ($isNew -and $env:SUBAGENT_CONSOLE_PLACE -match '^(\d+),(\d+),(-?\d+),(-?\d+)$') {
+                    $list += ('--window-size=' + $Matches[1] + ',' + $Matches[2]); $list += ('--window-position=' + $Matches[3] + ',' + $Matches[4])
+                }
+                return (Start-Process -FilePath $exe -ArgumentList $list -PassThru)
+            }
+        } catch { }
+    }
+    try { Start-Process $Url } catch { }
 }
 
 function Test-OurServer([int]$TestPort) {
@@ -710,7 +762,7 @@ while (-not $server) {
         if (Test-OurServer $candidate) {
             $running = 'http://127.0.0.1:' + $candidate + '/'
             Write-Host ('Subagent Console for Claude is already running. The address is ' + $running) -ForegroundColor Green
-            if (-not $NoOpen) { try { Start-Process $running } catch { } }
+            if (-not $NoOpen) { [void](Open-Console $running) }
             exit 0
         }
         # Something else: try the next port.
@@ -734,12 +786,11 @@ if ($script:Roots.Count -eq 0) {
     foreach ($r in $script:Roots | Select-Object -First 3) { Write-Host ('Reading from: ' + $r.Path) }
     if ($script:Roots.Count -gt 3) { Write-Host ('  ... +' + ($script:Roots.Count - 3)) }
 }
-Write-Host 'Close this window or press Ctrl+C to stop.'
+$window = $null
+if (-not $NoOpen) { $window = Open-Console $url }
+if ($window) { Write-Host 'It stops by itself when you close the Subagent Console window (or press Ctrl+C here).' }
+else { Write-Host 'Close this window or press Ctrl+C to stop.' }
 Write-Host ''
 
-if (-not $NoOpen) {
-    try { Start-Process $url } catch { }
-}
-
-try { Invoke-TcpLoop $server $candidate }
+try { Invoke-TcpLoop $server $candidate $window }
 finally { try { $server.Stop() } catch { } }

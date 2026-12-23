@@ -29,8 +29,10 @@
 param(
     # TCP port. 0 = the default port; if it is busy the next free one is used.
     [int]$Port = 0,
-    # Do not open the browser.
+    # Do not open it, only show the address.
     [switch]$NoOpen,
+    # Open an ordinary browser tab instead of a window of its own.
+    [switch]$Tab,
     # Let other devices on the same network open the console (Node.js version only).
     [switch]$Lan,
     # Extra Claude config folder to read (the folder that contains "projects").
@@ -119,6 +121,18 @@ function Get-NodeVersion([string]$NodePath) {
         }
     } catch { }
     return $null
+}
+
+function Set-WindowPlace {
+    # Where the window opens the first time: narrow and full height, at the right edge of the screen, so
+    # that it stands beside Claude. After that the window remembers its own size and place.
+    if ($env:SUBAGENT_CONSOLE_PLACE -or -not (Test-IsWindows)) { return }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+        $width = [Math]::Min(460, $area.Width)
+        $env:SUBAGENT_CONSOLE_PLACE = '{0},{1},{2},{3}' -f $width, $area.Height, ($area.Right - $width), $area.Top
+    } catch { }
 }
 
 # --------------------------------------------------------------- thinking ---
@@ -252,6 +266,8 @@ if ($EnableThinking) { exit (Enable-Thinking) }
 # installer replace it under a running server.
 [System.Environment]::CurrentDirectory = $PSScriptRoot
 
+if (-not $NoOpen -and -not $Tab) { Set-WindowPlace }
+
 # 1. Which engine?
 $nodePath = $null
 if (-not $Mini) {
@@ -271,7 +287,7 @@ if (-not $Mini) {
 
 # 2a. Node.js server. It runs in this window until it is closed or Ctrl+C is pressed.
 #     The server itself picks a free port, notices an already running console,
-#     prints the address and opens the browser.
+#     prints the address and opens the window.
 if ($nodePath) {
     if (-not (Test-Path -LiteralPath $Entry -PathType Leaf)) {
         Show-Missing $Entry
@@ -280,6 +296,7 @@ if ($nodePath) {
     $serverArgs = @($Entry)
     if ($Port -gt 0) { $serverArgs += @('--port', [string]$Port) }
     if ($NoOpen) { $serverArgs += '--no-open' }
+    if ($Tab) { $serverArgs += '--tab' }
     if ($Lan) { $serverArgs += '--lan' }
     # (a folder path must not end with a backslash: it would swallow the closing quote)
     if ($ClaudeDir) { $serverArgs += @('--root', $ClaudeDir.TrimEnd('\', '/')) }
@@ -296,6 +313,7 @@ if ($Lan) { Write-Host '-Lan only works with Node.js. The mini version can only 
 $miniArgs = @{}
 if ($Port -gt 0) { $miniArgs['Port'] = $Port }
 if ($NoOpen) { $miniArgs['NoOpen'] = $true }
+if ($Tab) { $miniArgs['Tab'] = $true }
 if ($ClaudeDir) { $miniArgs['ClaudeDir'] = @($ClaudeDir) }
 $global:LASTEXITCODE = 0
 & $MiniScript @miniArgs

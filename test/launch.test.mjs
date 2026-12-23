@@ -63,6 +63,8 @@ async function sandbox({ app } = {}) {
     app = path.join(dir, 'plugin copy');
     fs.mkdirSync(app);
     fs.copyFileSync(path.join(APP, 'launch.mjs'), path.join(app, 'launch.mjs'));
+    fs.mkdirSync(path.join(app, 'server'));
+    fs.copyFileSync(path.join(APP, 'server', 'open-browser.mjs'), path.join(app, 'server', 'open-browser.mjs'));
     fs.writeFileSync(path.join(app, 'cli.mjs'), STUB_CLI);
   }
   const box = { dir, app, port: await freePort(), stateFile: path.join(dir, 'state', 'server.json') };

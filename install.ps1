@@ -109,6 +109,11 @@
         foreach ($dir in $shortcutDirs) {
             if ($dir) { Remove-Item -LiteralPath (Join-Path $dir ($appTitle + '.lnk')) -Force -ErrorAction SilentlyContinue }
         }
+        # size and place of the console's window (made by the launcher, with a file of its own in it)
+        $windowDir = Join-Path (Split-Path -Parent $base) 'subagent-console-window'
+        if (-not $InstallDir -and $isWin -and (Test-Path -LiteralPath (Join-Path $windowDir 'subagent-console-window.txt') -PathType Leaf)) {
+            Remove-Item -LiteralPath $windowDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
         if ($hasOld) { Write-Host ($appTitle + ' was removed from ' + $base) -ForegroundColor Green }
         else { Write-Host ('No installation found in ' + $base) }
         return
@@ -182,6 +187,7 @@
             $shortcut.TargetPath = $starter
             $shortcut.WorkingDirectory = $base
             $shortcut.Description = $appTitle
+            $shortcut.WindowStyle = 7                  # the black window starts minimized; the console has its own
             $icon = Join-Path $base 'app\icon.ico'
             if (Test-Path -LiteralPath $icon) { $shortcut.IconLocation = $icon }
             $shortcut.Save()
@@ -198,7 +204,7 @@
 
     # ---- start
     if (-not $NoStart -and $isWin) {
-        Write-Host 'Starting in a new window ...'
-        Start-Process -FilePath $starter -WorkingDirectory $base
+        Write-Host 'Starting ...'
+        Start-Process -FilePath $starter -WorkingDirectory $base -WindowStyle Minimized
     }
 } @args

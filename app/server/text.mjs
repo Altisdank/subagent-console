@@ -7,7 +7,8 @@ Only reads. Nothing leaves this computer.
 Usage: subagent-console [options]
 
   --port <n>          port to listen on (default ${port}; the next free one if it is taken)
-  --no-open           do not open the browser
+  --no-open           do not open it, only show the address
+  --tab               open an ordinary browser tab instead of a window of its own
   --lan               also reachable from your phone on the same Wi-Fi (adds an access code)
   --root <folder>     also read this folder, for example a copied .claude folder (repeatable)
   --export <file>     save one session as a single HTML file and exit
@@ -36,5 +37,6 @@ Usage: subagent-console [options]
   open: 'Open',
   phone: 'On the phone (same Wi-Fi)',
   stop: 'Close this window or press Ctrl+C to stop.',
+  stopWithWindow: 'It stops by itself when you close the Subagent Console window (or press Ctrl+C here).',
   crashed: 'Something went wrong:',
 };
