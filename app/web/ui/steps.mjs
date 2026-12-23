@@ -3,7 +3,7 @@ import { h } from './dom.mjs';
 import { t, tn, tx, num, has } from './i18n.mjs';
 import { clean, durFine, shortPath, size } from './format.mjs';
 import { countDiff, editsOf, lineDiff } from './diff.mjs';
-import { isShort, looksLikeCommand, readCommand } from './command.mjs';
+import { isShort, looksLikeCommand, readCommand } from '../../core/command.mjs';
 
 const KIND = {
   Read: 'Read', NotebookRead: 'Read', ReadMcpResourceTool: 'Read',

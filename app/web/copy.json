@@ -100,7 +100,7 @@
     "nowIdle": "Idle until someone sends it a message.",
     "nowWaiting": "Waiting.",
     "nowWaitingAgent": "Waiting for another subagent.",
-    "nowSilent": "Nothing new for a while. It may be stuck.",
+    "nowSilent": "Nothing new for a while. It may be stuck, or waiting for your OK.",
     "nowKilled": "Stopped before it was finished.",
     "nowFailed": "Could not finish.",
     "internalShow_one": "Show {n} background helper",

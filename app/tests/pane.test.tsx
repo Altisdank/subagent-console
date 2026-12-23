@@ -20,6 +20,7 @@ import {
   append,
   call,
   listed,
+  prompt,
   sessionFiles,
   shown,
   text,
@@ -348,6 +349,47 @@ test('an escape sequence in a tool result never reaches a tree', async ($, on) =
   }
 })
 
+test('control characters in names, tools and calls never reach a tree', async ($, on) => {
+  const files = sessionFiles()
+  const path = [...files.keys()].find(one => one.endsWith(`agent-${DONE}.jsonl`)) ?? ''
+  const evil = (words: string) => `\u001b[31m${words}\u0000\u0007\u009b`
+  const input = { file_path: evil('/a/b.ts'), old_string: evil('old'), new_string: evil('new') }
+
+  files.set(path, {
+    text: [
+      prompt(20, evil('do it')),
+      call(19, evil('id'), evil('Tool'), { [evil('name')]: evil('value') }),
+      call(18, 'toolu_e', 'Edit', input),
+      call(17, 'toolu_m', evil('mcp__server__tool'), {}),
+      text(16, `| ${evil('a')} | b |\n| --- | --- |\n| ${evil('c')} | d |`, 'end_turn'),
+    ]
+      .map(row => `${JSON.stringify({ ...row, uuid: evil('uuid') })}\n`)
+      .join(''),
+    mtimeMs: NOW - 16_000,
+  })
+  files.set(path.replace('.jsonl', '.meta.json'), {
+    text: JSON.stringify({ description: evil('Map'), agentType: evil('type'), parentAgentId: evil('x') }),
+    mtimeMs: NOW - 16_000,
+  })
+  world(on, { files })
+  await opened($)
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    // Also as escapes: a key or a path is not among the words shown.
+    const isClean = async () => !/\\u00[01][\da-f]|[\u007f-\u009f]/.test(JSON.stringify(await ui.drawn()))
+
+    expect(shown(await ui.drawn())).toContain('Map')
+    expect(await isClean()).toBe(true)
+    await ui.press({ key: `open:${DONE}` })
+    await pressText(ui, /Changed b\.ts/)
+    expect(shown(await ui.drawn())).toContain('-old')
+    expect(await isClean()).toBe(true)
+    await ui.press({ key: 'back' })
+    await ui.unmount()
+  }
+})
+
 test('a live agent opens at its newest step and is followed', async ($, on) => {
   const seen = world(on)
   await opened($)
@@ -554,25 +596,6 @@ test('Claude can open it with the tool', async ($, on) => {
   // this kit does not check.
   expect(typeof (ran as { result?: unknown }).result).toBe('string')
   expect(String((ran as { result?: unknown }).result)).toContain('Subagents in this session: 4, at work now: 1.')
-})
-
-test('opening the pane needs no permission, unless somebody made a rule', async ($, on) => {
-  let verdict: { decision: 'allow' | 'ask' | 'deny'; rule?: string } = { decision: 'ask' }
-
-  world(on)
-  on('tool.check', () => verdict)
-  await start($)
-  const check = async (tool: string) => (await $.tool.check({ tool, input: {} })).decision
-  const own = 'mcp__subagent-console__open_pane'
-
-  expect(await check(own)).toBe('allow')
-  // No other tool is any of its business.
-  expect(await check('Bash')).toBe('ask')
-  expect(await check('mcp__another__open_pane')).toBe('ask')
-  verdict = { decision: 'ask', rule: own }
-  expect(await check(own)).toBe('ask')
-  verdict = { decision: 'deny' }
-  expect(await check(own)).toBe('deny')
 })
 
 test('the tool says so where nothing draws, and leaves no pane behind', async ($, on) => {

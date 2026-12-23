@@ -80,7 +80,7 @@ Start a new session, then type one of these, or just ask Claude to "show my suba
 
 | Type | What happens |
 | --- | --- |
-| `/subagents` | Opens the pane beside the chat. Needs Claude Code 2.1.287 or newer, no Node.js. |
+| `/subagents` | Opens the pane beside the chat. Needs Claude Code 2.1.333 or newer, no Node.js. |
 | `/subagent-console` | Claude picks the best way to show your subagents in this session. |
 | `/subagent-console:open` | Opens the full page in your browser. Needs Node.js. |
 | `/subagent-console:snapshot` | Saves the conversation as one HTML file. Needs Node.js. |

@@ -216,3 +216,14 @@ test('every place in a text is filled, and a count has a form for one', () => {
   expect(count(words.block.moreLines_one, words.block.moreLines_other, 1)).toBe('+1 line')
   expect(count(words.block.moreLines_one, words.block.moreLines_other, 2)).toBe('+2 lines')
 })
+
+test('shell commands are said in plain words, like on the web page', () => {
+  const say = (command: string, isRunning = false): string =>
+    sentence(callOf('Bash', { command }), isRunning)
+
+  expect(say('ls docs')).toBe('Ran ls docs')
+  expect(say('cd /work/invented && npm test 2>&1 | tail -5; echo done')).toContain('Ran the tests')
+  expect(say('sed -n 1,200p src/a.mjs; sed -n 1,80p src/deep/b.mjs | head')).toBe('Read a.mjs and b.mjs')
+  expect(say('python3 tools/make-report.py --long-option value --other x', true)).toBe('Running the script make-report.py…')
+  expect(say('frobnicate --with a --lot of --unknown words --and=more things')).toContain('Ran a command: frobnicate')
+})

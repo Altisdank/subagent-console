@@ -13,6 +13,7 @@ import type {
   ToolResultEvent,
 } from '../core/normalize.mjs'
 import type { ConsoleCall, ConsoleNote, ConsoleRole, ConsoleRow, ConsoleSent } from '../types'
+import { isShort, readCommand } from '../core/command.mjs'
 import { fill, words } from './strings'
 import { clean, firstLines, head, oneLine, splitText } from './text'
 
@@ -202,7 +203,9 @@ export const callOf = (tool: string, input: Record<string, unknown>): ConsoleCal
 
       return about !== ''
         ? { say: 'BashLabel', args: {}, about }
-        : { say: input.run_in_background === true ? 'BashBackground' : 'Bash', args: { command } }
+        : input.run_in_background === true
+          ? { say: 'BashBackground', args: { command } }
+          : inPlainWords(textIn(input, 'command'), command)
     }
     case 'Grep': {
       const pattern = oneLine(textIn(input, 'pattern'), NAME_CHARS)
@@ -267,8 +270,59 @@ export const callOf = (tool: string, input: Record<string, unknown>): ConsoleCal
   }
 }
 
+/** A shell command as a person would put it: "Ran the tests", as on the web page. */
+const inPlainWords = (whole: string, short: string): Pick<ConsoleCall, 'say' | 'args' | 'about'> => {
+  if (isShort(whole)) {
+    return { say: 'Bash', args: { command: short } }
+  }
+  const did = readCommand(head(whole, 4000))
+
+  if (did === null) {
+    return { say: 'BashLabel', args: {}, about: oneLine(whole, 60) }
+  }
+  const { kind, files = [], file, host } = did
+  const [first = '', second = ''] = files
+
+  if (kind === 'read' && files.length > 0) {
+    return files.length === 1
+      ? { say: 'cmd.read', args: { file: first } }
+      : files.length === 2
+        ? { say: 'cmd.read2', args: { file: first, file2: second } }
+        : {
+            say: files.length === 3 ? 'cmd.readMore_one' : 'cmd.readMore_other',
+            args: { file: first, file2: second, n: String(files.length - 2) },
+          }
+  }
+  if (file !== undefined && file !== '') {
+    return { say: `cmd.${kind}`, args: { file } }
+  }
+  if (host !== undefined && host !== '') {
+    return { say: `cmd.${kind}`, args: { host } }
+  }
+
+  // Nothing to name: a few words of the command itself tell one step from the next.
+  return {
+    say: `cmd.${kind}Plain` in PLAIN ? `cmd.${kind}Plain` : `cmd.${kind}`,
+    args: {},
+    about: oneLine(did.text, 60),
+  }
+}
+
+const PLAIN: Record<string, true> = Object.fromEntries(
+  Object.keys(words.cmd)
+    .filter(key => key.endsWith('Plain'))
+    .map(key => [`cmd.${key}`, true as const]),
+)
+
 /** The step as a sentence: "Read SPEC.md", or "Reading SPEC.md…" while it runs. */
 export const sentence = (call: ConsoleCall, isRunning: boolean): string => {
+  if (call.say.startsWith('cmd.')) {
+    const table: Record<string, string | undefined> = isRunning ? words.cmdNow : words.cmd
+    const did = fill(table[call.say.slice(4)] ?? words.tool.BashLabel, call.args)
+    const which = call.about ?? ''
+
+    return which === '' ? did : `${did.replace(/…$/, '')}: ${which}${isRunning ? '…' : ''}`
+  }
   const past: Record<string, string | undefined> = words.tool
   const now: Record<string, string | undefined> = words.toolNow
   // Some calls have one wording while they run: a range of a file is "Reading".

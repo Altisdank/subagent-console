@@ -10,7 +10,7 @@ Start a new session, then type one of these, or ask Claude to "show my subagents
 
 | Type | What happens |
 | --- | --- |
-| `/subagents` | Opens a pane beside the chat. Needs Claude Code 2.1.287 or newer. |
+| `/subagents` | Opens a pane beside the chat. Needs Claude Code 2.1.333 or newer. |
 | `/subagent-console` | Claude picks the best way to show your subagents in this session. |
 | `/subagent-console:open` | Opens the full page in your browser. Needs Node.js 18.3 or newer. |
 | `/subagent-console:snapshot` | Saves the conversation as one HTML file. |

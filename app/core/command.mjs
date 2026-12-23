@@ -1,6 +1,13 @@
 // A shell command in plain words: "Ran the tests" instead of forty characters of shell. It only names
 // what the command visibly does; what it does not recognise is shown as the command itself.
-import { baseName, clean } from './format.mjs';
+
+// colour codes, invisible characters
+const clean = (v) => String(v === null || v === undefined ? '' : v)
+  .replace(/[\u001b\u009b][[()#;?]*(?:\d{1,4}(?:;\d{0,4})*)?[\dA-PR-TZcf-ntqry=><~]/g, '')
+  .replace(/\r\n?/g, '\n')
+  // eslint-disable-next-line no-control-regex
+  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '');
+const baseName = (p) => String(p).split(/[\\/]/).filter(Boolean).pop() || String(p);
 
 const TESTS = /(?:^|\s)(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\S*|(?:npx\s+)?(?:jest|vitest|mocha|ava|playwright\s+test)\b|node\s+(?:\S+\s+)*?--test\b|(?:python3?\s+-m\s+)?pytest\b|(?:cargo|go|dotnet|mvn|gradle)\s+test\b|claude\s+plugin\s+test\b)/;
 const INSTALL = /^(?:(?:npm|pnpm|yarn|bun)\s+(?:i|install|ci|add)\b|pip3?\s+install\b|python3?\s+-m\s+pip\s+install\b|(?:apt|apt-get|brew|winget|choco)\s+(?:-\S+\s+)*install\b)/;
@@ -77,7 +84,8 @@ function kindOfPart({ text, piped }) {
   }
   if (head === 'sed') {
     if (/^-[a-zA-Z]*i/.test(rest.find((w) => /^-[a-zA-Z]*i/.test(w)) || '')) return { kind: 'edit', file: nameOf(plain[plain.length - 1] || '') };
-    return piped ? null : { kind: 'read', files: plain.slice(1).map(nameOf) };
+    // what is left after the script: quoted, s/../../ or a line range (already dropped with the numbers)
+    return piped ? null : { kind: 'read', files: plain.filter((w) => !/^['"]|^[sy][/|#,]/.test(w)).map(nameOf) };
   }
   if (READ.test(head)) return piped ? null : { kind: 'read', files: (head === 'jq' ? plain.slice(1) : plain).map(nameOf) };
   if (SEARCH.test(head)) return piped ? null : { kind: 'search' };

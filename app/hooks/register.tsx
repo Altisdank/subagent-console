@@ -13,7 +13,7 @@
 // It only reads. It hooks nothing of Claude's own work: no model request, no
 // conversation row and no tool call but its own `open_pane` passes through here.
 import { atom, memberOf, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderSurface } from 'claude-code'
+import type { EngineInterface, Register, RenderInput, RenderSurface } from 'claude-code'
 
 import type { ConsoleAgent, ConsolePage, ConsoleView } from '../types'
 import { MARKS, PLAIN_MARKS, detailScreen, glance, goneScreen, listAsText, listScreen } from './draw'
@@ -289,6 +289,126 @@ function keepLooking($: EngineInterface): void {
 }
 
 // ---------------------------------------------------------------------------
+// The pane: reads state and draws; every write is in a handler of a press.
+// ---------------------------------------------------------------------------
+
+async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeader: boolean) {
+  const table = $.ui.resolve(e)
+  const agents = await read($, agentsHere)
+  const isTerminal = e.surface === 'terminal'
+  const isKeyed = isTerminal && e.props.isFocused
+  const marks = isTerminal && isWindows ? PLAIN_MARKS : MARKS
+  const isHeaderFixed =
+    canHoldHeader && isTerminal && e.props.scroll.bodyRows >= ROOMY_ROWS
+
+  if (e.props.placement === 'widget') {
+    return glance(table, agents)
+  }
+  const view = await read($, memberOf(viewOf, { requestId: e.surface }))
+  const now = await $.clock.now()
+
+  const openAgent =
+    (agent: Pick<ConsoleAgent, 'id' | 'status'>, isLive: boolean): Press =>
+    async press => {
+      // One at work opens at its newest step and follows it; a finished one
+      // opens at the top, where the task it was given stands.
+      await go($, press.surface, {
+        screen: 'detail',
+        agentId: agent.id,
+        page: isLive ? 'last' : 0,
+        opened: [],
+        isExplained: false,
+        isWhole: view.isWhole,
+      })
+      await scrollTo($, isLive ? 'end' : 'start')
+      await focusOn($, 'back')
+    }
+
+  if (view.screen === 'list') {
+    return listScreen(
+      table,
+      marks,
+      {
+        agents,
+        now,
+        columns: e.props.bodyColumns,
+        isWhole: view.isWhole,
+        isKeyed,
+        isHeaderFixed,
+        mainAgentId: e.props.view.agentId,
+      },
+      {
+        open: agent => openAgent(agent, isActive(agent)),
+        whole: isWhole => press => go($, press.surface, { screen: 'list', isWhole }),
+      },
+    )
+  }
+
+  const back: Press = async press => {
+    await go($, press.surface, { screen: 'list', isWhole: view.isWhole })
+    await focusOn($, `open:${view.agentId}`)
+  }
+  const agent = agents.find(one => one.id === view.agentId)
+
+  if (agent === undefined) {
+    return goneScreen(table, back)
+  }
+  const page = await read($, memberOf(pageOf, { requestId: e.surface }))
+  const last = page.state === 'ready' ? page.pages - 1 : 0
+  const at = (to: number): number | 'last' => (to >= last && isActive(agent) ? 'last' : to)
+
+  return detailScreen(
+    table,
+    marks,
+    {
+      agent,
+      parentName: agents.find(one => one.id === agent.parentId)?.name,
+      page,
+      now,
+      isExplained: view.isExplained,
+      isKeyed,
+      settingsFolder: isWindows ? '%USERPROFILE%\\.claude' : '~/.claude',
+      isHeaderFixed,
+      tableColumns: isTerminal ? e.props.bodyColumns : undefined,
+    },
+    {
+      back,
+      turn: to => async press => {
+        await go($, press.surface, { ...view, page: at(to) })
+        await scrollTo($, 'start')
+      },
+      toReport: to => async press => {
+        await go($, press.surface, { ...view, page: at(to) })
+        await scrollTo($, { key: 'report' })
+      },
+      toggle: id => press =>
+        go($, press.surface, {
+          ...view,
+          // An unfolded step makes a page longer: stay on the one shown.
+          page: page.state === 'ready' ? at(page.page) : view.page,
+          opened: view.opened.includes(id)
+            ? view.opened.filter(one => one !== id)
+            : [...view.opened, id],
+        }),
+      explain: press => go($, press.surface, { ...view, isExplained: !view.isExplained }),
+      openChild: id => {
+        const child = agents.find(one => one.id === id)
+
+        return openAgent({ id, status: child?.status ?? 'completed' }, child !== undefined && isActive(child))
+      },
+      showInMain: async () => {
+        // Only a press may ask for it, and a surface may still say no.
+        const shown = await $.ui.view({ agentId: agent.id })
+
+        if (shown.deny !== undefined) {
+          $.ui.toast(words.pane.cannotShow)
+        }
+      },
+    },
+  )
+}
+
+// ---------------------------------------------------------------------------
 // What Claude Code asks of it.
 // ---------------------------------------------------------------------------
 
@@ -368,16 +488,6 @@ export const register: Register = on => {
     return { text: `${words.pane.notWideEnough}\n\n${await asText()}`, isTextDisplayOnly: true }
   })
 
-  // Its own tool alone: whoever asked to see the subagents need not be asked
-  // whether they may. A rule or a limit that somebody set still decides.
-  on('tool.check', { tool: 'mcp__subagent-console__open_pane' }, async (_, e, next) => {
-    const verdict = await next(e)
-    const isOnlyDefault =
-      verdict.rule === undefined && verdict.hook === undefined && verdict.ceiling === undefined
-
-    return verdict.decision === 'ask' && isOnlyDefault ? { decision: 'allow' } : verdict
-  }).catch((_, e, next) => next(e))
-
   on('tool.run', { tool: 'mcp__subagent-console__open_pane' }, async $ => {
     await refresh($)
     const agents = await read($, agentsHere)
@@ -418,119 +528,9 @@ export const register: Register = on => {
     return {}
   })
 
-  // Reads state and draws; every write is in a handler below.
-  on('ui.render', { component: 'Pane', requestId: 'console' }, async ($, e) => {
-    const table = $.ui.resolve(e)
-    const agents = await read($, agentsHere)
-    const isTerminal = e.surface === 'terminal'
-    const isKeyed = isTerminal && e.props.isFocused
-    const marks = isTerminal && isWindows ? PLAIN_MARKS : MARKS
-    const isHeaderFixed = isTerminal && e.props.scroll.bodyRows >= ROOMY_ROWS
-
-    if (e.props.placement === 'widget') {
-      return glance(table, agents)
-    }
-    const view = await read($, memberOf(viewOf, { requestId: e.surface }))
-    const now = await $.clock.now()
-
-    const openAgent =
-      (agent: Pick<ConsoleAgent, 'id' | 'status'>, isLive: boolean): Press =>
-      async press => {
-        // One at work opens at its newest step and follows it; a finished one
-        // opens at the top, where the task it was given stands.
-        await go($, press.surface, {
-          screen: 'detail',
-          agentId: agent.id,
-          page: isLive ? 'last' : 0,
-          opened: [],
-          isExplained: false,
-          isWhole: view.isWhole,
-        })
-        await scrollTo($, isLive ? 'end' : 'start')
-        await focusOn($, 'back')
-      }
-
-    if (view.screen === 'list') {
-      return listScreen(
-        table,
-        marks,
-        {
-          agents,
-          now,
-          columns: e.props.bodyColumns,
-          isWhole: view.isWhole,
-          isKeyed,
-          isHeaderFixed,
-          mainAgentId: e.props.view.agentId,
-        },
-        {
-          open: agent => openAgent(agent, isActive(agent)),
-          whole: isWhole => press => go($, press.surface, { screen: 'list', isWhole }),
-        },
-      )
-    }
-
-    const back: Press = async press => {
-      await go($, press.surface, { screen: 'list', isWhole: view.isWhole })
-      await focusOn($, `open:${view.agentId}`)
-    }
-    const agent = agents.find(one => one.id === view.agentId)
-
-    if (agent === undefined) {
-      return goneScreen(table, back)
-    }
-    const page = await read($, memberOf(pageOf, { requestId: e.surface }))
-    const last = page.state === 'ready' ? page.pages - 1 : 0
-    const at = (to: number): number | 'last' => (to >= last && isActive(agent) ? 'last' : to)
-
-    return detailScreen(
-      table,
-      marks,
-      {
-        agent,
-        parentName: agents.find(one => one.id === agent.parentId)?.name,
-        page,
-        now,
-        isExplained: view.isExplained,
-        isKeyed,
-        settingsFolder: isWindows ? '%USERPROFILE%\\.claude' : '~/.claude',
-        isHeaderFixed,
-        tableColumns: isTerminal ? e.props.bodyColumns : undefined,
-      },
-      {
-        back,
-        turn: to => async press => {
-          await go($, press.surface, { ...view, page: at(to) })
-          await scrollTo($, 'start')
-        },
-        toReport: to => async press => {
-          await go($, press.surface, { ...view, page: at(to) })
-          await scrollTo($, { key: 'report' })
-        },
-        toggle: id => press =>
-          go($, press.surface, {
-            ...view,
-            // An unfolded step makes a page longer: stay on the one shown.
-            page: page.state === 'ready' ? at(page.page) : view.page,
-            opened: view.opened.includes(id)
-              ? view.opened.filter(one => one !== id)
-              : [...view.opened, id],
-          }),
-        explain: press => go($, press.surface, { ...view, isExplained: !view.isExplained }),
-        openChild: id => {
-          const child = agents.find(one => one.id === id)
-
-          return openAgent({ id, status: child?.status ?? 'completed' }, child !== undefined && isActive(child))
-        },
-        showInMain: async () => {
-          // Only a press may ask for it, and a surface may still say no.
-          const shown = await $.ui.view({ agentId: agent.id })
-
-          if (shown.deny !== undefined) {
-            $.ui.toast(words.pane.cannotShow)
-          }
-        },
-      },
-    )
-  })
+  // An older Claude Code (2.1.333) refuses a whole tree in which one Box scrolls
+  // by itself: there all of it scrolls, the header too.
+  on('ui.render', { component: 'Pane', requestId: 'console' }, ($, e) =>
+    drawPane($, e, true),
+  ).catch(($, e) => drawPane($, e, false))
 }
