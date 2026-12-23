@@ -29,6 +29,8 @@ test('commands in plain words', () => {
     ['ls -la /srv; du -sh /srv', 'list'],
     ['echo done >> log/build.txt', 'write build.txt'],
     ['cat a.txt 2>/dev/null', 'read a.txt'],
+    ['cat a.txt += pages "$F" *.md', 'read a.txt'], // only what looks like a file is named
+    ['echo 1 > w', 'write'],
   ]) assert.equal(says(cmd), want, cmd);
 });
 
@@ -66,5 +68,5 @@ test('every kind has words, now and afterwards', () => {
 test('why a step failed: a line that says so, not "# fail 0"', () => {
   assert.equal(errorLine('Exit code 1\n# pass 19\n# fail 0\n0 errors\nTypeError: price is not a number\n    at x'), 'TypeError: price is not a number');
   assert.equal(errorLine('ok 12\n# fail 2'), '# fail 2');
-  assert.equal(errorLine('Exit code 3\nall 4 passed, 0 failed'), 'all 4 passed, 0 failed');
+  assert.equal(errorLine('Exit code 3\nall 4 passed, 0 failed'), '', 'nothing says why, so nothing is quoted');
 });

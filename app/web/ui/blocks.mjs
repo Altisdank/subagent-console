@@ -198,7 +198,7 @@ export function errorLine(text) {
   const lines = clean(errorText(text)).split('\n').map((l) => l.trim()).filter((l) => l && !/^exit code \d+$/i.test(l));
   const none = /\b(?:errors?|fail(?:ed|ures?)?)\W{0,3}0\b|\b(?:0|no) (?:errors?|fail(?:ed|ures?)?)\b/i; // "# fail 0" is good news
   const hit = lines.slice(0, 400).find((l) => !none.test(l) && /\b(\w*error|errors|fail(ed|ure)?|exception|timed out|timeout|not found|no such|cannot|can't|denied|refused|does not exist|invalid|rejected)\b/i.test(l));
-  return firstLine(hit || lines[0] || '', 220);
+  return firstLine(hit || lines.find((l) => !none.test(l)) || '', 220);
 }
 
 function rawBox(step) {
@@ -272,11 +272,12 @@ function stepRow(step, act) {
       h('button', { class: 'btn btn--small', type: 'button', data: { fk: 'o' + step.key }, 'aria-label': t('agent.openAgent') + ' ' + clean(child.description), on: { click: () => act.go(child.id) } }, t('agent.openAgent')));
   }
   const took = step.result && step.result.durationMs ? t('block.stepTime', { time: hms(step.ts), duration: durFine(step.result.durationMs) }) : step.ts ? hms(step.ts) : '';
+  const why = bad && step.result ? errorLine(step.result.text || '') : '';
   const box = h('details', { class: 'tool' + (bad ? ' tool--failed' : step.open ? ' tool--running' : ''), data: { key: step.key } },
     h('summary', { class: 'tool__sum', title: took, data: { fk: 's' + step.key } }, icon(stepIcon(step)),
       h('span', { class: 'tool__what' }, sentence(step, cwd(), step.open)),
       h('span', { class: 'tool__res' }, label), chevron(),
-      bad && step.result ? h('span', { class: 'tool__err' }, errorLine(step.result.text || '')) : null));
+      why ? h('span', { class: 'tool__err' }, why) : null));
   const body = h('div', { class: 'tool__detail' });
   const fill = () => { if (!body.childElementCount) { body.append(...detail(step)); box.append(body); } };
   if (isOpen(step.key)) { box.open = true; fill(); }

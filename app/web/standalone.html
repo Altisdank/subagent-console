@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0GgNY75Px2+HBRfLYoW1SK61LsEL4BrimkcTNYynqro='; style-src 'sha256-atd+R9yJAUnr5zGKeBvDeKUkJdnbMnTdakKWYbP1030='; img-src data: blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-O5T5sEDpYkDsVsBE7jG7xrbLT5bilBT+3E9bG0BNduI='; style-src 'sha256-atd+R9yJAUnr5zGKeBvDeKUkJdnbMnTdakKWYbP1030='; img-src data: blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <title>Subagent Console for Claude</title>
 <meta name="claude:search" content="Shows what Claude Code subagents did: tasks, thinking, tools, results and final reports. Drop the .claude folder on the page. Everything is read in the browser and nothing leaves the computer.">
@@ -4172,7 +4172,8 @@ function target(s) {
   const at = m ? unquote(m[1]) : '';
   return at && !/^\/dev\/|^_+$/.test(at) ? at : null;
 }
-const nameOf = (path) => { const n = baseName(unquote(path)); return /[$*?{}`]/.test(n) ? '' : n; };
+/** The name of a file, or nothing when it does not look like one: a wrong name is worse than none. */
+const nameOf = (path) => { const n = baseName(unquote(path)); return /^[\w@.][\w@.+ -]*$/.test(n) && /\.\w+$/.test(n) ? n : ''; };
 
 function kindOfPart({ text, piped }) {
   let s = text.replace(/^(?:(?:then|do|else|if|while|until|!|\{|\(|time|sudo|nohup|exec|command)\s+|\w+=(?:"[^"]*"|'[^']*'|\$\([^)]*\)|\S)*(?:\s+|$)|timeout\s+(?:-\S+\s+)*\S+\s+|env\s+)+/, '');
@@ -5745,7 +5746,7 @@ function errorLine(text) {
   const lines = clean(errorText(text)).split('\n').map((l) => l.trim()).filter((l) => l && !/^exit code \d+$/i.test(l));
   const none = /\b(?:errors?|fail(?:ed|ures?)?)\W{0,3}0\b|\b(?:0|no) (?:errors?|fail(?:ed|ures?)?)\b/i; // "# fail 0" is good news
   const hit = lines.slice(0, 400).find((l) => !none.test(l) && /\b(\w*error|errors|fail(ed|ure)?|exception|timed out|timeout|not found|no such|cannot|can't|denied|refused|does not exist|invalid|rejected)\b/i.test(l));
-  return firstLine(hit || lines[0] || '', 220);
+  return firstLine(hit || lines.find((l) => !none.test(l)) || '', 220);
 }
 
 function rawBox(step) {
@@ -5819,11 +5820,12 @@ function stepRow(step, act) {
       h('button', { class: 'btn btn--small', type: 'button', data: { fk: 'o' + step.key }, 'aria-label': t('agent.openAgent') + ' ' + clean(child.description), on: { click: () => act.go(child.id) } }, t('agent.openAgent')));
   }
   const took = step.result && step.result.durationMs ? t('block.stepTime', { time: hms(step.ts), duration: durFine(step.result.durationMs) }) : step.ts ? hms(step.ts) : '';
+  const why = bad && step.result ? errorLine(step.result.text || '') : '';
   const box = h('details', { class: 'tool' + (bad ? ' tool--failed' : step.open ? ' tool--running' : ''), data: { key: step.key } },
     h('summary', { class: 'tool__sum', title: took, data: { fk: 's' + step.key } }, icon(stepIcon(step)),
       h('span', { class: 'tool__what' }, sentence(step, cwd(), step.open)),
       h('span', { class: 'tool__res' }, label), chevron(),
-      bad && step.result ? h('span', { class: 'tool__err' }, errorLine(step.result.text || '')) : null));
+      why ? h('span', { class: 'tool__err' }, why) : null));
   const body = h('div', { class: 'tool__detail' });
   const fill = () => { if (!body.childElementCount) { body.append(...detail(step)); box.append(body); } };
   if (isOpen(step.key)) { box.open = true; fill(); }

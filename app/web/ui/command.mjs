@@ -58,7 +58,8 @@ function target(s) {
   const at = m ? unquote(m[1]) : '';
   return at && !/^\/dev\/|^_+$/.test(at) ? at : null;
 }
-const nameOf = (path) => { const n = baseName(unquote(path)); return /[$*?{}`]/.test(n) ? '' : n; };
+/** The name of a file, or nothing when it does not look like one: a wrong name is worse than none. */
+const nameOf = (path) => { const n = baseName(unquote(path)); return /^[\w@.][\w@.+ -]*$/.test(n) && /\.\w+$/.test(n) ? n : ''; };
 
 function kindOfPart({ text, piped }) {
   let s = text.replace(/^(?:(?:then|do|else|if|while|until|!|\{|\(|time|sudo|nohup|exec|command)\s+|\w+=(?:"[^"]*"|'[^']*'|\$\([^)]*\)|\S)*(?:\s+|$)|timeout\s+(?:-\S+\s+)*\S+\s+|env\s+)+/, '');
