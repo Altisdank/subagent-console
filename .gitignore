@@ -1,0 +1,10 @@
+node_modules/
+.claude-plugin/types/
+app/.claude-plugin/types/
+*.log
+.DS_Store
+/tmp/
+/test/fixtures/out/
+/test/artifacts/
+*.tgz
+*.plugin

@@ -1,0 +1,13 @@
+{
+  "name": "subagent-console",
+  "version": "0.1.0",
+  "description": "See every Claude Code subagent of a session and read each one's whole workflow: the prompt it got, what it thinks and writes, every tool call with its result, and its final report. Live while the agents run, and afterwards.",
+  "author": {
+    "name": "Altisdank",
+    "url": "https://github.com/Altisdank"
+  },
+  "homepage": "https://github.com/Altisdank/subagent-console#readme",
+  "repository": "https://github.com/Altisdank/subagent-console",
+  "license": "MIT",
+  "keywords": ["subagents", "agents", "workflow", "transcript", "console", "viewer", "monitoring"]
+}

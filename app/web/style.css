@@ -1,0 +1,13 @@
+:root { color-scheme: light dark; font: 14px/1.45 system-ui, sans-serif; }
+body { margin: 0; }
+header { display: flex; gap: 1rem; align-items: baseline; padding: .5rem 1rem; border-bottom: 1px solid #8884; }
+h1 { font-size: 1rem; margin: 0; }
+main { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; height: calc(100vh - 42px); }
+nav, section { overflow: auto; padding: .5rem; }
+nav button { display: block; width: 100%; text-align: left; margin: 2px 0; padding: .35rem .5rem; border: 1px solid #8884; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+nav button[aria-current="true"] { outline: 2px solid #68f; }
+.ev { border-left: 3px solid #8886; margin: .4rem 0; padding: .2rem .6rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ev .k { font-size: .75rem; opacity: .7; text-transform: uppercase; letter-spacing: .04em; }
+.ev.prompt { border-color: #68f; } .ev.tool_call { border-color: #c80; } .ev.tool_result { border-color: #890; }
+.ev.report { border-color: #2a6; } .ev.error { border-color: #d33; } .ev.thinking { border-color: #a6c; } .ev.system { opacity: .6; }
+@media (max-width: 700px) { main { grid-template-columns: 1fr; height: auto; } }

@@ -1,0 +1,16 @@
+{
+  "name": "subagent-console",
+  "owner": {
+    "name": "Altisdank"
+  },
+  "metadata": {
+    "description": "Subagent Console for Claude: see every subagent of a session and read each one's whole workflow."
+  },
+  "plugins": [
+    {
+      "name": "subagent-console",
+      "source": "./app",
+      "description": "See every Claude Code subagent of a session and read each one's whole workflow, live: a Subagents pane beside the chat, a local web console, and snapshots for cloud sessions."
+    }
+  ]
+}

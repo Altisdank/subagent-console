@@ -1,0 +1,232 @@
+/* Subagent Console - design tokens
+   IDEA   light = work. A subagent that is working is a lit lamp (flame amber);
+          everything else is quiet. Colour is reserved for agent state.
+   VOICE  honest workshop: calm, exact, plain words.
+   COLOUR soot, enamel, brass, flame, blued steel, verdigris, ember.
+   TYPE   the system sans for everything a person reads, a monospace only for
+          what a machine wrote (commands, paths, code, raw output).
+   LAYOUT roster on the left, the opened agent's timeline in the middle, facts on
+          the right; one column with drill-down on a phone.
+
+   Theme contract (works standalone and inside a claude.ai artifact):
+     - bare :root           = the complete LIGHT palette
+     - prefers-color-scheme = dark, unless the root says data-theme="light"
+     - data-theme="dark"    = dark, whatever the system says
+   The two dark blocks must stay identical; tools/check-contrast.mjs verifies it.
+   Every value below is checked by that script (WCAG 2.x contrast, AA). */
+
+:root {
+  color-scheme: light;
+
+  /* -- surfaces (daylight: paper and ink) -- */
+  --bg: #F4F2ED;            /* page plane */
+  --surface-1: #FFFFFF;     /* panels, rows, cards */
+  --surface-2: #F1EEE8;     /* hover, selected row, code spans */
+  --surface-3: #E9E5DE;     /* chips, pressed, inputs */
+  --well: #F6F4F0;          /* recessed: raw tool output */
+  --code-bg: #ECE9E2;       /* inline code in running text */
+  --line: #E3DFD7;          /* hairline, decorative separation */
+  --line-strong: #8C8375;   /* control boundaries, >= 3:1 on bg / surface-1 / surface-2 */
+
+  /* -- text -- */
+  --text: #1B1714;          /* soot ink */
+  --text-2: #4A433C;        /* secondary */
+  --text-3: #6A6258;        /* meta, still >= 4.5:1 on every surface */
+  --solid: #1B1714;         /* solid control fill: pressed filter, primary button, selected marker */
+  --text-on-solid: #FFFFFF;
+  --focus: #1B1714;         /* focus ring */
+
+  /* -- brand metal -- */
+  --brass: #8A6A2B;         /* wordmark glyph, chart marks */
+  --brass-line: rgba(138, 106, 43, 0.34); /* structural hairline between panes */
+
+  /* -- agent states: always icon shape + label + colour -- */
+  --st-pending: #857D71;    /* dotted ring */
+  --st-idle: #857D71;       /* crescent */
+  --st-running: #9A5B00;    /* lamp: ring (carries the 3:1) */
+  --st-running-fill: #FFAB2E; /* lamp: the lit disc */
+  --st-running-halo: rgba(255, 171, 46, 0.40);
+  --st-running-wash: #FFF5E3; /* faint light on a working row */
+  --st-waiting: #2B5FCB;    /* pause bars, blued steel */
+  --st-completed: #066A52;  /* check, verdigris */
+  --st-failed: #C02414;     /* cross, ember */
+  --st-killed: #3A342E;     /* stop square */
+  --danger-text: #B3200F;   /* error words, >= 4.5:1 */
+  --st-failed-wash: #FDEFEC;
+
+  /* -- content blocks -- */
+  --diff-add: #E1F2EB;
+  --diff-del: #FBE8E4;
+
+  /* -- chart (one series: brass, stepped to pass the dataviz validator's band and chroma checks) -- */
+  --chart-1: #906C1C;
+  --chart-area: rgba(144, 108, 28, 0.12);
+  --chart-grid: #E3DFD7;
+  --chart-axis: #B9B2A6;
+
+  --shadow-pop: 0 8px 24px rgba(27, 23, 20, 0.14);
+  --scrim: rgba(27, 23, 20, 0.35);
+
+  /* -- type: system fonts only, nothing is downloaded -- */
+  --font-sans: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, "Roboto Mono", "JetBrains Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --fs-xs: 0.75rem;     /* 12  timestamps */
+  --fs-sm: 0.8125rem;   /* 13  meta, table cells, machine text */
+  --fs-md: 0.9375rem;   /* 15  interface */
+  --fs-read: 1rem;      /* 16  what the agent wrote */
+  --fs-lg: 1.25rem;     /* 20  agent title, panel titles */
+  --fs-xl: 1.75rem;     /* 28  page title on a phone */
+  --lh-tight: 1.2;
+  --lh-ui: 1.4;
+  --lh-read: 1.6;
+  --lh-mono: 1.55;
+  --fw-regular: 400;
+  --fw-strong: 600;     /* only these two weights: both exist in Segoe UI, SF and Roboto */
+
+  /* -- space: 4px base -- */
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 8px;
+  --sp-4: 12px;
+  --sp-5: 16px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 48px;
+
+  /* -- radius by role -- */
+  --r-1: 3px;   /* chips, code spans, bars */
+  --r-2: 6px;   /* rows, buttons, cards */
+  --r-3: 10px;  /* popovers, sheets */
+
+  /* -- motion: short, and only when something changed -- */
+  --dur-1: 120ms;  /* hover, press */
+  --dur-2: 180ms;  /* expand, collapse, a new block arriving */
+  --dur-3: 240ms;  /* pane slide on a phone */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --breath: 2.4s;  /* the lamp of a working agent */
+
+  /* -- density: comfortable by default -- */
+  --row-h: 56px;       /* roster row */
+  --tool-h: 40px;      /* tool-call row */
+  --control-h: 36px;   /* buttons, inputs */
+  --pad-x: var(--sp-5);
+
+  /* -- layout -- */
+  --topbar-h: 56px;
+  --roster-w: 372px;
+  --inspector-w: 320px;
+  --measure: 34rem;    /* longest line of running text: about 70 characters at 16px */
+  --flow-w: 46rem;     /* the workflow column: timestamps, rail, cards and step rows */
+  --time-w: 68px;      /* timestamp column in the timeline */
+}
+
+/* Compact: more rows on a laptop screen. Never on touch (see below). */
+:root[data-density="compact"] {
+  --row-h: 36px;       /* one line per subagent */
+  --tool-h: 32px;
+  --control-h: 30px;
+  --pad-x: var(--sp-4);
+  --fs-read: 0.9375rem;
+}
+
+/* Fingers need 44px: on any touch screen, and on any screen as narrow as a phone. */
+@media (pointer: coarse), (max-width: 719px) {
+  :root, :root[data-density="compact"] {
+    --row-h: 64px;
+    --tool-h: 44px;
+    --control-h: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+    --breath: 0s;
+  }
+}
+
+/* -- dark (the workshop in the evening, lit by small lamps) -- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0F0D0B;
+    --surface-1: #171411;
+    --surface-2: #1F1B17;
+    --surface-3: #29241F;
+    --well: #0A0807;
+    --code-bg: #231F1A;
+    --line: #2A251F;
+    --line-strong: #7D7263;
+    --text: #F1E9DA;
+    --text-2: #BDB2A2;
+    --text-3: #9C9182;
+    --solid: #F1E9DA;
+    --text-on-solid: #0F0D0B;
+    --focus: #F1E9DA;
+    --brass: #C9A15A;
+    --brass-line: rgba(201, 161, 90, 0.24);
+    --st-pending: #8A8072;
+    --st-idle: #8A8072;
+    --st-running: #FFB868;
+    --st-running-fill: #FFB868;
+    --st-running-halo: rgba(255, 184, 104, 0.30);
+    --st-running-wash: rgba(255, 184, 104, 0.07);
+    --st-waiting: #6B9BEE;
+    --st-completed: #63CFAE;
+    --st-failed: #E84D39;
+    --st-killed: #A0968A;
+    --danger-text: #F58A78;
+    --st-failed-wash: rgba(232, 77, 57, 0.10);
+    --diff-add: rgba(99, 207, 174, 0.14);
+    --diff-del: rgba(232, 77, 57, 0.16);
+    --chart-1: #BF9650;
+    --chart-area: rgba(191, 150, 80, 0.12);
+    --chart-grid: #2A251F;
+    --chart-axis: #4A4338;
+    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --scrim: rgba(10, 8, 7, 0.6);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0F0D0B;
+  --surface-1: #171411;
+  --surface-2: #1F1B17;
+  --surface-3: #29241F;
+  --well: #0A0807;
+  --code-bg: #231F1A;
+  --line: #2A251F;
+  --line-strong: #7D7263;
+  --text: #F1E9DA;
+  --text-2: #BDB2A2;
+  --text-3: #9C9182;
+  --solid: #F1E9DA;
+  --text-on-solid: #0F0D0B;
+  --focus: #F1E9DA;
+  --brass: #C9A15A;
+  --brass-line: rgba(201, 161, 90, 0.24);
+  --st-pending: #8A8072;
+  --st-idle: #8A8072;
+  --st-running: #FFB868;
+  --st-running-fill: #FFB868;
+  --st-running-halo: rgba(255, 184, 104, 0.30);
+  --st-running-wash: rgba(255, 184, 104, 0.07);
+  --st-waiting: #6B9BEE;
+  --st-completed: #63CFAE;
+  --st-failed: #E84D39;
+  --st-killed: #A0968A;
+  --danger-text: #F58A78;
+  --st-failed-wash: rgba(232, 77, 57, 0.10);
+  --diff-add: rgba(99, 207, 174, 0.14);
+  --diff-del: rgba(232, 77, 57, 0.16);
+  --chart-1: #BF9650;
+  --chart-area: rgba(191, 150, 80, 0.12);
+  --chart-grid: #2A251F;
+  --chart-axis: #4A4338;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(10, 8, 7, 0.6);
+}
