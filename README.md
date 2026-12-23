@@ -49,7 +49,7 @@ After that:
 
 Without Node.js it runs on a small built-in server. With [Node.js](https://nodejs.org) 18.3 or newer it uses the full one, which is faster. It picks the right one by itself.
 
-> The Windows scripts have been tested with PowerShell 7 on Linux, but **not yet on a real Windows computer**. If something goes wrong, please [open an issue](https://github.com/Altisdank/subagent-console/issues).
+> Every change is tested automatically on Windows: installing, starting with and without Node.js, updating and removing, in Windows PowerShell 5.1 and PowerShell 7. It has **not been tried on many people's own computers yet**. If something goes wrong, please [open an issue](https://github.com/Altisdank/subagent-console/issues).
 
 ### macOS and Linux
 
@@ -102,8 +102,8 @@ There are three ways to look, and they show the same subagents and steps:
 
 | Where you use Claude Code | Pane | Page in your browser | Saved page |
 | --- | --- | --- | --- |
-| **PowerShell on Windows** | 🟡 | 🟡 with or without Node.js | 🟡 needs Node.js |
-| **Terminal on Linux** (macOS: 🟡) | ✅ | ✅ | ✅ |
+| **PowerShell on Windows** | 🟡 | ✅ with or without Node.js | ✅ needs Node.js |
+| **Terminal on Linux or macOS** | ✅ Linux, 🟡 macOS | ✅ | ✅ |
 | **Claude desktop app**, session on your computer | 🟡 not in WSL or SSH sessions | 🟡 reads the same logs | 🟡 |
 | **Claude desktop app**, cloud session | 🟡 it loads there, but the app may not show panes in every session | ❌ the logs are in the cloud, not on your computer | 🟡 Claude hands it to you in the chat |
 | **claude.ai/code in a browser**, cloud session | ❓ | ❌ same reason | 🟡 |
