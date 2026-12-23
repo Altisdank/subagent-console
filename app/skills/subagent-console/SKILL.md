@@ -11,7 +11,7 @@ Shows every subagent of a Claude Code session and each one's whole workflow. Do 
 ## Open it
 
 1. **The pane, if this session has one.** If your tool list already shows `mcp__subagent-console__open_pane`, call it: the live Subagents pane opens beside the chat. Do not search for the tool. Then do what its answer says:
-   - the pane is open: say so, add in one sentence that `/subagent-console:open` shows the same as a full page in the browser, and stop there unless the person asked for the browser, a file or a link;
+   - the pane is open: say so, add in one sentence that `/subagent-console:open` shows the same as a full page in a window of its own, and stop there unless the person asked for the browser, a file or a link;
    - the window is too narrow: tell the person to type `/subagents`, and stop there;
    - nothing here can draw a pane, or the call was refused or failed: go on to step 2.
 
@@ -25,7 +25,7 @@ Shows every subagent of a Claude Code session and each one's whole workflow. Do 
 
    | The report has | What you do |
    | --- | --- |
-   | `url:` | The console runs on the person's own computer and updates live. Their browser was opened unless `browser:` says otherwise. Give the url as a link. |
+   | `url:` | The console runs on the person's own computer and updates live. It opened in a window of its own unless `browser:` says otherwise. Give the url as a link. |
    | `file:` | A snapshot: one HTML file with everything up to now, not live. A cloud session gets this. Call `SendUserFile` with that file and `display: "render"`. Do not read the file yourself: it can be several megabytes. Publish it as a private artifact only if they ask for a link, for example for their phone. |
    | `result: error` | Say what the `error:` line says, and offer a way from "If it does not work". |
 

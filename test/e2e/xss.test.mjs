@@ -23,6 +23,7 @@ function inspect() {
   for (const e of document.querySelectorAll('*')) {
     const tag = e.localName;
     if (!allowed.has(tag)) bad.push('element <' + tag + '>');
+    if (tag === 'link' && e.matches('head > link[rel="icon"][href^="data:image/png;base64,"]') && e.attributes.length === 2) continue; // the page's own icon
     for (const a of e.attributes) {
       const v = a.value.replace(/[\u0000-\u0020]/g, '');
       if (/^on/i.test(a.name)) bad.push(`<${tag} ${a.name}>`);
