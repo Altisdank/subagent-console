@@ -15,8 +15,8 @@ export const S = {
   flows: new Map(), // runId -> opened by hand?
   more: new Map(), // section -> how many rows
   open: null, // the opened agent, see newOpen()
-  depth: 'medium', // short | medium | all
-  only: 'all',
+  show: { tools: true, thoughts: true, system: true }, // what the steps of every agent show
+  only: 'all', // all | errors
   stepQuery: '',
   why: false,
   noteClosed: false,
@@ -31,6 +31,8 @@ export function newOpen(id) {
     pages: [], seen: new Set(), head: [], prev: null, next: null, total: 0,
     follow: null, // null until the log is read: then on for an agent that works
     fresh: 0, ended: false, older: false,
+    expand: false, // everything unfolded
+    fromStart: false, // a finished agent: begin at its first step
     opened: new Set(), closed: new Set(), unfolded: new Set(), wide: new Set(), full: new Map(), pictures: new Map(),
     from: null, until: null, // the drawn window, as block keys (null = open ended)
     place: null, items: null, blocks: null, hits: null,

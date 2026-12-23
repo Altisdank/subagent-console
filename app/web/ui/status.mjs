@@ -70,7 +70,7 @@ export function headLine(a) {
   switch (markOf(a)) {
     case 'running': return t('agent.lineRunning', { time, duration });
     case 'quiet': return t('agent.lineQuiet', { duration: durCoarse(quietMs(a)), time });
-    case 'completed': return a.startedAt && a.endedAt ? t('agent.lineCompleted', { duration, from: time, to: hm(a.endedAt) }) : t('status.completed') + '.';
+    case 'completed': return a.startedAt && a.endedAt ? t(hm(a.startedAt) === hm(a.endedAt) ? 'agent.lineCompletedAt' : 'agent.lineCompleted', { duration, from: time, to: hm(a.endedAt) }) : t('status.completed') + '.';
     case 'failed': return t('agent.lineFailed', { duration });
     case 'killed': return t('agent.lineKilled', { duration });
     case 'waiting': return t('agent.lineWaiting', { time: when(a.lastActivityAt, now()) });

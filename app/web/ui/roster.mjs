@@ -1,11 +1,12 @@
 // The left column: every subagent of the conversation, grouped so that what is going on comes first.
 import { h, icon, st, reconcile } from './dom.mjs';
-import { t, tn, num, getLang } from './i18n.mjs';
+import { t, tn, num } from './i18n.mjs';
 import { clean, dur, hm, when } from './format.mjs';
 import { S, cwd, dirty, isPhone, now, session } from './store.mjs';
 import { elapsedMs, endOf, groupOf, isActive, markOf, nowLine, wordOf } from './status.mjs';
 import { learnOutcomes, newerSession, realAgents } from './data.mjs';
 
+const SMALL = 15; // up to this many are read at a glance: one list in the order they started, as on the clock above it
 const DONE_SHOWN = 12;
 const MORE_STEP = 60;
 const ROWS_MAX = 400;
@@ -28,10 +29,10 @@ export function mountRoster(root, actions) {
   R.axis = h('div', { class: 'roster__axis' });
   R.list = h('ol', { class: 'roster__list' });
   R.none = h('div', { class: 'roster__none' });
-  R.body = h('div', { class: 'roster__scroll', tabindex: -1 }, R.list, R.none);
   R.mainrow = h('ol', { class: 'roster__main' });
+  R.body = h('div', { class: 'roster__scroll', tabindex: -1 }, R.list, R.none, R.mainrow);
   R.head = h('header', { class: 'roster__head' }, h('div', { class: 'roster__titlerow' }, R.title, R.help), R.summary, R.newer, R.fleet, R.tabs, R.search);
-  root.append(R.mainrow, R.head, R.axis, R.body);
+  root.append(R.head, R.axis, R.body);
   R.root = root;
 }
 export function focusAgentSearch() { if (R.search.hidden) return false; R.input.focus(); R.input.select(); return true; }
@@ -103,7 +104,7 @@ function arrange(s) {
     const wanted = flat ? list.filter((a) => keep(a) || (kids.get(a.id) || []).some(keep)) : list;
     if (!wanted.length) return;
     const chosen = S.flows.get(run.runId);
-    const open = flat || (chosen === undefined ? list.length <= FLOW_OPEN_UPTO : chosen);
+    const open = flat || (chosen === undefined ? list.length <= FLOW_OPEN_UPTO || all.length <= SMALL : chosen);
     const done = list.filter((a) => groupOf(a) === 'done').length;
     const bad = list.filter((a) => markOf(a) === 'failed').length;
     items.push({ type: 'flow', key: 'flow:' + run.runId, run, open, fixed: flat, done, bad, total: list.length });
@@ -122,6 +123,10 @@ function arrange(s) {
   };
   const flows = [...runs.values()].filter((r) => r.agents.length).map((run) => ({ run, live: run.agents.some((a) => liveDeep(a, 0)), end: Math.max(...run.agents.map((a) => endOf(a) || 0)), start: Math.min(...run.agents.map((a) => a.startedAt || Infinity)) }));
 
+  if (!runs.size && all.length <= SMALL) {
+    for (const a of roots.sort(byStart)) row(a, 0, 'all');
+    return { items, all };
+  }
   const active = roots.filter((a) => liveDeep(a, 0)).sort(byStart);
   const rest = roots.filter((a) => !liveDeep(a, 0));
   section('active', t('roster.sectionActive'), [...active, ...flows.filter((f) => f.live)], ROWS_MAX);
@@ -155,8 +160,9 @@ function drawAxis() {
   for (let x = Math.ceil((span.from - zone) / step) * step + zone; x < span.to - len * 0.14; x += step) if (x - span.from > len * 0.05) ticks.push(x);
   const days = step >= 1440 * 60000;
   const label = (x) => (days ? when(x, now()).replace(/ \d\d:\d\d$/, '') : hm(x));
+  const last = span.live ? '' : days ? label(span.to) : hm(span.to);
   R.axis.title = t('roster.trackCaption');
-  R.axis.replaceChildren(...ticks.map((x) => h('span', { vars: { '--x': pct(x) } }, label(x))), h('span', { class: 'is-now' }, span.live ? t('roster.axisNow') : days ? label(span.to) : hm(span.to)));
+  R.axis.replaceChildren(...ticks.filter((x) => label(x) !== last).map((x) => h('span', { vars: { '--x': pct(x) } }, label(x))), h('span', { class: 'is-now' }, last || t('roster.axisNow')));
 }
 
 /* ------------------------------------------------------------------ rows */
@@ -175,7 +181,7 @@ function agentRow(item) {
   const li = h('li', { class: `row is-${mark}${item.depth ? ' is-child d' + item.depth : ''}${sel ? ' is-selected' : ''}${main ? ' row--main' : ''}` },
     h('button', { class: 'row__btn', type: 'button', data: { fk: 'row', agent: a.id }, 'aria-current': sel ? 'true' : null, on: { click: () => act.go(a.id) } },
       st(mark), h('span', { class: 'row__name' }, main ? t('conversation.main') : shortName(a, item.group === 'flow'), a.internal ? h('span', { class: 'row__tag' }, t('roster.internalTag')) : null), word,
-      line ? h('span', { class: 'row__now' }, line) : null, time),
+      line ? h('span', { class: 'row__now', title: line }, line) : null, time),
     main ? null : h('span', { class: 'row__track' }, bar));
   parts.set(li, { a, time, bar, word });
   paintRow(li);
@@ -212,14 +218,13 @@ function draw(item) {
   }
 }
 function sig(item) {
-  const l = getLang();
   switch (item.type) {
-    case 'row': return [l, markOf(item.a), wordOf(item.a), nowLine(item.a, cwd()), item.a.description, item.depth, item.group, item.a.id === S.agentId, item.a.startedAt, item.a.endedAt].join('|');
-    case 'section': return l + item.title + item.n;
-    case 'flow': return [l, item.open, item.fixed, item.done, item.bad, item.total, item.run.name].join('|');
-    case 'more': return l + item.n + item.to;
-    case 'flowmore': case 'flowless': return l + item.type + item.n;
-    default: return l + item.title;
+    case 'row': return [markOf(item.a), wordOf(item.a), nowLine(item.a, cwd()), item.a.description, item.depth, item.group, item.a.id === S.agentId, item.a.startedAt, item.a.endedAt].join('|');
+    case 'section': return item.title + item.n;
+    case 'flow': return [item.open, item.fixed, item.done, item.bad, item.total, item.run.name].join('|');
+    case 'more': return item.n + ':' + item.to;
+    case 'flowmore': case 'flowless': return item.type + item.n;
+    default: return item.title;
   }
 }
 
@@ -252,7 +257,7 @@ export function drawRoster() {
   R.fleet.replaceChildren(...segs.map((x) => h('span', { class: 'fleetbar__seg fleetbar__seg--' + x[0], vars: { '--n': x[1] }, title: say(x) })));
 
   const newer = newerSession();
-  const offer = newer ? getLang() + newer.id : '';
+  const offer = newer ? newer.id : '';
   R.newer.hidden = !newer;
   if (R.newer.dataset.stamp !== offer) {
     R.newer.dataset.stamp = offer;
@@ -262,8 +267,8 @@ export function drawRoster() {
   R.tabs.hidden = total < 2;
   R.tabs.setAttribute('aria-label', t('roster.filterLabel'));
   const tabs = [['all', 'roster.filterAll', total], ['active', 'roster.filterActive', count((a) => groupOf(a) === 'active')], ['done', 'roster.filterDone', count((a) => groupOf(a) === 'done')], ['ended', 'roster.filterEnded', count((a) => groupOf(a) === 'ended')]];
-  reconcile(R.tabs, tabs, { key: (x) => x[0], sig: (x) => getLang() + x[2] + (S.filter === x[0]), render: ([k, key, n]) => h('button', { class: 'chip', type: 'button', data: { fk: 't' + k }, 'aria-pressed': S.filter === k, on: { click: () => { S.filter = k; dirty('roster'); } } }, t(key) + ' ', h('span', { class: 'chip__n' }, num(n))) });
-  R.search.hidden = total < 6 && !S.agentQuery;
+  reconcile(R.tabs, tabs, { key: (x) => x[0], sig: (x) => x[2] + ':' + (S.filter === x[0]), render: ([k, key, n]) => h('button', { class: 'chip', type: 'button', data: { fk: 't' + k }, 'aria-pressed': S.filter === k, on: { click: () => { S.filter = k; dirty('roster'); } } }, t(key) + ' ', h('span', { class: 'chip__n' }, num(n))) });
+  R.search.hidden = total <= SMALL && !S.agentQuery;
   R.input.placeholder = t('agent.searchAgentsPlaceholder');
   text(R.inputLabel, t('agent.searchAgentsPlaceholder'));
 
@@ -276,7 +281,7 @@ export function drawRoster() {
   if (!total && !internal) none.push(h('div', { class: 'state' }, h('h3', null, t('empty.noSubagentsTitle')), h('p', null, t('empty.noSubagentsBody'))));
   else if (!items.length && total) none.push(h('div', { class: 'state' }, h('h3', null, S.agentQuery.trim() ? t('empty.searchNoHit', { query: S.agentQuery.trim() }) : t('empty.noMatchTitle')), S.agentQuery.trim() ? null : h('p', null, t('empty.noMatchBody')), h('button', { class: 'btn', type: 'button', on: { click: () => { S.filter = 'all'; clearAgentSearch(); dirty('roster'); } } }, t('empty.noMatchAction'))));
   if (internal && S.filter === 'all') none.push(h('div', { class: 'internal' }, h('button', { class: 'linkbtn', type: 'button', 'aria-pressed': S.showInternal, title: t('roster.internalNote'), on: { click: () => { S.showInternal = !S.showInternal; dirty('roster'); } } }, S.showInternal ? t('roster.internalHide') : tn('roster.internalShow', internal)), S.showInternal ? h('p', null, t('roster.internalNote')) : null));
-  const stamp = getLang() + none.map((x) => x.textContent).join('|');
+  const stamp = none.map((x) => x.textContent).join('|');
   if (R.none.dataset.stamp !== stamp) { R.none.dataset.stamp = stamp; R.none.replaceChildren(...none); }
   learnOutcomes(items.filter((x) => x.type === 'row').map((x) => x.a).slice(0, 60));
 }

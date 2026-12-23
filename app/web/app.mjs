@@ -3,11 +3,11 @@
 import { pickSource } from './sources/pick.mjs';
 import { canReadDrops, folderSourceFromDrop, folderSourceFromInput } from './sources/folder.mjs';
 import { h } from './ui/dom.mjs';
-import { setCopy, setLang, t } from './ui/i18n.mjs';
+import { setCopy, t } from './ui/i18n.mjs';
 import { S, agentById, dirty, dirtyAll, isPhone, painter, prefs, session, tab } from './ui/store.mjs';
 import { codeOf, dropSource, fillSession, firstAgent, loadTree, newestSession, onTree, openAgent, subscribeTree } from './ui/data.mjs';
 import { mountRoster, drawRoster, tickRoster, moveFocus, focusSelected, rosterScroller, focusAgentSearch, clearAgentSearch } from './ui/roster.mjs';
-import { mountAgent, drawAgent, tickAgent, focusSearch, clearSearch } from './ui/agentview.mjs';
+import { mountAgent, drawAgent, tickAgent, focusSearch, clearSearch, toggleFailed } from './ui/agentview.mjs';
 import { drawTimeline, readPlace, tickTimeline, toTop } from './ui/timeline.mjs';
 import { mountFacts, drawFacts, tickFacts } from './ui/facts.mjs';
 import { mountPicker, drawPicker } from './ui/picker.mjs';
@@ -197,7 +197,7 @@ function build() {
   el.app.append(el.panes, parts.start);
   mountRoster(el.roster, { go: (id) => go(id), legend: () => { S.popup = S.popup === 'legend' ? null : 'legend'; dirty('popups', 'roster'); }, pick: (id) => pick(id) });
   mountAgent(el.agent, { go: (id) => go(id), back });
-  mountFacts(el.facts, { go: (id) => go(id), top: toTop });
+  mountFacts(el.facts, { go: (id) => go(id), top: toTop, failed: toggleFailed });
   mountPicker(parts.picker, { pick: (id) => pick(id), closed: () => { const b = document.getElementById('session-btn'); if (b) b.focus({ preventScroll: true }); } });
 
   painter('chrome', () => { drawChrome(); el.roster.setAttribute('aria-label', t('a11y.roster')); el.facts.setAttribute('aria-label', t('a11y.facts')); el.panes.hidden = S.phase !== 'ready'; });
@@ -229,12 +229,9 @@ async function readCopy() {
 }
 
 async function main(state) {
+  if (prefs.get('look') === 'light') document.documentElement.dataset.look = 'light'; // dark unless the person picked light
   setCopy(await readCopy());
-  document.documentElement.lang = setLang(prefs.get('lang') || document.documentElement.lang || 'sv');
-  const look = prefs.get('theme');
-  if (look === 'dark' || look === 'light') document.documentElement.dataset.theme = look;
-  const depth = prefs.get('depth');
-  if (depth === 'short' || depth === 'all') S.depth = depth;
+  for (const k of (prefs.get('hide') || '').split(' ')) if (k in S.show) S.show[k] = false;
   S.noteClosed = prefs.get('note') === '1';
   saved = state && state.v === 1 ? state : tab.get('place');
   build();

@@ -30,14 +30,13 @@ const DEFAULT_PORT = 4477
 const START_TIMEOUT_MS = 10000
 const EXPORT_TIMEOUT_MS = 120000
 const BOOLEAN_FLAGS = new Set(['no-open', 'json', 'help'])
-const VALUE_FLAGS = new Set(['session', 'root', 'port', 'lang', 'out', 'mode'])
+const VALUE_FLAGS = new Set(['session', 'root', 'port', 'out', 'mode'])
 
 const HELP = `Subagent Console launcher
   node launch.mjs open | snapshot | status | stop
   --session <id>      session to show first (default: this Claude Code session)
   --root <dir>        extra folder to read logs from
   --port <n>          preferred port (default ${DEFAULT_PORT})
-  --lang sv|en        language of the page (default: the plugin's setting)
   --out <file>        where a snapshot is written
   --mode local|cloud  skip the automatic choice (or set SUBAGENT_CONSOLE_MODE)
   --no-open           do not open a browser (or set SUBAGENT_CONSOLE_NO_OPEN)
@@ -102,30 +101,12 @@ function readJson(file) {
 
 const manifest = () => readJson(path.join(ROOT, '.claude-plugin', 'plugin.json'))
 
-// --lang, else the plugin's own "language" setting, else that setting's default, so the page
-// and the pane agree. The setting is read here and not written on the command line by the skill:
-// a build that does not fill in ${user_config.language} would hand the shell a line it cannot parse.
-function language(flags) {
-  const known = value => (value === 'sv' || value === 'en' ? value : undefined)
-  if (known(flags.lang)) return flags.lang
-  const configs = readJson(path.join(claudeDir(), 'settings.json'))?.pluginConfigs
-  for (const [key, value] of Object.entries(configs || {})) {
-    if (key === APP || key.startsWith(`${APP}@`)) {
-      const chosen = known(value?.options?.language)
-      if (chosen) return chosen
-    }
-  }
-  return known(manifest()?.userConfig?.language?.default)
-}
-
 /** What a running console must have been started with to be the one this launcher would start. */
 function identity(flags) {
-  return JSON.stringify([ROOT, manifest()?.version, claudeDir(), language(flags), flags.root && path.resolve(flags.root)])
+  return JSON.stringify([ROOT, manifest()?.version, claudeDir(), flags.root && path.resolve(flags.root)])
 }
 
 function cliArgs(flags, args) {
-  const lang = language(flags)
-  if (lang) args.push('--lang', lang)
   if (flags.root) args.push('--root', path.resolve(flags.root))
   return [CLI, ...args]
 }
@@ -232,7 +213,9 @@ async function ownConsole(stateFile) {
   const state = readJson(stateFile)
   if (!state || state.app !== APP || !pidAlive(state.pid)) return null
   const answer = await health(state.port)
-  if (!answer || (answer.pid && answer.pid !== state.pid)) return null
+  // It must say itself that it is this process: the number may belong to another program by now, while
+  // the port is held by a console that gives no number (subagent-console-mini.ps1).
+  if (!answer || answer.pid !== state.pid) return null
   return state
 }
 
@@ -414,7 +397,7 @@ async function open(flags) {
   let result = 'already-running'
   let state = await ownConsole(stateFile)
   if (state && state.identity !== identity(flags)) {
-    // Started by the copy before an update, for another settings folder, or in another language.
+    // Started by the copy before an update, or for another settings folder.
     await stopConsole(state)
     state = null
   }

@@ -42,6 +42,7 @@ const BASE_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
+  'X-DNS-Prefetch-Control': 'off', // no name lookups for the links in a log until one is pressed
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
@@ -93,14 +94,13 @@ function timingSafeEq(a, b) {
 }
 
 /**
- * createApp({ index, staticFiles, lan, token, version, lang, extraHosts, maxStreams })
+ * createApp({ index, staticFiles, lan, token, version, extraHosts, maxStreams })
  *   staticFiles: see staticTable() - the ONLY files ever served
- *   lang: 'sv' | 'en', what the page starts in until the person picks another language there
  *   token: string | null. Required for every request when set. Always set with `lan` and `extraHosts`,
  *          because both let other devices reach this server.
  */
 export function createApp(opts) {
-  const { index, staticFiles = {}, lan = false, version = '0.0.0', lang = 'sv', extraHosts = [], maxStreams = MAX_STREAMS } = opts;
+  const { index, staticFiles = {}, lan = false, version = '0.0.0', extraHosts = [], maxStreams = MAX_STREAMS } = opts;
   const token = opts.token || (lan || extraHosts.length ? crypto.randomBytes(18).toString('base64url') : null);
   const started = Date.now();
   let port = 0;
@@ -167,8 +167,9 @@ export function createApp(opts) {
       const q = url.searchParams.get('t');
       if (q !== null && (url.pathname === '/' || url.pathname === '/index.html')) {
         if (!timingSafeEq(q, token)) { sendText(res, 401, 'Wrong or missing access code. Use the link shown in the terminal window.'); return false; }
-        // move the secret out of the address bar: cookie + redirect
-        send(res, 302, { Location: '/', 'Set-Cookie': `sc_${port}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000` }, '');
+        // Move the secret out of the address bar: cookie + redirect. Lax and not Strict: after a press on the
+        // link in a mail or chat page, the browser would leave a Strict cookie out of the redirect itself.
+        send(res, 302, { Location: '/', 'Set-Cookie': `sc_${port}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000` }, '');
         return false;
       }
       const cookie = new RegExp('(?:^|;\\s*)sc_' + port + '=([A-Za-z0-9_-]+)').exec(String(req.headers.cookie || ''));
@@ -254,7 +255,7 @@ export function createApp(opts) {
     const s = index.sessions.get(sid);
     if (!s || !SPILL_RE.test(name)) { sendText(res, 404, 'Not found'); return; }
     const dir = path.join(s.dir, 'tool-results');
-    try { if (!fs.lstatSync(dir).isDirectory()) throw new Error('link'); } catch { sendText(res, 404, 'Not found'); return; }
+    try { for (const d of [s.dir, dir]) if (!fs.lstatSync(d).isDirectory()) throw new Error('link'); } catch { sendText(res, 404, 'Not found'); return; }
     const p = path.join(dir, name); // name is [A-Za-z0-9_-]+.txt: it cannot contain a separator or ".."
     let st;
     try { st = fs.lstatSync(p); } catch { sendText(res, 404, 'Not found'); return; }
@@ -280,6 +281,7 @@ export function createApp(opts) {
     const needle = needleRaw.toLowerCase();
     const limit = Math.max(1, Math.min(200, Number(q.get('limit')) || 50));
     const budgetMs = 3000;
+    let slice = 8 << 20;
     const t0 = performance.now();
     const sid = q.get('session');
     let agents;
@@ -305,7 +307,7 @@ export function createApp(opts) {
       try { fd = fs.openSync(a.path, 'r'); } catch { continue; }
       try {
         const size = fs.fstatSync(fd).size;
-        scanRange(fd, 0, size, (buf, s, e, off) => {
+        const look = (buf, s, e, off) => {
           if (truncated) return;
           scanned += e - s;
           const k = classifyHead(buf.latin1Slice(s, Math.min(e, s + LIMITS.headWindow)));
@@ -323,8 +325,17 @@ export function createApp(opts) {
               before: hay.slice(Math.max(0, i - 60), i), match: hay.slice(i, i + needle.length), after: hay.slice(i + needle.length, i + needle.length + 120) });
             if (hits.length >= limit) { truncated = true; return; }
           }
+        };
+        for (let pos = 0; pos < size && !truncated;) {
+          const to = Math.min(size, pos + slice);
+          const next = scanRange(fd, pos, to, (...row) => { try { look(...row); } catch { /* one row that cannot be read does not spoil the search */ } }, index.scanState);
           if (performance.now() - t0 > budgetMs) truncated = true;
-        }, index.scanState);
+          if (to === size) break;
+          if (next === pos) slice *= 2; // a single row larger than a slice
+          pos = next;
+          await new Promise((r) => setImmediate(r));
+          if (gone) return;
+        }
       } finally { fs.closeSync(fd); }
       if (truncated) break outer;
     }
@@ -423,12 +434,8 @@ export function createApp(opts) {
       fs.readFile(file.file, (err, data) => {
         if (err) { sendText(res, 500, 'Missing file'); return; }
         const h = { 'Content-Type': file.type };
-        let body = data;
-        if (file.type === TYPES.html) {
-          body = data.toString('utf8').replace(/(<html\b[^>]{0,200}?\blang=")[a-z]{2}"/i, (m, before) => before + lang + '"'); // the page starts in this language
-          if (file.ownPolicy) h['Content-Security-Policy'] = inlinePolicy(body);
-        }
-        send(res, 200, h, req.method === 'HEAD' ? '' : body);
+        if (file.ownPolicy) h['Content-Security-Policy'] = inlinePolicy(data.toString('utf8'));
+        send(res, 200, h, req.method === 'HEAD' ? '' : data);
       });
       return;
     }
@@ -441,7 +448,7 @@ export function createApp(opts) {
       const now = Date.now();
       for (const a of index.agents.values()) if (a.kind !== 'main' && !index.isInternal(a) && index.status(a, now) === 'running') running++;
       sendJson(req, res, 200, {
-        app: APP, version, apiVersion: API_VERSION, mode: 'full', pid: process.pid, lang, uptimeSec: Math.round((Date.now() - started) / 1000), readOnly: true,
+        app: APP, version, apiVersion: API_VERSION, mode: 'full', pid: process.pid, uptimeSec: Math.round((Date.now() - started) / 1000), readOnly: true,
         lan, auth: token ? 'ok' : 'none', redact: index.redact,
         roots: index.roots.map((r) => ({ id: r.id, label: r.label, why: r.why || null })),
         counts: { projects: index.projects.size, sessions: index.sessions.size, agents: index.agents.size, running },

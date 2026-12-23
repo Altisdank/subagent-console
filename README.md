@@ -1,9 +1,191 @@
 # Subagent Console for Claude
 
-Se alla Claude Codes subagenter och gå in i var och en för att läsa vad den gör: uppdraget den fick, vad den skriver, vilka verktyg den kör och vad den kom fram till.
+**See every subagent Claude Code starts, open any one of them, and read all of what it did: its task, every step, its thinking where Claude Code saved it, and its final report.** Live while they work, and afterwards.
 
-*See every Claude Code subagent and open any one of them to read what it does: the task it got, what it writes, which tools it runs and what it concluded.*
+![Subagent Console: all twelve subagents of a conversation to the left, the steps of one of them in the middle, and facts about it to the right](docs/images/overview.png)
 
-> **Status:** under uppbyggnad – första versionen är på väg. / *Work in progress – first version is on its way.*
+**Start it on Windows:** open PowerShell and paste this line. Your browser opens by itself.
 
-Fristående communityverktyg, inte knutet till Anthropic. / *Independent community tool, not affiliated with Anthropic.*
+```powershell
+irm https://raw.githubusercontent.com/Altisdank/subagent-console/main/install.ps1 | iex
+```
+
+On macOS or Linux, or to have it inside Claude Code: see [Get started](#get-started).
+
+- **Free and open source** (MIT). An independent community tool, not affiliated with Anthropic.
+- **Read-only and private.** It reads the logs Claude Code already keeps on your computer. Nothing is uploaded.
+- **Made to be read.** "Read `cancel.js`" and "Ran `npm test`" instead of raw log files.
+
+## What you see
+
+- **All subagents of a conversation in one list:** who is working, who is done, who failed and who has gone quiet. Subagents started by other subagents, and those in workflows, are there too.
+- **One subagent from start to finish:** the task it was given, what it wrote, every command and file change with the result, and the report it handed back.
+- **Earlier conversations** in all your projects, for as long as Claude Code keeps the logs.
+
+| At work | Done |
+| --- | --- |
+| ![A subagent at work: what it wrote, what it thought and the file it is writing now](docs/images/at-work.png) | ![The final report a subagent handed back](docs/images/final-report.png) |
+
+## Get started
+
+### Windows
+
+Paste the line above in PowerShell. No administrator rights, no Git and no Node.js needed. It
+
+1. downloads Subagent Console from this page and unpacks it in `%LOCALAPPDATA%\subagent-console`
+2. puts the shortcut **Subagent Console for Claude** on your desktop and in the Start menu
+3. starts it in a new window and opens the page in your browser (normally `http://127.0.0.1:4477`).
+
+After that:
+
+- **Start it again:** use the shortcut.
+- **Stop it:** close its window, or press Ctrl+C in it.
+- **Update it:** stop it, then paste the same line again.
+- **Remove it:** stop it, then paste the line below. It removes the folder and the shortcuts, never your Claude Code logs.
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Altisdank/subagent-console/main/install.ps1))) -Uninstall
+```
+
+Without Node.js it runs on a small built-in server. With [Node.js](https://nodejs.org) 18.3 or newer it uses the full one, which is faster. It picks the right one by itself.
+
+> The Windows scripts have been tested with PowerShell 7 on Linux, but **not yet on a real Windows computer**. If something goes wrong, please [open an issue](https://github.com/Altisdank/subagent-console/issues).
+
+### macOS and Linux
+
+With Node.js 18.3 or newer and Git (this works on Windows too):
+
+```
+npx github:Altisdank/subagent-console
+```
+
+Add `--help` to see every option.
+
+### Without installing anything
+
+Download the ZIP (**Code > Download ZIP**) and unpack it. Then
+
+- on Windows, double-click `Start-Subagent-Console.cmd` (Windows may first ask whether you trust a downloaded file), or
+- on any computer, open `app/web/standalone.html` in Chrome or Edge and choose your `.claude` folder. This way you see everything up to now. Choose the folder again to see what is new.
+
+### Inside Claude Code
+
+As a plugin, it can open a pane beside the chat. In a Claude Code session in the terminal (needs Git):
+
+```
+/plugin install subagent-console --marketplace Altisdank/subagent-console
+```
+
+Start a new session, then type one of these, or just ask Claude to "show my subagents":
+
+| Type | What happens |
+| --- | --- |
+| `/subagents` | Opens the pane beside the chat. Needs Claude Code 2.1.287 or newer, no Node.js. |
+| `/subagent-console` | Claude picks the best way to show your subagents in this session. |
+| `/subagent-console:open` | Opens the full page in your browser. Needs Node.js. |
+| `/subagent-console:snapshot` | Saves the conversation as one HTML file. Needs Node.js. |
+| `/subagent-console:stop` | Stops the page that `open` started. |
+
+- **To update or remove it,** run `claude plugin update subagent-console@subagent-console` or `claude plugin uninstall subagent-console@subagent-console` in your terminal.
+- **Claude desktop app:** `/plugin` does not run there. Click **+** beside the message box, then **Plugins**, **Add marketplace**, type `Altisdank/subagent-console`, and add the plugin.
+- **Cloud sessions** (claude.ai/code, or in the desktop app): add it to your Claude account instead. On [claude.ai/customize/plugins](https://claude.ai/customize/plugins) choose **Add > Add marketplace**, type `Altisdank/subagent-console`, and add the plugin. It is there from your next new session.
+
+## Where does it work?
+
+There are three ways to look, and they show the same subagents and steps:
+
+- **The pane** opens inside Claude Code, beside the chat. It comes with the plugin.
+- **The page** opens in your browser, so you can have it next to Claude or on a second screen.
+- **A saved page** is one HTML file with everything up to that moment. It opens in any browser, also without internet, and does not update.
+
+✅ tested · 🟡 should work, not tested yet · ❓ unknown · ❌ does not work
+
+| Where you use Claude Code | Pane | Page in your browser | Saved page |
+| --- | --- | --- | --- |
+| **PowerShell on Windows** | 🟡 | 🟡 with or without Node.js | 🟡 needs Node.js |
+| **Terminal on Linux** (macOS: 🟡) | ✅ | ✅ | ✅ |
+| **Claude desktop app**, session on your computer | 🟡 not in WSL or SSH sessions | 🟡 reads the same logs | 🟡 |
+| **Claude desktop app**, cloud session | ✅ but the app may not show panes in every session | ❌ the logs are in the cloud, not on your computer | 🟡 Claude hands it to you in the chat |
+| **claude.ai/code in a browser**, cloud session | ❓ | ❌ same reason | 🟡 |
+| **Claude app on your phone** | ❓ do not count on it | ❌ but see below | 🟡 tested at phone size, not on a real phone |
+| **VS Code** | 🟡 extension 2.1.299 or newer | 🟡 | 🟡 |
+
+**On your phone,** for a session on your computer: start the page with `--lan` (`-Lan` on Windows, needs Node.js) and open the address it shows, on the same Wi-Fi. The address holds an access code. Do this only on a network you trust.
+
+<img src="docs/images/phone.png" width="640" alt="The list of subagents and one subagent at work, at phone size">
+
+## Seeing what they think
+
+Normally Claude Code saves only **how long** a subagent thought, not what. The console then shows just that. You can ask Claude Code to save a short summary from now on. On Windows, after installing, paste this in PowerShell:
+
+```powershell
+& "$env:LOCALAPPDATA\subagent-console\Start-Subagent-Console.cmd" -EnableThinking
+```
+
+It tells you what it will change, asks first, and keeps a copy of the old file. Or add it yourself to `settings.json` in your `.claude` folder:
+
+```json
+{
+  "showThinkingSummaries": true,
+  "env": { "CLAUDE_CODE_FORWARD_SUBAGENT_TEXT": "1" }
+}
+```
+
+- The first line, the one `-EnableThinking` adds, covers the main conversation and subagents that work in the background.
+- The `env` line is also needed for subagents in workflows and those Claude waits for.
+- You get a summary in English, not every word. It applies to new sessions. Old logs cannot be filled in.
+
+## Privacy
+
+- Only programs on your own computer can reach the page, unless you start it with `--lan`. There is no account, no tracking and no request to any other site.
+- It never changes a log. The only Claude Code file it can change is `settings.json`, when you run `-EnableThinking` and say yes.
+- **Look through a saved page before you share it.** Text that looks like passwords and keys is masked, but that can miss some, and everything else the subagents read and wrote is in the file.
+
+## Good to know
+
+- It shows, it does not steer. You stop or redirect subagents in Claude Code as usual.
+- A step appears when Claude Code has written it to the log, not word by word.
+- Claude Code normally deletes logs from the terminal after 30 days. Save a page if you want to keep something.
+- The log format belongs to Claude Code and can change. After a Claude Code update, something may be missing here until Subagent Console is updated too.
+- In a very long conversation, a saved page leaves out the oldest steps or shortens long results. It says where.
+
+## If something goes wrong
+
+| Problem | Try this |
+| --- | --- |
+| It finds no Claude Code logs | Use Claude Code once on this computer. If the logs are elsewhere, point to the folder with `--root <folder>` (`-ClaudeDir <folder>` on Windows). |
+| The page says it lost contact | The window it runs in was closed. Start it again. |
+| Updating says a folder could not be replaced | Close the Subagent Console window first, then paste the line again. |
+| Installing the plugin fails and mentions `git` | Install [Git](https://git-scm.com/downloads), open a new terminal and try again. |
+| PowerShell says it is locked down | Your organization limits PowerShell. Unpack the ZIP and open `app/web/standalone.html` instead. |
+
+## For developers
+
+No dependencies and no build tools: Node.js 18.3 or newer and plain JavaScript.
+
+```
+git clone https://github.com/Altisdank/subagent-console.git
+cd subagent-console
+npm start                # the console, for your own logs
+npm test                 # tests that need no browser (the others are skipped)
+npm run test:browser     # tests in a real browser, needs Playwright
+npm run build            # rebuilds app/web/standalone.html after a change in app/web or app/core
+npm run check:mod        # checks the plugin, needs Claude Code
+```
+
+| Folder | What is in it |
+| --- | --- |
+| `app/` | Everything that ships, and the plugin itself |
+| `app/core/` | Turns log lines into steps, the same code in Node.js and the browser |
+| `app/server/`, `app/cli.mjs` | The local server and the command line |
+| `app/web/` | The page |
+| `app/hooks/` | The pane inside Claude Code |
+| `*.ps1`, `*.cmd` | The Windows installer, launcher and built-in server |
+| `test/` | Tests and invented example logs |
+| `docs/` | The pictures above. `node docs/screenshots.mjs` takes them again. |
+
+Issues and pull requests are welcome. Please never attach real logs: they can hold private things.
+
+## License
+
+[MIT](LICENSE). The pictures show invented example data. Claude is a trademark of Anthropic, which has no part in this project.

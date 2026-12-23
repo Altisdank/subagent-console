@@ -8,64 +8,61 @@
    LAYOUT roster on the left, the opened agent's timeline in the middle, facts on
           the right; one column with drill-down on a phone.
 
-   Theme contract (works standalone and inside a claude.ai artifact):
-     - bare :root           = the complete LIGHT palette
-     - prefers-color-scheme = dark, unless the root says data-theme="light"
-     - data-theme="dark"    = dark, whatever the system says
-   The two dark blocks must stay identical; tools/check-contrast.mjs verifies it.
-   Every value below is checked by that script (WCAG 2.x contrast, AA). */
+   Theme: dark is the look of the product, also inside a claude.ai artifact and on a
+   computer set to light mode. Light is there for whoever picks it with the button:
+   :root[data-look="light"]. Text on every surface meets WCAG AA in both. */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* -- surfaces (daylight: paper and ink) -- */
-  --bg: #F4F2ED;            /* page plane */
-  --surface-1: #FFFFFF;     /* panels, rows, cards */
-  --surface-2: #F1EEE8;     /* hover, selected row, code spans */
-  --surface-3: #E9E5DE;     /* chips, pressed, inputs */
-  --well: #F6F4F0;          /* recessed: raw tool output */
-  --code-bg: #ECE9E2;       /* inline code in running text */
-  --line: #E3DFD7;          /* hairline, decorative separation */
-  --line-strong: #8C8375;   /* control boundaries, >= 3:1 on bg / surface-1 / surface-2 */
+  /* -- surfaces (the workshop in the evening, lit by small lamps) -- */
+  --bg: #0F0D0B;            /* page plane */
+  --surface-1: #171411;     /* panels, rows, cards */
+  --surface-2: #1F1B17;     /* hover, selected row, code spans */
+  --surface-3: #29241F;     /* chips, pressed, inputs */
+  --well: #0A0807;          /* recessed: raw tool output */
+  --code-bg: #231F1A;       /* inline code in running text */
+  --line: #2A251F;          /* hairline, decorative separation */
+  --line-strong: #7D7263;   /* control boundaries, >= 3:1 on bg / surface-1 / surface-2 */
 
   /* -- text -- */
-  --text: #1B1714;          /* soot ink */
-  --text-2: #4A433C;        /* secondary */
-  --text-3: #6A6258;        /* meta, still >= 4.5:1 on every surface */
-  --solid: #1B1714;         /* solid control fill: pressed filter, primary button, selected marker */
-  --text-on-solid: #FFFFFF;
-  --focus: #1B1714;         /* focus ring */
+  --text: #F1E9DA;          /* warm paper */
+  --text-2: #BDB2A2;        /* secondary */
+  --text-3: #9C9182;        /* meta, still >= 4.5:1 on every surface */
+  --solid: #F1E9DA;         /* solid control fill: pressed filter, primary button, selected marker */
+  --text-on-solid: #0F0D0B;
+  --focus: #F1E9DA;         /* focus ring */
 
   /* -- brand metal -- */
-  --brass: #8A6A2B;         /* wordmark glyph, chart marks */
-  --brass-line: rgba(138, 106, 43, 0.34); /* structural hairline between panes */
+  --brass: #C9A15A;         /* wordmark glyph, chart marks */
+  --brass-line: rgba(201, 161, 90, 0.24); /* structural hairline between panes */
 
   /* -- agent states: always icon shape + label + colour -- */
-  --st-pending: #857D71;    /* dotted ring */
-  --st-idle: #857D71;       /* crescent */
-  --st-running: #9A5B00;    /* lamp: ring (carries the 3:1) */
-  --st-running-fill: #FFAB2E; /* lamp: the lit disc */
-  --st-running-halo: rgba(255, 171, 46, 0.40);
-  --st-running-wash: #FFF5E3; /* faint light on a working row */
-  --st-waiting: #2B5FCB;    /* pause bars, blued steel */
-  --st-completed: #066A52;  /* check, verdigris */
-  --st-failed: #C02414;     /* cross, ember */
-  --st-killed: #3A342E;     /* stop square */
-  --danger-text: #B3200F;   /* error words, >= 4.5:1 */
-  --st-failed-wash: #FDEFEC;
+  --st-pending: #8A8072;    /* dotted ring */
+  --st-idle: #8A8072;       /* crescent */
+  --st-running: #FFB868;    /* lamp: ring (carries the 3:1) */
+  --st-running-fill: #FFB868; /* lamp: the lit disc */
+  --st-running-halo: rgba(255, 184, 104, 0.30);
+  --st-running-wash: rgba(255, 184, 104, 0.07); /* faint light on a working row */
+  --st-waiting: #6B9BEE;    /* pause bars, blued steel */
+  --st-completed: #63CFAE;  /* check, verdigris */
+  --st-failed: #E84D39;     /* cross, ember */
+  --st-killed: #A0968A;     /* stop square */
+  --danger-text: #F58A78;   /* error words, >= 4.5:1 */
+  --st-failed-wash: rgba(232, 77, 57, 0.10);
 
   /* -- content blocks -- */
-  --diff-add: #E1F2EB;
-  --diff-del: #FBE8E4;
+  --diff-add: rgba(99, 207, 174, 0.14);
+  --diff-del: rgba(232, 77, 57, 0.16);
 
   /* -- chart (one series: brass, stepped to pass the dataviz validator's band and chroma checks) -- */
-  --chart-1: #906C1C;
-  --chart-area: rgba(144, 108, 28, 0.12);
-  --chart-grid: #E3DFD7;
-  --chart-axis: #B9B2A6;
+  --chart-1: #BF9650;
+  --chart-area: rgba(191, 150, 80, 0.12);
+  --chart-grid: #2A251F;
+  --chart-axis: #4A4338;
 
-  --shadow-pop: 0 8px 24px rgba(27, 23, 20, 0.14);
-  --scrim: rgba(27, 23, 20, 0.35);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(10, 8, 7, 0.6);
 
   /* -- type: system fonts only, nothing is downloaded -- */
   --font-sans: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
@@ -148,85 +145,43 @@
   }
 }
 
-/* -- dark (the workshop in the evening, lit by small lamps) -- */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0F0D0B;
-    --surface-1: #171411;
-    --surface-2: #1F1B17;
-    --surface-3: #29241F;
-    --well: #0A0807;
-    --code-bg: #231F1A;
-    --line: #2A251F;
-    --line-strong: #7D7263;
-    --text: #F1E9DA;
-    --text-2: #BDB2A2;
-    --text-3: #9C9182;
-    --solid: #F1E9DA;
-    --text-on-solid: #0F0D0B;
-    --focus: #F1E9DA;
-    --brass: #C9A15A;
-    --brass-line: rgba(201, 161, 90, 0.24);
-    --st-pending: #8A8072;
-    --st-idle: #8A8072;
-    --st-running: #FFB868;
-    --st-running-fill: #FFB868;
-    --st-running-halo: rgba(255, 184, 104, 0.30);
-    --st-running-wash: rgba(255, 184, 104, 0.07);
-    --st-waiting: #6B9BEE;
-    --st-completed: #63CFAE;
-    --st-failed: #E84D39;
-    --st-killed: #A0968A;
-    --danger-text: #F58A78;
-    --st-failed-wash: rgba(232, 77, 57, 0.10);
-    --diff-add: rgba(99, 207, 174, 0.14);
-    --diff-del: rgba(232, 77, 57, 0.16);
-    --chart-1: #BF9650;
-    --chart-area: rgba(191, 150, 80, 0.12);
-    --chart-grid: #2A251F;
-    --chart-axis: #4A4338;
-    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
-    --scrim: rgba(10, 8, 7, 0.6);
-  }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0F0D0B;
-  --surface-1: #171411;
-  --surface-2: #1F1B17;
-  --surface-3: #29241F;
-  --well: #0A0807;
-  --code-bg: #231F1A;
-  --line: #2A251F;
-  --line-strong: #7D7263;
-  --text: #F1E9DA;
-  --text-2: #BDB2A2;
-  --text-3: #9C9182;
-  --solid: #F1E9DA;
-  --text-on-solid: #0F0D0B;
-  --focus: #F1E9DA;
-  --brass: #C9A15A;
-  --brass-line: rgba(201, 161, 90, 0.24);
-  --st-pending: #8A8072;
-  --st-idle: #8A8072;
-  --st-running: #FFB868;
-  --st-running-fill: #FFB868;
-  --st-running-halo: rgba(255, 184, 104, 0.30);
-  --st-running-wash: rgba(255, 184, 104, 0.07);
-  --st-waiting: #6B9BEE;
-  --st-completed: #63CFAE;
-  --st-failed: #E84D39;
-  --st-killed: #A0968A;
-  --danger-text: #F58A78;
-  --st-failed-wash: rgba(232, 77, 57, 0.10);
-  --diff-add: rgba(99, 207, 174, 0.14);
-  --diff-del: rgba(232, 77, 57, 0.16);
-  --chart-1: #BF9650;
-  --chart-area: rgba(191, 150, 80, 0.12);
-  --chart-grid: #2A251F;
-  --chart-axis: #4A4338;
-  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --scrim: rgba(10, 8, 7, 0.6);
+/* -- light (daylight: paper and ink) -- */
+:root[data-look="light"] {
+  color-scheme: light;
+  --bg: #F4F2ED;
+  --surface-1: #FFFFFF;
+  --surface-2: #F1EEE8;
+  --surface-3: #E9E5DE;
+  --well: #F6F4F0;
+  --code-bg: #ECE9E2;
+  --line: #E3DFD7;
+  --line-strong: #8C8375;
+  --text: #1B1714;
+  --text-2: #4A433C;
+  --text-3: #6A6258;
+  --solid: #1B1714;
+  --text-on-solid: #FFFFFF;
+  --focus: #1B1714;
+  --brass: #8A6A2B;
+  --brass-line: rgba(138, 106, 43, 0.34);
+  --st-pending: #857D71;
+  --st-idle: #857D71;
+  --st-running: #9A5B00;
+  --st-running-fill: #FFAB2E;
+  --st-running-halo: rgba(255, 171, 46, 0.40);
+  --st-running-wash: #FFF5E3;
+  --st-waiting: #2B5FCB;
+  --st-completed: #066A52;
+  --st-failed: #C02414;
+  --st-killed: #3A342E;
+  --danger-text: #B3200F;
+  --st-failed-wash: #FDEFEC;
+  --diff-add: #E1F2EB;
+  --diff-del: #FBE8E4;
+  --chart-1: #906C1C;
+  --chart-area: rgba(144, 108, 28, 0.12);
+  --chart-grid: #E3DFD7;
+  --chart-axis: #B9B2A6;
+  --shadow-pop: 0 8px 24px rgba(27, 23, 20, 0.14);
+  --scrim: rgba(27, 23, 20, 0.35);
 }

@@ -140,6 +140,7 @@ export async function openAgent(id, keep) {
   const a = agentById(id);
   if (!keep) o.ended = !isActive(a);
   if (o.follow === null || !isActive(a)) o.follow = isActive(a);
+  if (!keep) o.fromStart = !o.follow;
   dirty('roster', 'agent', 'timeline', 'facts');
   subscribe(id, o.next);
   if (o.prev) {
@@ -148,7 +149,7 @@ export async function openAgent(id, keep) {
       const head = await S.source.events(id, { limit: 60 });
       if (S.open !== o) return;
       const first = (head.events || []).findIndex((e) => e.kind === 'thinking' || e.kind === 'text' || e.kind === 'tool_call' || e.kind === 'report');
-      o.head = (head.events || []).slice(0, first === -1 ? undefined : first).filter((e) => e.kind === 'prompt');
+      o.head = (head.events || []).slice(0, first === -1 ? undefined : first).filter((e) => e.kind === 'prompt' || e.kind === 'system' || e.kind === 'meta');
       o.items = null;
       dirty('timeline');
     } catch { /* the task shows when the older steps are read */ }

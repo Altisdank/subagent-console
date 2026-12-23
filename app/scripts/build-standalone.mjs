@@ -14,8 +14,7 @@ export function renderStandalone() {
   return buildPage({
     blocks: { 'sc-copy': JSON.parse(fs.readFileSync(path.join(WEB_DIR, 'copy.json'), 'utf8')) },
     title: 'Subagent Console for Claude',
-    description: 'Visar Claude Codes subagenter och allt de gjorde: uppdrag, tankar, verktyg, resultat och slutrapport. Dra mappen .claude till sidan. Allt läses i webbläsaren och inget lämnar datorn. Shows what Claude Code subagents did, read from the folder you drop on the page.',
-    lang: 'sv',
+    description: 'Shows what Claude Code subagents did: tasks, thinking, tools, results and final reports. Drop the .claude folder on the page. Everything is read in the browser and nothing leaves the computer.',
     connect: "'self'", // opened through one of the two local servers it reads from there; from disk there is no 'self'
   });
 }

@@ -9,13 +9,5 @@
   "homepage": "https://github.com/Altisdank/subagent-console#readme",
   "repository": "https://github.com/Altisdank/subagent-console",
   "license": "MIT",
-  "keywords": ["subagents", "agents", "workflow", "transcript", "console", "viewer", "monitoring"],
-  "userConfig": {
-    "language": {
-      "type": "string",
-      "title": "Språk / Language",
-      "description": "Språk i Subagent Console: sv (svenska) eller en (engelska). The console's own language: sv (Swedish) or en (English).",
-      "default": "sv"
-    }
-  }
+  "keywords": ["subagents", "agents", "workflow", "transcript", "console", "viewer", "monitoring"]
 }

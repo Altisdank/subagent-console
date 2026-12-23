@@ -23,8 +23,7 @@
                        raw bytes (at most 8 MiB); X-File-Size = size right now, X-Offset = start used
 
   This file must stay pure ASCII (Windows PowerShell 5.1 reads a script without
-  a byte order mark in the ANSI code page). Swedish letters are written as
-  \uXXXX escapes and decoded by the U function.
+  a byte order mark in the ANSI code page).
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File .\subagent-console-mini.ps1
@@ -43,9 +42,6 @@ param(
     [string[]]$ClaudeDir = @(),
     # Folder with web/ and core/. Default: "app" next to this script.
     [string]$AppDir = '',
-    # sv/en also become the language of the page; auto = follow Windows for the text in this
-    # window and leave the page at its own default.
-    [ValidateSet('auto', 'sv', 'en')][string]$Lang = 'auto',
     # Do not look for Claude desktop app (Cowork) session folders.
     [switch]$NoDesktopScan
 )
@@ -57,9 +53,6 @@ $ErrorActionPreference = 'Stop'
 # (Only operations that are allowed in ConstrainedLanguage mode are used here.)
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
     $mode = $ExecutionContext.SessionState.LanguageMode
-    Write-Host ''
-    Write-Host ([regex]::Unescape('PowerShell \u00e4r l\u00e5st p\u00e5 den h\u00e4r datorn (spr\u00e5kl\u00e4ge: {0}), s\u00e5 Subagent Console for Claude kan inte startas h\u00e4rifr\u00e5n.') -f $mode)
-    Write-Host ([regex]::Unescape('Den inbyggda miniversionen beh\u00f6ver ett ol\u00e5st PowerShell. Har du Node.js? Starta d\u00e5:   node app\\cli.mjs'))
     Write-Host ''
     Write-Host ('PowerShell is locked down on this computer (language mode: {0}), so Subagent Console for Claude cannot be started from here.' -f $mode)
     Write-Host 'The built-in mini version needs an unlocked PowerShell. If you have Node.js, start:   node app\cli.mjs'
@@ -77,17 +70,13 @@ $script:MaxSlice = 8MB
 $script:MaxTreeFiles = 50000
 $script:MaxTreeDepth = 8
 $script:ReadExtensions = @('.jsonl', '.json', '.txt')
-$script:ListExtensions = @('.jsonl', '.json', '.txt', '.js')   # .js: only the NAME of a workflow script is used
+$script:ListExtensions = @('.jsonl', '.json', '.txt', '.js')
+$script:WorkflowScript = '^[^/]+/[^/]+/workflows/scripts/[^/]+\.js$'      # the page reads the planned phases in it
 $script:EpochTicks = (New-Object System.DateTime 1970, 1, 1, 0, 0, 0, ([System.DateTimeKind]::Utc)).Ticks
 $script:Utf8 = New-Object System.Text.UTF8Encoding $false
 $script:Roots = @()
 
 # ---------------------------------------------------------------- helpers ---
-
-function U([string]$Text) {
-    # Decodes \uXXXX escapes so this file can stay pure ASCII.
-    return [regex]::Unescape($Text)
-}
 
 function Test-IsWindows {
     return ([System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT)
@@ -97,53 +86,6 @@ function Get-HomeDir {
     # Claude Code uses %USERPROFILE%. $HOME can be another (network) drive on company computers.
     if ((Test-IsWindows) -and $env:USERPROFILE) { return $env:USERPROFILE }
     return $HOME
-}
-
-function Get-UiLang {
-    if ($Lang -ne 'auto') { return $Lang }
-    $names = @()
-    try { $names += (Get-UICulture).Name } catch { }
-    try { $names += (Get-Culture).Name } catch { }
-    foreach ($n in $names) { if ($n -like 'sv*') { return 'sv' } }
-    return 'en'
-}
-
-$script:UiLang = Get-UiLang
-$script:Text = @{
-    running = @{
-        sv = 'Subagent Console for Claude (inbyggd miniversion) \u00e4r ig\u00e5ng: {0}'
-        en = 'Subagent Console for Claude (built-in mini version) is running: {0}'
-    }
-    stop    = @{
-        sv = 'St\u00e4ng f\u00f6nstret eller tryck Ctrl+C f\u00f6r att st\u00e4nga av.'
-        en = 'Close this window or press Ctrl+C to stop.'
-    }
-    reading = @{
-        sv = 'L\u00e4ser fr\u00e5n: {0}'
-        en = 'Reading from: {0}'
-    }
-    noroot  = @{
-        sv = 'Hittar ingen Claude-mapp med konversationer ({0}). Har du k\u00f6rt Claude Code p\u00e5 den h\u00e4r datorn?'
-        en = 'No Claude folder with conversations found ({0}). Have you run Claude Code on this computer?'
-    }
-    already = @{
-        sv = 'Subagent Console for Claude \u00e4r redan ig\u00e5ng. Adressen \u00e4r {0}'
-        en = 'Subagent Console for Claude is already running. The address is {0}'
-    }
-    busy    = @{
-        sv = 'Port {0} \u00e4r upptagen av ett annat program. Prova en annan, till exempel: -Port {1}'
-        en = 'Port {0} is in use by another program. Try another one, for example: -Port {1}'
-    }
-    noweb   = @{
-        sv = 'Hittar inte webbsidans filer ({0}). \u00c4r hela mappen uppackad?'
-        en = 'The files of the web page were not found ({0}). Was the whole folder unpacked?'
-    }
-}
-
-function Say([string]$Id, [object[]]$FormatArgs = @()) {
-    $template = U $script:Text[$Id][$script:UiLang]
-    if ($FormatArgs.Count -gt 0) { return ($template -f $FormatArgs) }
-    return $template
 }
 
 function ConvertTo-JsonText([string]$Value) {
@@ -310,7 +252,7 @@ function Initialize-Roots {
     $script:Roots = @()
     if ($env:CLAUDE_CONFIG_DIR) { Add-Root $env:CLAUDE_CONFIG_DIR 'code' }
     Add-Root (Join-Path (Get-HomeDir) '.claude') 'code'
-    foreach ($extra in @($ClaudeDir | Where-Object { $_ })) { Add-Root $extra 'code' }
+    foreach ($extra in @($ClaudeDir | Where-Object { $_ })) { Add-Root ($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($extra)) 'code' }
     if (-not $NoDesktopScan) { Find-DesktopRoots }
 }
 
@@ -326,12 +268,10 @@ function Get-Root([hashtable]$Query) {
 # --------------------------------------------------------------- handlers ---
 
 function Get-HealthJson {
-    $pageLang = 'sv'
-    if ($Lang -ne 'auto') { $pageLang = $Lang }
     $items = @()
     foreach ($r in $script:Roots) { $items += '{"id":' + $r.Id + ',"kind":"' + $r.Kind + '","label":' + (ConvertTo-JsonText $r.Label) + '}' }
-    return '{"app":"' + $script:AppName + '","mode":"mini","version":' + (ConvertTo-JsonText $script:Version) + ',"apiVersion":1,"lang":"' + $pageLang +
-    '","readOnly":true,"api":"raw","powershell":"' + $PSVersionTable.PSVersion.ToString() + '","roots":[' + ($items -join ',') + ']}'
+    return '{"app":"' + $script:AppName + '","mode":"mini","version":' + (ConvertTo-JsonText $script:Version) + ',"apiVersion":1' +
+    ',"readOnly":true,"api":"raw","powershell":"' + $PSVersionTable.PSVersion.ToString() + '","roots":[' + ($items -join ',') + ']}'
 }
 
 function Get-RootsJson {
@@ -466,7 +406,7 @@ function Read-Slice([hashtable]$Root, [hashtable]$Query) {
     $full = Resolve-SafePath $Root.Path $rel
     if (-not $full) { return New-ErrorResponse 400 'bad path' }
     $ext = [System.IO.Path]::GetExtension($full).ToLowerInvariant()
-    if ($script:ReadExtensions -notcontains $ext) { return New-ErrorResponse 403 'file type not allowed' }
+    if ($script:ReadExtensions -notcontains $ext -and $rel -notmatch $script:WorkflowScript) { return New-ErrorResponse 403 'file type not allowed' }
     if (-not (Test-Path -LiteralPath $full -PathType Leaf) -or (Test-LinkBelow $Root.Path $rel)) { return New-ErrorResponse 404 'not found' }
 
     [long]$offset = 0
@@ -717,7 +657,7 @@ function Test-OurServer([int]$TestPort) {
         $task = $client.ConnectAsync('127.0.0.1', $TestPort)
         if (-not ($task.Wait(600) -and $client.Connected)) { return $false }
         $stream = $client.GetStream()
-        $stream.ReadTimeout = 1500
+        $stream.ReadTimeout = 5000        # the mini server answers one request at a time and may be listing files
         $stream.WriteTimeout = 1500
         $bytes = [System.Text.Encoding]::ASCII.GetBytes("GET /api/health HTTP/1.1`r`nHost: 127.0.0.1:$TestPort`r`nConnection: close`r`n`r`n")
         $stream.Write($bytes, 0, $bytes.Length)
@@ -746,7 +686,7 @@ $app = [System.IO.Path]::GetFullPath($app)
 $script:WebDir = Join-Path $app 'web'
 $script:CoreDir = Join-Path $app 'core'
 if (-not (Test-Path -LiteralPath (Join-Path $script:WebDir 'index.html') -PathType Leaf)) {
-    Write-Host (Say 'noweb' @($script:WebDir)) -ForegroundColor Red
+    Write-Host ('The files of the web page were not found (' + $script:WebDir + '). Was the whole folder unpacked?') -ForegroundColor Red
     exit 1
 }
 try {
@@ -768,14 +708,14 @@ while (-not $server) {
         # Is it Subagent Console itself (started twice)? Then just show it.
         if (Test-OurServer $candidate) {
             $running = 'http://127.0.0.1:' + $candidate + '/'
-            Write-Host (Say 'already' @($running)) -ForegroundColor Green
+            Write-Host ('Subagent Console for Claude is already running. The address is ' + $running) -ForegroundColor Green
             if (-not $NoOpen) { try { Start-Process $running } catch { } }
             exit 0
         }
         # Something else: try the next port.
         $tries++
         if ($explicitPort -or $tries -ge $script:PortTries) {
-            Write-Host (Say 'busy' @($candidate, ($candidate + 1))) -ForegroundColor Red
+            Write-Host ('Port ' + $candidate + ' is in use by another program. Try another one, for example: -Port ' + ($candidate + 1)) -ForegroundColor Red
             Write-Host ('  ' + $_.Exception.Message) -ForegroundColor DarkGray
             exit 1
         }
@@ -785,15 +725,15 @@ while (-not $server) {
 
 $url = 'http://127.0.0.1:' + $candidate + '/'
 Write-Host ''
-Write-Host (Say 'running' @($url)) -ForegroundColor Green
+Write-Host ('Subagent Console for Claude (built-in mini version) is running: ' + $url) -ForegroundColor Green
 if ($script:Roots.Count -eq 0) {
     $shown = Join-Path (Get-HomeDir) '.claude'
-    Write-Host (Say 'noroot' @($shown)) -ForegroundColor Yellow
+    Write-Host ('No Claude folder with conversations found (' + $shown + '). Have you run Claude Code on this computer?') -ForegroundColor Yellow
 } else {
-    foreach ($r in $script:Roots | Select-Object -First 3) { Write-Host (Say 'reading' @($r.Path)) }
+    foreach ($r in $script:Roots | Select-Object -First 3) { Write-Host ('Reading from: ' + $r.Path) }
     if ($script:Roots.Count -gt 3) { Write-Host ('  ... +' + ($script:Roots.Count - 3)) }
 }
-Write-Host (Say 'stop')
+Write-Host 'Close this window or press Ctrl+C to stop.'
 Write-Host ''
 
 if (-not $NoOpen) {

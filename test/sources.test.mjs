@@ -277,27 +277,27 @@ test('live: rows, a half-written row, a new agent and a rewritten file arrive in
   for (const [name, source] of Object.entries(sources)) runs[name] = await follow(source, a.id);
   const all = Object.entries(runs);
 
-  f2.live.append('running', [say('ett'), tool('Read', { file_path: '/work/x.txt' }, 'innehåll'), say('två')]);
+  f2.live.append('running', [say('one'), tool('Read', { file_path: '/work/x.txt' }, 'contents'), say('two')]);
   await until(() => all.every(([, r]) => texts(r.appended).length === 2), 'the new rows');
   const file = path.join(f2.out, a.file);
-  const whole = JSON.stringify({ parentUuid: null, isSidechain: true, agentId: a.agentId, message: { model: 'm', id: 'msg_half', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'tre åäö 🦐' }], stop_reason: 'tool_use', usage: { input_tokens: 1, output_tokens: 1 } }, type: 'assistant', uuid: '00000000-0000-4000-8000-00000000ffff', timestamp: new Date().toISOString() }) + '\n';
+  const whole = JSON.stringify({ parentUuid: null, isSidechain: true, agentId: a.agentId, message: { model: 'm', id: 'msg_half', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'three åäö 🦐' }], stop_reason: 'tool_use', usage: { input_tokens: 1, output_tokens: 1 } }, type: 'assistant', uuid: '00000000-0000-4000-8000-00000000ffff', timestamp: new Date().toISOString() }) + '\n';
   const bytes = Buffer.from(whole);
   fs.appendFileSync(file, bytes.subarray(0, bytes.length - 60));
   await wait(400);
-  for (const [name, r] of all) assert.deepEqual(texts(r.appended), ['ett', 'två'], name + ': half a row is not shown');
+  for (const [name, r] of all) assert.deepEqual(texts(r.appended), ['one', 'two'], name + ': half a row is not shown');
   fs.appendFileSync(file, bytes.subarray(bytes.length - 60));
   await until(() => all.every(([, r]) => texts(r.appended).length === 3), 'the completed row');
   for (const [name, r] of all) {
-    assert.deepEqual(texts(r.appended), ['ett', 'två', 'tre åäö 🦐'], name);
+    assert.deepEqual(texts(r.appended), ['one', 'two', 'three åäö 🦐'], name);
     assert.equal(new Set(r.appended.map((e) => e.id)).size, r.appended.length, name + ': nothing twice');
     assert.equal(r.states[0], 'live', name);
   }
 
   const sub = path.dirname(file);
-  fs.writeFileSync(path.join(sub, 'agent-anew1.jsonl'), JSON.stringify({ parentUuid: null, isSidechain: true, agentId: 'anew1', type: 'user', message: { role: 'user', content: 'Ett nytt uppdrag' }, uuid: '00000000-0000-4000-8000-00000000aaaa', timestamp: new Date().toISOString() }) + '\n');
-  fs.writeFileSync(path.join(sub, 'agent-anew1.meta.json'), JSON.stringify({ description: 'Ny agent', agentType: 'Explore' }));
+  fs.writeFileSync(path.join(sub, 'agent-anew1.jsonl'), JSON.stringify({ parentUuid: null, isSidechain: true, agentId: 'anew1', type: 'user', message: { role: 'user', content: 'A new task' }, uuid: '00000000-0000-4000-8000-00000000aaaa', timestamp: new Date().toISOString() }) + '\n');
+  fs.writeFileSync(path.join(sub, 'agent-anew1.meta.json'), JSON.stringify({ description: 'New agent', agentType: 'Explore' }));
   for (const [name, source] of Object.entries(sources)) {
-    await until(async () => (await source.session(a.sessionId)).session.agents.some((x) => x.agentId === 'anew1' && x.description === 'Ny agent'), name + ': the new agent');
+    await until(async () => (await source.session(a.sessionId)).session.agents.some((x) => x.agentId === 'anew1' && x.description === 'New agent'), name + ': the new agent');
     assert.ok(runs[name].trees > 0 || runs[name].agents.some((x) => x.agentId === 'anew1'), name + ': the page was told');
   }
 
@@ -320,7 +320,7 @@ test('the first look at a big log names the same start as the server', async () 
   const user = (n, content) => JSON.stringify({ parentUuid: null, isSidechain: true, agentId: 'alate', type: 'user', message: { role: 'user', content }, uuid: 'p' + n, timestamp: at(n) }) + '\n';
   const text = (n, s) => JSON.stringify({ parentUuid: null, isSidechain: true, agentId: 'alate', message: { model: 'm', id: 'm' + n, type: 'message', role: 'assistant', content: [{ type: 'text', text: s }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }, type: 'assistant', uuid: 'a' + n, timestamp: at(n) }) + '\n';
   // the start, a middle that a first look does not read, and at the end one more prompt
-  fs.writeFileSync(path.join(sub, 'agent-alate.jsonl'), user(0, 'Första uppdraget') + text(1, 'x'.repeat(300_000)) + user(30, 'Fortsätt') + text(31, 'klart'));
+  fs.writeFileSync(path.join(sub, 'agent-alate.jsonl'), user(0, 'The first task') + text(1, 'x'.repeat(300_000)) + user(30, 'Continue') + text(31, 'done'));
   const index = new Index({ roots: [{ id: 'r0', dir: path.join(dir, 'projects'), label: 'x' }], watch: false }).rescan();
   index.quickLook(index.agents.get(sid + '.alate'));
   const s = await folderSourceFromDrop(dropOf(path.join(dir, 'projects')));
@@ -340,29 +340,29 @@ test('live: silence, and a workflow run that appears and ends, reach a page with
   const sub = path.join(project, sid, 'subagents');
   fs.mkdirSync(sub, { recursive: true });
   const main = path.join(project, sid + '.jsonl');
-  fs.writeFileSync(main, row({ type: 'user', uuid: 'u0', message: { role: 'user', content: 'Kör flödet' } }) + row(said(1, { type: 'tool_use', id: 'toolu_flow', name: 'Workflow', input: { scriptPath: 'koll.js' } })));
-  fs.appendFileSync(main, row({ type: 'user', uuid: 'u2', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_flow', content: 'Workflow launched' }] }, toolUseResult: { status: 'async_launched', taskType: 'local_workflow', workflowName: 'koll', runId: 'wf_1' } }));
-  fs.writeFileSync(path.join(sub, 'agent-atyst.jsonl'), row({ isSidechain: true, agentId: 'atyst', type: 'user', uuid: 'q0', message: { role: 'user', content: 'Bli tyst' } }));
+  fs.writeFileSync(main, row({ type: 'user', uuid: 'u0', message: { role: 'user', content: 'Run the workflow' } }) + row(said(1, { type: 'tool_use', id: 'toolu_flow', name: 'Workflow', input: { scriptPath: 'check.js' } })));
+  fs.appendFileSync(main, row({ type: 'user', uuid: 'u2', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_flow', content: 'Workflow launched' }] }, toolUseResult: { status: 'async_launched', taskType: 'local_workflow', workflowName: 'check', runId: 'wf_1' } }));
+  fs.writeFileSync(path.join(sub, 'agent-aquiet.jsonl'), row({ isSidechain: true, agentId: 'aquiet', type: 'user', uuid: 'q0', message: { role: 'user', content: 'Go quiet' } }));
 
   const s = await folderSourceFromDrop(dropOf(dir), { pollMs: 40, fullMs: 200, tuning: { modelIdleMs: 1500 } });
   undo.push(() => s.close());
-  const status = async () => (await s.session(sid)).session.agents.find((a) => a.agentId === 'atyst').status;
+  const status = async () => (await s.session(sid)).session.agents.find((a) => a.agentId === 'aquiet').status;
   assert.equal(await status(), 'running');
   const seen = [];
   let trees = 0;
   const stop = s.subscribe({}, (m) => { if (m.type === 'agent') seen.push([m.agent.agentId, m.agent.status]); if (m.type === 'tree') trees++; });
-  await until(() => seen.some(([id, st]) => id === 'atyst' && st === 'stalled'), 'the page to hear that the agent went silent');
+  await until(() => seen.some(([id, st]) => id === 'aquiet' && st === 'stalled'), 'the page to hear that the agent went silent');
 
   const run = path.join(sub, 'workflows', 'wf_1');
   fs.mkdirSync(run, { recursive: true }); // the folder comes after the call has returned
-  fs.writeFileSync(path.join(run, 'agent-aflow.jsonl'), row({ isSidechain: true, agentId: 'aflow', type: 'user', uuid: 'f0', message: { role: 'user', content: 'Ett steg' } }));
+  fs.writeFileSync(path.join(run, 'agent-aflow.jsonl'), row({ isSidechain: true, agentId: 'aflow', type: 'user', uuid: 'f0', message: { role: 'user', content: 'One step' } }));
   const flow = async () => (await s.session(sid)).session.workflows[0];
   await until(flow, 'the run');
   assert.equal((await flow()).toolUseId, 'toolu_flow');
   await wait(300); // what the new files caused has been told
   trees = 0;
   fs.mkdirSync(path.join(project, sid, 'workflows'), { recursive: true });
-  fs.writeFileSync(path.join(project, sid, 'workflows', 'wf_1.json'), JSON.stringify({ status: 'completed', workflowName: 'koll', startTime: Date.now() - 1000, durationMs: 900, phases: [], workflowProgress: [] }));
+  fs.writeFileSync(path.join(project, sid, 'workflows', 'wf_1.json'), JSON.stringify({ status: 'completed', workflowName: 'check', startTime: Date.now() - 1000, durationMs: 900, phases: [], workflowProgress: [] }));
   await until(() => trees > 0, 'the page to hear that the run ended');
   assert.equal((await flow()).status, 'completed');
   stop();
@@ -377,10 +377,10 @@ test('live: the server goes away and comes back; nothing is lost or repeated', a
   await until(() => r.states.includes('live'), 'live');
   await s.stop();
   await until(() => r.states.includes('reconnecting'), 'the lost connection');
-  f3.live.append('running', [say('medan den var borta')]);
+  f3.live.append('running', [say('while it was away')]);
   s = await nodeServer(f3.projects, s.port);
   await until(() => texts(r.appended).length === 1, 'the missed row');
-  assert.deepEqual(texts(r.appended), ['medan den var borta']);
+  assert.deepEqual(texts(r.appended), ['while it was away']);
   assert.equal(r.states[r.states.length - 1], 'live');
   r.stop();
   source.close();
@@ -406,10 +406,10 @@ test('a row larger than one read, and thousands of rows', async () => {
   const sub = path.join(dir, 'projects', '-work-big', sid, 'subagents');
   fs.mkdirSync(sub, { recursive: true });
   const row = (n, text) => JSON.stringify({ parentUuid: null, isSidechain: true, agentId: 'abig', message: { model: 'm', id: 'msg_' + n, type: 'message', role: 'assistant', content: [{ type: 'text', text }], stop_reason: 'tool_use', usage: { input_tokens: 1, output_tokens: 1 } }, type: 'assistant', uuid: 'u' + n, timestamp: new Date(1.7e12 + n * 1000).toISOString() }) + '\n';
-  fs.writeFileSync(path.join(sub, 'agent-abig.jsonl'), Array.from({ length: 5000 }, (_, i) => row(i, 'rad ' + i)).join('') + row(5000, 'S' + 'x'.repeat(9 << 20)) + row(5001, 'sist'));
+  fs.writeFileSync(path.join(sub, 'agent-abig.jsonl'), Array.from({ length: 5000 }, (_, i) => row(i, 'row ' + i)).join('') + row(5000, 'S' + 'x'.repeat(9 << 20)) + row(5001, 'last'));
   const s = await folderSourceFromDrop(dropOf(path.join(dir, 'projects')));
   const last = await s.events(sid + '.abig', { tail: 2 });
-  assert.deepEqual([last.totalRows, last.events[0].truncated, last.events[1].text], [5002, true, 'sist']);
+  assert.deepEqual([last.totalRows, last.events[0].truncated, last.events[1].text], [5002, true, 'last']);
   assert.equal((await s.row(sid + '.abig', last.events[0].at))[0].text.length, (9 << 20) + 1);
   const first = await s.events(sid + '.abig', { limit: 99999 });
   assert.equal(first.rows, 2000, 'at most 2,000 rows per page');

@@ -109,22 +109,22 @@ test('live: appended rows reach the page through the event stream and through a 
   }, a.id);
   const log = () => page.evaluate(() => window.log);
   const both = async (n, what) => { await until(async () => { const l = await log(); return l.server.texts.length >= n && l['dropped folder'].texts.length >= n; }, what, 10_000); return log(); };
-  f2.live.append('running', [say('ett 🦐'), tool('Read', { file_path: '/x' }, 'y'), say('två')]);
+  f2.live.append('running', [say('one 🦐'), tool('Read', { file_path: '/x' }, 'y'), say('two')]);
   await both(2, 'the new rows');
   await until(async () => { const l = await log(); return l.server.agents > 0 && l['dropped folder'].agents > 0; }, 'the new state of the agent');
   let l = await log();
-  for (const name of ['server', 'dropped folder']) assert.deepEqual([l[name].texts, new Set(l[name].ids).size === l[name].ids.length, l[name].states[0], l[name].agents > 0], [['ett 🦐', 'två'], true, 'live', true], name);
+  for (const name of ['server', 'dropped folder']) assert.deepEqual([l[name].texts, new Set(l[name].ids).size === l[name].ids.length, l[name].states[0], l[name].agents > 0], [['one 🦐', 'two'], true, 'live', true], name);
   assert.deepEqual(l['picked folder'].texts, [], 'a picked folder is a copy');
 
   // the server stops, the log grows, the server comes back on the same port
   await s2.stop();
   await until(async () => (await log()).server.states.includes('reconnecting'), 'the lost connection');
-  f2.live.append('running', [say('tre')]);
+  f2.live.append('running', [say('three')]);
   s2 = await serve(f2.projects, s2.port);
   l = await both(3, 'the row written meanwhile');
-  f2.live.append('running', [say('fyra')]);
+  f2.live.append('running', [say('four')]);
   l = await both(4, 'the row after that');
-  for (const name of ['server', 'dropped folder']) assert.deepEqual([l[name].texts, new Set(l[name].ids).size === l[name].ids.length, l[name].resets], [['ett 🦐', 'två', 'tre', 'fyra'], true, 0], name);
+  for (const name of ['server', 'dropped folder']) assert.deepEqual([l[name].texts, new Set(l[name].ids).size === l[name].ids.length, l[name].resets], [['one 🦐', 'two', 'three', 'four'], true, 0], name);
   assert.equal(l.server.states[l.server.states.length - 1], 'live');
   await close();
 });
@@ -193,8 +193,8 @@ test('standalone page on any web address: drop the .claude folder, read, and fol
   await roster(page).waitFor();
   const a = f3.manifest.agents.running;
   await openAgent(page, a.description);
-  f3.live.append('running', [say('Nytt steg efter att mappen släpptes.')]);
-  await steps(page).getByText('Nytt steg efter att mappen släpptes.').first().waitFor({ timeout: 10_000 });
+  f3.live.append('running', [say('A new step after the folder was dropped.')]);
+  await steps(page).getByText('A new step after the folder was dropped.').first().waitFor({ timeout: 10_000 });
   await openAgent(page, f3.manifest.agents.report.description);
   await steps(page).getByText(firstWords(f3.manifest.agents.report.report)).first().waitFor();
   const text = await page.content();
@@ -215,7 +215,7 @@ test('standalone page from disk: the folder input works; a drop is refused by th
   await input.setInputFiles(f4.claudeDir);
   await roster(page).waitFor();
   // the log goes on after the folder was picked: what was there at that moment can still be read
-  f4.live.append('running', [say('Efter att mappen valdes.')]);
+  f4.live.append('running', [say('After the folder was picked.')]);
   await openAgent(page, f4.manifest.agents.running.description);
   await until(async () => (await steps(page).locator('button').count()) > 0, 'its steps');
   await openAgent(page, f4.manifest.agents.report.description);

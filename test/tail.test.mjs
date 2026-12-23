@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { Index } from '../app/server/index.mjs';
+import { createIndexer } from '../app/core/indexer.mjs';
 
 const SID = '11111111-2222-4333-8444-555555555555';
 const temp = []; // removed when this file is done
@@ -313,6 +314,37 @@ test('the tool was cut off by a shutdown: stalled at once', () => {
   assert.equal(t.index.summary(t.a).status, 'stalled');
 });
 
+test('the tool was cut off by a shutdown, as 2.1.356 writes it: only the text says so', () => {
+  const note = 'Exit code 137\nhalf of the output\n\nThis command was cut off: it was killed while Claude Code was shutting down, so any exit code comes from the kill.';
+  const status = (text, extra, error) => {
+    const t = setup();
+    fs.appendFileSync(t.file, [R.prompt('Sleep'), R.call('toolu_1', 'Bash', { command: 'sleep 99' }), R.result('toolu_1', text, 0, extra, error)].join('\n') + '\n');
+    t.index.quickLook(t.a);
+    const first = t.index.summary(t.a).status;
+    t.index.tick();
+    return [first, t.index.summary(t.a).status];
+  };
+  assert.deepEqual(status(note, { toolUseResult: 'Error: ' + note }, true), ['stalled', 'stalled']);
+  assert.deepEqual(status('In the log: ' + note, { toolUseResult: { stdout: note } }, false), ['running', 'running'], 'somebody only read about it');
+});
+
+test('an agent that was only just launched in the background is working, not done', async () => {
+  const t = setup();
+  const kid = (name, meta) => { fs.writeFileSync(path.join(t.sub, `agent-${name}.jsonl`), [R.prompt('Count the gulls', 2000), R.think(500)].join('\n') + '\n'); fs.writeFileSync(path.join(t.sub, `agent-${name}.meta.json`), JSON.stringify({ description: name, ...meta })); };
+  // inside an agent's own file there is no toolUseResult: only the text of the answer
+  fs.appendFileSync(t.file, [R.prompt('Split it', 9000), R.call('toolu_k', 'Agent', { description: 'kid', prompt: 'Count the gulls', run_in_background: true }, 2200),
+    R.result('toolu_k', [{ type: 'text', text: 'Async agent launched successfully. (Invented note.)\nagentId: kid1 (internal ID)\nThe agent is working in the background.' }], 2100)].join('\n') + '\n');
+  kid('kid1', { toolUseId: 'toolu_k', parentAgentId: 'a1' });
+  // a teammate: the call says "spawned" and gives another kind of id
+  const main = (o) => row({ ...JSON.parse(o), isSidechain: false });
+  fs.appendFileSync(path.join(t.root, '-proj', SID + '.jsonl'), [main(R.call('toolu_m', 'Agent', { description: 'mate', prompt: 'Count the gulls', name: 'Alice' }, 2200)),
+    main(R.result('toolu_m', [{ type: 'text', text: 'Spawned.' }], 2100, { toolUseResult: { status: 'teammate_spawned', agent_id: 'Alice@core' } }))].join('\n') + '\n');
+  kid('aAlice-1', { toolUseId: 'toolu_m' });
+  t.index.rescan();
+  for (const a of [...t.index.agents.values()]) await t.index.ensureScanned(a);
+  assert.deepEqual(['kid1', 'aAlice-1'].map((id) => t.index.summary(t.index.agents.get(SID + '.' + id)).status), ['running', 'running']);
+});
+
 test('session registry: a living process explains a long silence, a dead one ends it', () => {
   const t = setup();
   const dir = path.join(t.base, 'sessions');
@@ -402,6 +434,24 @@ test('workflow run: phases from the script, then results, errors and the end fro
   assert.deepEqual([byId.w1.status, byId.w2.status, byId.w2.error, byId.w3.status], ['completed', 'failed', 'Invented failure', 'stopped'], 'the run is over and w3 was cut off');
 });
 
+test('a workflow run that failed and was resumed under the same id is working again', async () => {
+  const t = setup();
+  const run = path.join(t.sub, 'workflows', 'wf_again');
+  const file = path.join(run, 'agent-w1.jsonl');
+  const hour = 3600_000;
+  fs.mkdirSync(run, { recursive: true });
+  fs.mkdirSync(path.join(path.dirname(t.sub), 'workflows'), { recursive: true });
+  const started = row({ type: 'started', key: 'v2:same', agentId: 'w1', label: 'count', phase: 'Count' }) + '\n';
+  fs.writeFileSync(path.join(run, 'journal.jsonl'), started);
+  fs.writeFileSync(file, [R.prompt('Count', hour), R.apiError('Invented limit reached', hour - 5000)].join('\n') + '\n');
+  fs.writeFileSync(path.join(path.dirname(t.sub), 'workflows', 'wf_again.json'), row({ runId: 'wf_again', status: 'completed', startTime: Date.now() - hour, timestamp: new Date(Date.now() - hour + 5100).toISOString(), workflowProgress: [{ type: 'workflow_agent', agentId: 'w1', state: 'error', error: 'Invented limit reached' }] }));
+  const look = async () => { t.index.rescan(); await t.index.ensureScanned(t.index.agents.get(SID + '.w1')); const s = t.index.session(SID); return [s.agents.find((x) => x.agentId === 'w1').status, s.workflows[0].status, typeof s.workflows[0].endedAt]; };
+  assert.deepEqual(await look(), ['failed', 'completed', 'number']);
+  fs.appendFileSync(path.join(run, 'journal.jsonl'), started);
+  fs.appendFileSync(file, R.think(1000) + '\n' + R.call('toolu_1', 'Bash', { command: 'ls' }, 500) + '\n');
+  assert.deepEqual(await look(), ['running', 'running', 'object'], 'the run file is from last time');
+});
+
 test('a workflow agent that was cut off and started again: the first attempt is stopped, not working', () => {
   const t = setup();
   const run = path.join(t.sub, 'workflows', 'wf_retry');
@@ -452,6 +502,33 @@ test('tier 1: the size of the conversation is found even when the last window ho
   t.index.quickLook(t.a);
   const s = t.index.summary(t.a);
   assert.deepEqual([s.exact, s.tokens.context, s.status], [false, 900, 'running']);
+});
+
+test('tier 1: the server and the page without a server say the same, also about a row across the edge of the window', async () => {
+  const t = setup();
+  const say = (kb, tokens, stop, block = { type: 'text', text: 'x'.repeat(kb * 1024) }) => { const o = JSON.parse(R.assistant(block, stop, 1000)); o.message.usage = { input_tokens: tokens, output_tokens: 0 }; return row(o); };
+  const call = (id, tokens) => say(0, tokens, 'tool_use', { type: 'tool_use', id, name: 'Read', input: {} });
+  const logs = {
+    edge: [R.prompt('Write', 9000), call('toolu_1', 100), R.result('toolu_1', 'x'.repeat(40 * 1024), 5000), say(40, 777, 'end_turn')],
+    picture: [R.prompt('Look', 9000), call('toolu_1', 100), R.result('toolu_1', 'x'.repeat(200 * 1024), 5000), call('toolu_2', 900), R.result('toolu_2', 'x'.repeat(100 * 1024), 900), R.result('toolu_3', 'ok', 800)],
+  };
+  for (const [name, rows] of Object.entries(logs)) fs.writeFileSync(path.join(t.sub, `agent-${name}.jsonl`), rows.join('\n') + '\n');
+  t.index.rescan();
+  const paths = fs.readdirSync(t.sub).map((f) => '-proj/' + SID + '/subagents/' + f);
+  const page = createIndexer({
+    label: 'x', live: true, roots: [{ id: 'r0', label: 'x' }],
+    list: async () => paths.map((p) => { const s = fs.statSync(path.join(t.root, p)); return { root: 'r0', path: p, size: s.size, mtimeMs: s.mtimeMs }; }),
+    read: async (_, p, from, to) => new Uint8Array(fs.readFileSync(path.join(t.root, p)).subarray(from, to)),
+  });
+  await page.tree();
+  const short = (s) => [s.exact, s.status, s.tokens.context, typeof s.endedAt];
+  for (const [name, want] of Object.entries({ edge: [false, 'completed', 777, 'number'], picture: [false, 'running', 900, 'object'] })) {
+    const a = t.index.agents.get(SID + '.' + name);
+    t.index.quickLook(a);
+    assert.deepEqual(short(t.index.summary(a)), want, name + ', server');
+    assert.deepEqual(short(page.summary(a.key)), want, name + ', page');
+  }
+  page.close();
 });
 
 test('a half-written last row does not make the counters unknown', async () => {

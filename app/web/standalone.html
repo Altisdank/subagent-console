@@ -1,13 +1,14 @@
 <!doctype html>
-<html lang="sv">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xG4MZsxqgt1/6OjQqxngk13o7a+Pmvh1XrLjwDx5mH4='; style-src 'sha256-IZsF+ebbQeVCwt3FedY4j0DaY7z3DHbuIsfoXgWKPoY='; img-src data: blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-So/EK7P9rQOrvJrJ2EKEHAfZ2/7Jxes+8P9GX1wnZvY='; style-src 'sha256-atd+R9yJAUnr5zGKeBvDeKUkJdnbMnTdakKWYbP1030='; img-src data: blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="x-dns-prefetch-control" content="off">
 <title>Subagent Console for Claude</title>
-<meta name="claude:search" content="Visar Claude Codes subagenter och allt de gjorde: uppdrag, tankar, verktyg, resultat och slutrapport. Dra mappen .claude till sidan. Allt läses i webbläsaren och inget lämnar datorn. Shows what Claude Code subagents did, read from the folder you drop on the page.">
+<meta name="claude:search" content="Shows what Claude Code subagents did: tasks, thinking, tools, results and final reports. Drop the .claude folder on the page. Everything is read in the browser and nothing leaves the computer.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark light">
 <style>
 /* Subagent Console - design tokens
    IDEA   light = work. A subagent that is working is a lit lamp (flame amber);
@@ -19,64 +20,61 @@
    LAYOUT roster on the left, the opened agent's timeline in the middle, facts on
           the right; one column with drill-down on a phone.
 
-   Theme contract (works standalone and inside a claude.ai artifact):
-     - bare :root           = the complete LIGHT palette
-     - prefers-color-scheme = dark, unless the root says data-theme="light"
-     - data-theme="dark"    = dark, whatever the system says
-   The two dark blocks must stay identical; tools/check-contrast.mjs verifies it.
-   Every value below is checked by that script (WCAG 2.x contrast, AA). */
+   Theme: dark is the look of the product, also inside a claude.ai artifact and on a
+   computer set to light mode. Light is there for whoever picks it with the button:
+   :root[data-look="light"]. Text on every surface meets WCAG AA in both. */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* -- surfaces (daylight: paper and ink) -- */
-  --bg: #F4F2ED;            /* page plane */
-  --surface-1: #FFFFFF;     /* panels, rows, cards */
-  --surface-2: #F1EEE8;     /* hover, selected row, code spans */
-  --surface-3: #E9E5DE;     /* chips, pressed, inputs */
-  --well: #F6F4F0;          /* recessed: raw tool output */
-  --code-bg: #ECE9E2;       /* inline code in running text */
-  --line: #E3DFD7;          /* hairline, decorative separation */
-  --line-strong: #8C8375;   /* control boundaries, >= 3:1 on bg / surface-1 / surface-2 */
+  /* -- surfaces (the workshop in the evening, lit by small lamps) -- */
+  --bg: #0F0D0B;            /* page plane */
+  --surface-1: #171411;     /* panels, rows, cards */
+  --surface-2: #1F1B17;     /* hover, selected row, code spans */
+  --surface-3: #29241F;     /* chips, pressed, inputs */
+  --well: #0A0807;          /* recessed: raw tool output */
+  --code-bg: #231F1A;       /* inline code in running text */
+  --line: #2A251F;          /* hairline, decorative separation */
+  --line-strong: #7D7263;   /* control boundaries, >= 3:1 on bg / surface-1 / surface-2 */
 
   /* -- text -- */
-  --text: #1B1714;          /* soot ink */
-  --text-2: #4A433C;        /* secondary */
-  --text-3: #6A6258;        /* meta, still >= 4.5:1 on every surface */
-  --solid: #1B1714;         /* solid control fill: pressed filter, primary button, selected marker */
-  --text-on-solid: #FFFFFF;
-  --focus: #1B1714;         /* focus ring */
+  --text: #F1E9DA;          /* warm paper */
+  --text-2: #BDB2A2;        /* secondary */
+  --text-3: #9C9182;        /* meta, still >= 4.5:1 on every surface */
+  --solid: #F1E9DA;         /* solid control fill: pressed filter, primary button, selected marker */
+  --text-on-solid: #0F0D0B;
+  --focus: #F1E9DA;         /* focus ring */
 
   /* -- brand metal -- */
-  --brass: #8A6A2B;         /* wordmark glyph, chart marks */
-  --brass-line: rgba(138, 106, 43, 0.34); /* structural hairline between panes */
+  --brass: #C9A15A;         /* wordmark glyph, chart marks */
+  --brass-line: rgba(201, 161, 90, 0.24); /* structural hairline between panes */
 
   /* -- agent states: always icon shape + label + colour -- */
-  --st-pending: #857D71;    /* dotted ring */
-  --st-idle: #857D71;       /* crescent */
-  --st-running: #9A5B00;    /* lamp: ring (carries the 3:1) */
-  --st-running-fill: #FFAB2E; /* lamp: the lit disc */
-  --st-running-halo: rgba(255, 171, 46, 0.40);
-  --st-running-wash: #FFF5E3; /* faint light on a working row */
-  --st-waiting: #2B5FCB;    /* pause bars, blued steel */
-  --st-completed: #066A52;  /* check, verdigris */
-  --st-failed: #C02414;     /* cross, ember */
-  --st-killed: #3A342E;     /* stop square */
-  --danger-text: #B3200F;   /* error words, >= 4.5:1 */
-  --st-failed-wash: #FDEFEC;
+  --st-pending: #8A8072;    /* dotted ring */
+  --st-idle: #8A8072;       /* crescent */
+  --st-running: #FFB868;    /* lamp: ring (carries the 3:1) */
+  --st-running-fill: #FFB868; /* lamp: the lit disc */
+  --st-running-halo: rgba(255, 184, 104, 0.30);
+  --st-running-wash: rgba(255, 184, 104, 0.07); /* faint light on a working row */
+  --st-waiting: #6B9BEE;    /* pause bars, blued steel */
+  --st-completed: #63CFAE;  /* check, verdigris */
+  --st-failed: #E84D39;     /* cross, ember */
+  --st-killed: #A0968A;     /* stop square */
+  --danger-text: #F58A78;   /* error words, >= 4.5:1 */
+  --st-failed-wash: rgba(232, 77, 57, 0.10);
 
   /* -- content blocks -- */
-  --diff-add: #E1F2EB;
-  --diff-del: #FBE8E4;
+  --diff-add: rgba(99, 207, 174, 0.14);
+  --diff-del: rgba(232, 77, 57, 0.16);
 
   /* -- chart (one series: brass, stepped to pass the dataviz validator's band and chroma checks) -- */
-  --chart-1: #906C1C;
-  --chart-area: rgba(144, 108, 28, 0.12);
-  --chart-grid: #E3DFD7;
-  --chart-axis: #B9B2A6;
+  --chart-1: #BF9650;
+  --chart-area: rgba(191, 150, 80, 0.12);
+  --chart-grid: #2A251F;
+  --chart-axis: #4A4338;
 
-  --shadow-pop: 0 8px 24px rgba(27, 23, 20, 0.14);
-  --scrim: rgba(27, 23, 20, 0.35);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(10, 8, 7, 0.6);
 
   /* -- type: system fonts only, nothing is downloaded -- */
   --font-sans: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
@@ -159,87 +157,45 @@
   }
 }
 
-/* -- dark (the workshop in the evening, lit by small lamps) -- */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0F0D0B;
-    --surface-1: #171411;
-    --surface-2: #1F1B17;
-    --surface-3: #29241F;
-    --well: #0A0807;
-    --code-bg: #231F1A;
-    --line: #2A251F;
-    --line-strong: #7D7263;
-    --text: #F1E9DA;
-    --text-2: #BDB2A2;
-    --text-3: #9C9182;
-    --solid: #F1E9DA;
-    --text-on-solid: #0F0D0B;
-    --focus: #F1E9DA;
-    --brass: #C9A15A;
-    --brass-line: rgba(201, 161, 90, 0.24);
-    --st-pending: #8A8072;
-    --st-idle: #8A8072;
-    --st-running: #FFB868;
-    --st-running-fill: #FFB868;
-    --st-running-halo: rgba(255, 184, 104, 0.30);
-    --st-running-wash: rgba(255, 184, 104, 0.07);
-    --st-waiting: #6B9BEE;
-    --st-completed: #63CFAE;
-    --st-failed: #E84D39;
-    --st-killed: #A0968A;
-    --danger-text: #F58A78;
-    --st-failed-wash: rgba(232, 77, 57, 0.10);
-    --diff-add: rgba(99, 207, 174, 0.14);
-    --diff-del: rgba(232, 77, 57, 0.16);
-    --chart-1: #BF9650;
-    --chart-area: rgba(191, 150, 80, 0.12);
-    --chart-grid: #2A251F;
-    --chart-axis: #4A4338;
-    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
-    --scrim: rgba(10, 8, 7, 0.6);
-  }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0F0D0B;
-  --surface-1: #171411;
-  --surface-2: #1F1B17;
-  --surface-3: #29241F;
-  --well: #0A0807;
-  --code-bg: #231F1A;
-  --line: #2A251F;
-  --line-strong: #7D7263;
-  --text: #F1E9DA;
-  --text-2: #BDB2A2;
-  --text-3: #9C9182;
-  --solid: #F1E9DA;
-  --text-on-solid: #0F0D0B;
-  --focus: #F1E9DA;
-  --brass: #C9A15A;
-  --brass-line: rgba(201, 161, 90, 0.24);
-  --st-pending: #8A8072;
-  --st-idle: #8A8072;
-  --st-running: #FFB868;
-  --st-running-fill: #FFB868;
-  --st-running-halo: rgba(255, 184, 104, 0.30);
-  --st-running-wash: rgba(255, 184, 104, 0.07);
-  --st-waiting: #6B9BEE;
-  --st-completed: #63CFAE;
-  --st-failed: #E84D39;
-  --st-killed: #A0968A;
-  --danger-text: #F58A78;
-  --st-failed-wash: rgba(232, 77, 57, 0.10);
-  --diff-add: rgba(99, 207, 174, 0.14);
-  --diff-del: rgba(232, 77, 57, 0.16);
-  --chart-1: #BF9650;
-  --chart-area: rgba(191, 150, 80, 0.12);
-  --chart-grid: #2A251F;
-  --chart-axis: #4A4338;
-  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --scrim: rgba(10, 8, 7, 0.6);
+/* -- light (daylight: paper and ink) -- */
+:root[data-look="light"] {
+  color-scheme: light;
+  --bg: #F4F2ED;
+  --surface-1: #FFFFFF;
+  --surface-2: #F1EEE8;
+  --surface-3: #E9E5DE;
+  --well: #F6F4F0;
+  --code-bg: #ECE9E2;
+  --line: #E3DFD7;
+  --line-strong: #8C8375;
+  --text: #1B1714;
+  --text-2: #4A433C;
+  --text-3: #6A6258;
+  --solid: #1B1714;
+  --text-on-solid: #FFFFFF;
+  --focus: #1B1714;
+  --brass: #8A6A2B;
+  --brass-line: rgba(138, 106, 43, 0.34);
+  --st-pending: #857D71;
+  --st-idle: #857D71;
+  --st-running: #9A5B00;
+  --st-running-fill: #FFAB2E;
+  --st-running-halo: rgba(255, 171, 46, 0.40);
+  --st-running-wash: #FFF5E3;
+  --st-waiting: #2B5FCB;
+  --st-completed: #066A52;
+  --st-failed: #C02414;
+  --st-killed: #3A342E;
+  --danger-text: #B3200F;
+  --st-failed-wash: #FDEFEC;
+  --diff-add: #E1F2EB;
+  --diff-del: #FBE8E4;
+  --chart-1: #906C1C;
+  --chart-area: rgba(144, 108, 28, 0.12);
+  --chart-grid: #E3DFD7;
+  --chart-axis: #B9B2A6;
+  --shadow-pop: 0 8px 24px rgba(27, 23, 20, 0.14);
+  --scrim: rgba(27, 23, 20, 0.35);
 }
 
 /* Subagent Console for Claude. Every colour, size and duration comes from tokens.css. */
@@ -306,16 +262,6 @@ code, pre, kbd { font-family: var(--font-mono); }
 .linkbtn { color: var(--text-2); font-size: var(--fs-sm); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
 .linkbtn:hover { color: var(--text); text-decoration-color: currentColor; }
 
-/* three choices in one frame */
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-2); overflow: hidden; }
-.seg__b { height: 28px; padding: 0 var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); }
-.seg__b + .seg__b { border-left: 1px solid var(--line); }
-.seg__b:hover { color: var(--text); }
-.seg__b[aria-pressed="true"] { background: var(--surface-3); color: var(--text); font-weight: var(--fw-strong); }
-.seg__b:focus-visible { outline-offset: -2px; }
-.only { display: inline-flex; align-items: center; gap: var(--sp-3); }
-.select { height: 30px; max-width: 170px; padding: 0 var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface-1); color: var(--text); font-size: var(--fs-sm); }
-.select:hover { border-color: var(--line-strong); }
 kbd { display: inline-block; min-width: 24px; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: var(--r-1); font-size: var(--fs-xs); text-align: center; }
 
 /* ---------- shell ---------- */
@@ -338,7 +284,6 @@ noscript { display: block; padding: var(--sp-6); }
 .topbar__space { flex: 1; }
 .live { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
 .live .icon { color: var(--text-3); }
-.topbar__actions { display: flex; align-items: center; gap: var(--sp-2); }
 
 .banner { flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); background: var(--surface-2); border-bottom: 1px solid var(--line); color: var(--text-2); font-size: var(--fs-sm); }
 .banner b { font-weight: var(--fw-strong); color: var(--text); }
@@ -376,7 +321,8 @@ noscript { display: block; padding: var(--sp-6); }
 .roster__axis span.is-now::after { left: auto; right: 0; }
 .roster__scroll { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); padding-bottom: var(--sp-6); }
 .roster__scroll:focus-visible { outline: none; }
-.roster__main { flex: none; border-bottom: 1px solid var(--line); }
+.roster__main { margin-top: var(--sp-5); }
+.roster__main:not(:empty) { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .roster__newer { padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-2); font-size: var(--fs-sm); color: var(--text-2); }
 .roster__newer .linkbtn { color: var(--text); }
 .search.search--roster { width: 100%; height: 34px; }
@@ -407,7 +353,7 @@ noscript { display: block; padding: var(--sp-6); }
 .row .st { grid-row: 1; grid-column: 1; }
 .row__name { grid-row: 1; grid-column: 2; font-weight: var(--fw-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row__state { grid-row: 1; grid-column: 3; font-size: var(--fs-sm); color: var(--text-2); text-align: right; white-space: nowrap; }
-.row__now { grid-row: 2; grid-column: 2; font-size: var(--fs-sm); color: var(--text-2); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.row__now { grid-row: 2; grid-column: 2; font-size: var(--fs-sm); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row__time { grid-row: 2; grid-column: 3; align-self: start; padding-top: 1px; font-size: var(--fs-xs); color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row.is-child .row__btn { padding-left: calc(var(--pad-x) + 22px); }
 .row.is-child::before { content: ""; position: absolute; left: calc(var(--pad-x) + 9px); top: 0; height: 50%; width: 10px; border-left: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); border-bottom-left-radius: var(--r-1); opacity: 0.6; pointer-events: none; }
@@ -455,6 +401,7 @@ noscript { display: block; padding: var(--sp-6); }
 .agent__parent { font-size: var(--fs-sm); color: var(--text-2); }
 .agent__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-top: var(--sp-3); }
 .agent__bar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 var(--sp-2); }
+.agent__show { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
 .agent__showlabel { font-size: var(--fs-sm); color: var(--text-3); }
 .search { display: flex; align-items: center; gap: var(--sp-3); height: var(--control-h); width: 248px; flex: none; padding: 0 var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--r-2); background: var(--surface-1); color: var(--text-3); }
 .search input { border: 0; outline: 0; background: none; width: 100%; min-width: 0; font-size: var(--fs-sm); color: var(--text); }
@@ -471,7 +418,7 @@ noscript { display: block; padding: var(--sp-6); }
 .flow { max-width: var(--flow-w); }
 .notice { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: var(--sp-4); margin-bottom: var(--sp-5); padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface-1); color: var(--text-2); font-size: var(--fs-sm); }
 .notice > .icon { margin-top: 2px; color: var(--text-3); }
-.notice p { max-width: 62ch; }
+.notice .why p { max-width: 68ch; }
 .notice__close { width: 28px; height: 28px; margin: -4px -8px 0 0; }
 .notice .why { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
 .why h4 { font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text); margin-top: var(--sp-2); }
@@ -480,14 +427,9 @@ noscript { display: block; padding: var(--sp-6); }
 .snippet pre { padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-2); background: var(--well); color: var(--text); font-size: var(--fs-sm); line-height: var(--lh-mono); overflow-x: auto; }
 .snippet .btn { position: absolute; top: var(--sp-3); right: var(--sp-3); background: var(--surface-1); border-color: var(--line); }
 
-/* the report stands above the story once the agent is done */
-.reportslot:not(:empty) { margin-bottom: var(--sp-6); }
-.report .card__icon { color: var(--st-completed); align-self: center; display: flex; }
 .report.card { border-color: var(--line-strong); }
-.report .card__head { padding-top: var(--sp-5); }
-.report .card__head h3 { font-size: var(--fs-lg); line-height: var(--lh-tight); }
+/* the final report: the one card that stands out */
 .report .prose { max-width: 40rem; }
-.story { font-size: var(--fs-md); font-weight: var(--fw-strong); margin: 0 0 var(--sp-5); }
 .noneline { color: var(--text-2); padding: var(--sp-3) 0; }
 .notice .linkbtn { color: var(--text); }
 
@@ -508,7 +450,6 @@ noscript { display: block; padding: var(--sp-6); }
 /* prose: what the agent wrote */
 .prose { font-size: var(--fs-read); line-height: var(--lh-read); max-width: var(--measure); overflow-wrap: anywhere; }
 .prose--cut { position: relative; max-height: 15.5em; overflow: hidden; }
-.prose--cutlong { max-height: 30em; }
 .prose--cut::after { content: ""; position: absolute; inset: auto 0 0; height: 3.5em; background: linear-gradient(transparent, var(--cut-bg, var(--surface-1))); pointer-events: none; }
 .blk--text .prose--cut, .blk--think .prose--cut { --cut-bg: var(--bg); }
 .more { margin-top: var(--sp-3); }
@@ -565,7 +506,8 @@ li > .fields { gap: 0.25em; }
 .tools > * + .tool, .tools > * + .toolwrap { border-top: 1px solid var(--line); }
 .toolwrap--link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
 .toolwrap--link > .btn { margin: 7px var(--sp-4) 7px 0; }
-.tool__desc { margin-left: var(--sp-3); color: var(--text-2); }
+/* the command behind a plain sentence: there for whoever wants it, never in the way */
+.tool__what .tool__cmd { margin-left: var(--sp-3); padding: 0; background: none; color: var(--text-3); font-size: var(--fs-xs); }
 .tool__err { grid-column: 2 / 4; margin-top: -2px; padding-bottom: 3px; color: var(--danger-text); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool__pics { padding: 0 var(--sp-4) var(--sp-4) calc(var(--sp-4) * 2 + 16px); }
 .thumbs { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
@@ -654,11 +596,8 @@ summary.tool__sum:hover { background: var(--surface-2); }
 .livenow { font-weight: var(--fw-regular); }
 .livenow .livenow__head { font-weight: var(--fw-strong); color: var(--text); }
 .livenow__what { min-width: 0; overflow-wrap: anywhere; }
-.livenow__what .tool__desc { margin-left: var(--sp-3); }
 .livenow__what code { padding: 1px 5px; border-radius: var(--r-1); background: var(--code-bg); font-size: var(--fs-sm); color: var(--text); }
 .livenow__time { font-size: var(--fs-sm); color: var(--text-3); font-variant-numeric: tabular-nums; }
-.handin { padding-top: 1px; }
-.handin .linkbtn { margin-left: var(--sp-3); }
 .pager { padding-left: calc(var(--time-w) + 28px + var(--sp-3)); }
 .hiddenline { padding-left: calc(var(--time-w) + 28px + var(--sp-3)); font-size: var(--fs-sm); color: var(--text-3); }
 ::highlight(sc-hit) { background-color: var(--st-running-halo); color: var(--text); }
@@ -666,7 +605,6 @@ summary.tool__sum:hover { background: var(--surface-2); }
 /* the follow pill floats at the lower edge; the column keeps room for it */
 .pill { position: absolute; left: 0; right: 0; bottom: var(--sp-5); display: flex; justify-content: center; pointer-events: none; z-index: 5; }
 .pill__b { display: inline-flex; align-items: center; gap: var(--sp-3); height: 40px; padding: 0 var(--sp-5); border-radius: 20px; background: var(--solid); color: var(--text-on-solid); font-size: var(--fs-sm); font-weight: var(--fw-strong); box-shadow: var(--shadow-pop); pointer-events: auto; }
-.pill__b--on { background: var(--surface-3); color: var(--text); font-weight: var(--fw-regular); }
 .endmark { color: var(--text-2); font-size: var(--fs-sm); padding-top: 2px; }
 
 /* ---------- inspector ---------- */
@@ -678,6 +616,7 @@ summary.tool__sum:hover { background: var(--surface-2); }
 .kv__row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-5); padding: 7px 0; border-bottom: 1px solid var(--line); }
 .kv dt { color: var(--text-2); flex: none; }
 .kv dd > .linkbtn { text-align: right; color: var(--text); }
+.kv dd > .linkbtn:not(:first-child) { margin-left: var(--sp-3); }
 .kv dd { text-align: right; overflow-wrap: anywhere; }
 .kv .js-elapsed { font-variant-numeric: tabular-nums; }
 .kv dd .st { vertical-align: -3px; margin-right: var(--sp-3); }
@@ -709,9 +648,13 @@ summary.tool__sum:hover { background: var(--surface-2); }
 .tablebox { max-height: 260px; overflow-y: auto; }
 .bars__fill { display: block; width: var(--w); height: 100%; border-radius: 0 2px 2px 0; background: var(--chart-1); min-width: 3px; }
 .facts__actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
-.facts__actions .btn--quiet { margin-left: calc(-1 * var(--sp-3)); }
+.facts__actions .btn { height: var(--control-h); padding: 0 var(--sp-4); border-color: var(--line); color: var(--text); font-weight: var(--fw-strong); }
+.facts__actions .btn:hover { background: none; border-color: var(--line-strong); }
 
 /* ---------- empty, loading, error states ---------- */
+/* most logs are here before anyone could read that they are on their way */
+.state[role="status"] { animation: appear 1ms 250ms both; }
+@keyframes appear { from { visibility: hidden; } to { visibility: visible; } }
 .state { max-width: 46ch; margin: 12vh auto 0; display: grid; gap: var(--sp-4); justify-items: start; padding: 0 var(--sp-5); }
 .state .st, .state > .icon { width: 28px; height: 28px; color: var(--text-3); }
 .state h3 { font-size: var(--fs-lg); line-height: var(--lh-tight); font-weight: var(--fw-strong); text-wrap: balance; }
@@ -777,6 +720,19 @@ body.is-dropping .drop__idle { display: none; }
 
 .inlinefacts { display: none; }
 
+/* ---------- a small laptop: slimmer sides, so that the controls stay on one line ---------- */
+@media (max-width: 1380px) {
+  :root { --roster-w: 344px; --inspector-w: 284px; }
+  .tabs { gap: 3px; }
+  .tabs .chip { padding: 0 6px; gap: 4px; }
+  .agent__head { padding-block: var(--sp-4); }
+  .agent__bar { gap: 6px; }
+  .agent__bar .sep, .agent__showlabel { display: none; }
+  .agent__show { gap: 6px; }
+  .agent__show .chip { padding: 0 9px; }
+  .agent .search { width: 190px; }
+}
+
 /* ---------- narrower laptop: facts move into the agent view ---------- */
 @media (max-width: 1179px) {
   .panes { grid-template-columns: 330px minmax(0, 1fr); }
@@ -787,8 +743,6 @@ body.is-dropping .drop__idle { display: none; }
   .inlinefacts[open] > summary .tool__chev { transform: rotate(90deg); }
   .inlinefacts .kv { margin: 0; padding: 0 var(--sp-4) var(--sp-2); }
   .inlinefacts .kv__row:last-child { border-bottom: 0; }
-  .search { width: 200px; }
-  .tabs .chip { padding: 0 var(--sp-3); }
   .search.search--wide { width: 100%; }
   .pop--picker { left: 214px; width: min(560px, calc(100vw - 230px)); }
 }
@@ -802,17 +756,15 @@ body.is-dropping .drop__idle { display: none; }
   .roster__scroll { overflow: visible; }
   .roster__head { gap: var(--sp-4); }
   .roster__head h1 { font-size: var(--fs-xl); }
-  .chip, .tabs .chip, .seg__b, .select { height: var(--control-h); }
-  .tabs .chip { padding: 0 var(--sp-4); }
+  .chip, .tabs .chip { height: var(--control-h); }
+  .tabs .chip { padding: 0 11px; }
   .btn--small, .search--roster, .notice__close { height: var(--control-h); }
   .notice__close { width: var(--control-h); margin: -12px -16px 0 0; }
-  .btn--lang { min-width: var(--control-h); padding: 0; }
   .linkbtn, .fold > summary, .run__more, .morerow .linkbtn { min-height: var(--control-h); }
-  .notice .linkbtn, .roster__newer .linkbtn, .hiddenline .linkbtn, .handin .linkbtn, .agent__parent .linkbtn, .kv .linkbtn { min-height: 0; padding: 13px 0; margin: -13px 0; }
+  .notice .linkbtn, .roster__newer .linkbtn, .agent__parent .linkbtn, .kv .linkbtn { min-height: 0; padding: 13px 0; margin: -13px 0; }
   .brand { min-width: var(--control-h); min-height: var(--control-h); justify-content: center; }
   .topbar { gap: var(--sp-2); padding: 0 var(--sp-3); }
-  .topbar__actions { margin-left: auto; }
-  .brand__name, .topbar__space, .session__proj, .live span, .btn--lang .long { display: none; }
+  .brand__name, .topbar__space, .session__proj, .live span { display: none; }
   .session { flex: 1 1 auto; }
   .session__title { flex: 1; text-align: left; }
   .live { padding: 0 var(--sp-2); }
@@ -822,18 +774,12 @@ body.is-dropping .drop__idle { display: none; }
   .agent__scroll { overflow: visible; padding: var(--sp-5) var(--pad-x) 88px; }
   .agent__head { padding: 0 var(--pad-x) var(--sp-4); }
   .agent__backrow { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; height: 44px; padding: 0 var(--sp-3) 0 var(--sp-4); background: var(--bg); }
-  .agent__bar > .btn { display: none; }
   .agent__back { margin-right: auto; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding-right: var(--sp-5); color: var(--text-2); }
   .agent__top { display: block; }
   .agent .search:not(.search--wide) { display: none; }
   .agent.is-searching .search { position: sticky; top: 44px; display: flex; width: 100%; margin: var(--sp-4) 0; }
-  .agent__bar { gap: var(--sp-3); flex-wrap: nowrap; }
-  .agent__bar .seg { flex: none; }
-  .agent__bar .seg__b { padding: 0 11px; }
-  .agent__bar .only { min-width: 0; }
-  .agent__bar .select { min-width: 0; max-width: 100%; }
-  .agent__showlabel { display: none; }
-  .select { max-width: 190px; }
+  .agent__bar .sep, .agent__showlabel { display: none; }
+  .agent__show { flex-basis: 100%; }
   .pill { position: sticky; bottom: calc(var(--sp-5) + env(safe-area-inset-bottom, 0px)); height: 0; align-items: flex-end; }
   .pill__b { height: 44px; border-radius: 22px; }
 
@@ -847,7 +793,7 @@ body.is-dropping .drop__idle { display: none; }
   .run__head { flex-wrap: wrap; }
   .tool__sum { grid-template-columns: 16px minmax(0, 1fr) auto; row-gap: 0; padding-block: var(--sp-3); }
   .tool__what { white-space: normal; overflow-wrap: anywhere; }
-  .tool__desc { display: block; margin-left: 0; }
+  .tool__what .tool__cmd { display: block; margin-left: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tool__res { grid-column: 2; grid-row: 2; }
   .tool__sum > .tool__chev { grid-column: 3; grid-row: 1 / span 2; }
   .tool__err { grid-column: 2; margin-top: 0; white-space: normal; }
@@ -855,8 +801,8 @@ body.is-dropping .drop__idle { display: none; }
   .tool__detail { padding-left: var(--sp-4); }
   .tool__pics { padding-left: var(--sp-4); }
   .card__head, .card__body { padding-inline: var(--sp-4); }
+  .card__head:has(.btn) { align-items: center; padding-top: 0; }
   .card__note { order: 1; flex-basis: 100%; }
-  .report .card__head { align-items: center; padding-top: var(--sp-3); }
   .state { margin-top: 8vh; padding: 0; }
   .roster .state { padding: 0 var(--pad-x); }
   .start .state { padding: 0 var(--pad-x); }
@@ -872,8 +818,8 @@ body.is-dropping .drop__idle { display: none; }
 </style>
 </head>
 <body>
-<noscript>Sidan behöver JavaScript för att visa stegen. This page needs JavaScript to show the steps.</noscript>
-<script type="application/json" id="sc-copy">{"sv":{"app":{"name":"Subagent Console","tagline":"Se vad dina subagenter gör, steg för steg.","skipToSteps":"Hoppa till stegen","live":"Uppdateras live","liveTooltip":"Sidan fylls på av sig själv. Den uppdateras när ett steg är klart, inte ord för ord.","savedCopy":"Sparad kopia från {time}","savedCopyNote":"Det här är en sparad kopia från {time}. Den uppdateras inte.","reconnecting":"Tappade kontakten. Försöker igen…","updatedAt":"Uppdaterad {time}","updatedJustNow":"Uppdaterad nyss","otherLanguage":"English","otherLanguageLabel":"Byt språk till engelska","themeToDark":"Byt till mörkt läge","themeToLight":"Byt till ljust läge","appearance":"Utseende","themeLight":"Ljust","themeDark":"Mörkt","themeSystem":"Följ datorn","language":"Språk","settings":"Inställningar","densityCompact":"Tätare rader","densityComfortable":"Luftigare rader","help":"Vad betyder symbolerna?","close":"Stäng","back":"Tillbaka","backToAll":"Alla subagenter","copy":"Kopiera","copied":"Kopierat","showMore":"Visa mer","showLess":"Visa mindre","yes":"Ja","no":"Nej","saveCopy":"Spara en kopia att dela","saveCopyWarning":"Kopian kan innehålla lösenord, nycklar och privata filer. Titta igenom den innan du delar.","sample":"Allt här är påhittad exempeldata.","noScript":"Sidan behöver JavaScript för att visa stegen.","fullName":"Subagent Console for Claude","forClaude":"for Claude"},"conversation":{"pick":"Byt samtal","main":"Huvudsamtalet","startedAt":"Startade {time}","project":"Projekt","latest":"Senaste samtalet","earlier":"Tidigare samtal","search":"Sök bland samtalen…","noAgents":"Inga subagenter","running":"{n} jobbar","withoutAgents":"Utan subagenter","showMore_one":"Visa {n} samtal till","showMore_other":"Visa {n} samtal till","noMatch":"Inget samtal passar det du sökte på.","untitled":"Samtal utan namn","newer":"Ett nyare samtal har subagenter igång.","switchTo":"Byt dit"},"status":{"pending":"Väntar på sin tur","running":"Jobbar","quiet":"Tyst","quietFor":"Tyst i {duration}","waiting":"Väntar","idle":"Vilar","completed":"Klar","failed":"Gick fel","killed":"Stoppad","noResult":"Inget resultat","noLog":"Ingen logg","unknown":"Okänt läge","wasRunning":"Jobbade när kopian sparades","wasRunningShort":"Jobbade då"},"statusHelp":{"pending":"Subagenten är skapad men har inte börjat än.","running":"Subagenten jobbar just nu.","quiet":"Subagenten är inte klar men har inte skrivit något nytt på en stund. Den kan vänta på ett långt kommando.","waiting":"Subagenten väntar på något, till exempel på att en annan subagent ska bli klar eller på ett ja från dig.","idle":"Subagenten vilar mellan två uppgifter och vaknar när någon skriver till den.","completed":"Subagenten är färdig och har lämnat sin slutrapport.","failed":"Något gick snett och subagenten kom inte i mål.","killed":"Någon stoppade subagenten innan den hann bli klar.","noResult":"Subagenten slutade utan att lämna något tillbaka.","noLog":"Subagenten startade, men det finns ingen logg att läsa.","unknown":"Loggen säger inte hur det gick."},"roster":{"title":"Subagenter","count_one":"{n} subagent","count_other":"{n} subagenter","summaryRunning_one":"{n} jobbar just nu.","summaryRunning_other":"{n} jobbar just nu.","summaryNoneRunning":"Ingen jobbar just nu.","summaryQuiet_one":"{n} är tyst.","summaryQuiet_other":"{n} är tysta.","summaryDone":"{done} av {total} är klara.","summaryAllDone":"Alla {total} är klara.","summaryFailed_one":"{n} gick fel.","summaryFailed_other":"{n} gick fel.","sectionActive":"Pågår","sectionFailed":"Gick fel","sectionStopped":"Stoppade","sectionDone":"Klara","flowGroup":"Arbetsflöde: {name}","flowProgress":"{done} av {total} klara","phase":"Fas {n}","showAllAgents":"Visa alla {n} subagenter","showMore_one":"Visa {n} till","showMore_other":"Visa {n} till","showFewer":"Visa färre","filterLabel":"Visa","filterAll":"Alla","filterActive":"Pågår","filterDone":"Klara","filterEnded":"Avbrutna","axisNow":"nu","trackCaption":"Strecket under varje rad visar när subagenten var igång.","trackEnded":"Igång {from} till {to}, {duration}","trackRunning":"Igång sedan {from}, {duration} hittills","children_one":"Har tagit hjälp av {n} egen subagent","children_other":"Har tagit hjälp av {n} egna subagenter","startedBy":"Startad av {name}","nowPending":"Har inte börjat än.","nowIdle":"Vilar tills någon skriver till den.","nowWaiting":"Väntar.","nowWaitingPlan":"Väntar på att du godkänner planen.","nowWaitingAgent":"Väntar på en annan subagent.","nowQuiet":"Inget nytt på {duration}. Den kan vänta på ett långt kommando.","nowSilent":"Inget nytt på ett tag. Den kan ha fastnat.","nowKilled":"Stoppades innan den hann bli klar.","nowFailed":"Kom inte i mål.","internalShow_one":"Visa {n} intern subagent","internalShow_other":"Visa {n} interna subagenter","internalHide":"Dölj de interna","internalNote":"Claude Code startar ibland egna små subagenter, till exempel för att korta ner ett långt samtal.","nowNoResult":"Slutade utan att lämna något.","nowDone":"Blev klar {time}.","clearSearch":"Rensa sökningen","internalTag":"Intern"},"agent":{"lineRunning":"Jobbar sedan {time}. Har hållit på i {duration}.","lineQuiet":"Tyst i {duration}. Började {time}.","lineCompleted":"Klar. Höll på i {duration}, från {from} till {to}.","lineFailed":"Gick fel efter {duration}.","lineKilled":"Stoppad efter {duration}.","linePending":"Har inte börjat än.","lineWaiting":"Väntar sedan {time}.","lineIdle":"Vilar sedan {time}.","jumpToReport":"Gå till slutrapporten","noReportYet":"Ingen slutrapport än. Den kommer när subagenten är klar.","followLive":"Följ live","followingLive":"Följer live","followLiveTooltip":"Stanna vid det senaste steget när det händer något nytt.","paused":"Pausad","newSteps_one":"{n} nytt steg","newSteps_other":"{n} nya steg","jumpToLatest":"Till senaste","finishedWhilePaused":"Subagenten är klar. Visa slutrapporten","depthLabel":"Hur mycket ska visas","depthShort":"Kort","depthMedium":"Lagom","depthAll":"Allt","depthShortHelp":"Kort: uppdraget, det subagenten skrev och slutrapporten.","depthMediumHelp":"Lagom: alla steg, långa texter hopfällda.","depthAllHelp":"Allt: allt öppet, även systemrader.","showOnly":"Visa bara","onlyErrors":"Fel","onlyCommands":"Kommandon","onlyFiles":"Filer","onlyWeb":"Nätet","onlyText":"Text","onlyThoughts":"Tankar","search":"Sök","searchPlaceholder":"Sök i stegen…","searchAgentsPlaceholder":"Sök bland subagenterna…","searchHits_one":"{n} träff","searchHits_other":"{n} träffar","searchNoHits":"Inga träffar","openAgent":"Öppna","rawData":"Visa rådata","rawDataTooltip":"Loggen precis som Claude Code sparade den, rad för rad.","openLogFile":"Öppna loggfilen","copyReport":"Kopiera slutrapporten","onlyAll":"Alla steg","olderSteps":"Visa äldre steg","newerSteps":"Visa nyare steg","onlyEmpty":"Det finns inga sådana steg här.","storyTitle":"Så gick det till","partialSearch":"Söker även i de äldre stegen…"},"block":{"promptTitle":"Uppdraget","promptNoteMain":"Det här bad huvudsamtalet subagenten att göra.","promptNoteAgent":"Det här bad {name} subagenten att göra.","promptShowAll":"Visa hela uppdraget","userPrompt":"Det du bad om","thinkingFor":"Tänkte i {duration}","thinkingBrief":"Tänkte en kort stund","thinkingShort":"Tänkte {duration} innan","thinkingNotSaved":"Tankarna sparades inte i loggen, bara hur länge subagenten tänkte.","thinkingBannerAll":"Tankarna syns inte här. Claude Code sparade bara hur länge subagenten tänkte, inte vad den tänkte.","thinkingBannerSome":"En del tankar saknas. Där Claude Code inte sparade texten syns bara hur länge subagenten tänkte.","thinkingLegend":"Tre prickar och en tid betyder att subagenten tänkte så länge innan nästa steg.","thinkingWhy":"Varför?","thinkingWhyText":"Det beror på vilken version av Claude Code som kördes och hur den var inställd. I en del loggar finns tankarna med, och då visas de här i sin helhet.","thinkingTokens":"{n} tokens","showThoughts":"Visa tankarna","textLabel":"Subagenten skrev","runSteps_one":"{n} steg på {duration}.","runSteps_other":"{n} steg på {duration}.","runStepsNoTime_one":"{n} steg.","runStepsNoTime_other":"{n} steg.","runThought":"Tänkte {duration} emellan.","runShow":"Visa stegen","runHide":"Dölj stegen","runMore_one":"Visa {n} steg till","runMore_other":"Visa {n} steg till","runLess":"Visa färre steg","stepTime":"{time}, tog {duration}","toolSent":"Det här skickades","toolCommand":"Kommando","toolGotBack":"Det här kom tillbaka","toolNoOutput":"Ingenting kom tillbaka.","toolTruncated":"Visar de första {n} raderna.","toolShowAll":"Visa allt ({n} rader)","moreLines_one":"+{n} rad","moreLines_other":"+{n} rader","toolFailed":"Gick fel","toolRunning":"Pågår…","toolNoAnswer":"Blev inte klart","toolSavedToDisk":"Resten ligger i en egen fil.","toolNotInCopy":"Resten finns inte med i den sparade kopian.","toolShowWhole":"Visa hela ({size})","image":"Bild","imageEnlarge":"Tryck för att förstora","lines_one":"{n} rad","lines_other":"{n} rader","matches_one":"{n} träff","matches_other":"{n} träffar","files_one":"{n} fil","files_other":"{n} filer","matchesInFiles":"{matches} i {files}","noMatches":"Inga träffar","doneIn":"klart på {duration}","linesChanged":"+{added} −{removed}","reportTitle":"Slutrapport","reportNote":"Det här lämnade subagenten tillbaka när den var klar.","reportShowAll":"Visa hela rapporten","systemOne":"Systemet lade till bakgrundsinfo: {name} ({size})","systemMany":"Systemet lade till {n} block med bakgrundsinfo ({size})","systemInline":"Systemet lade till bakgrundsinfo ({size})","systemHidden_one":"{n} systemrad dold","systemHidden_other":"{n} systemrader dolda","systemNote":"Sådant som Claude Code lägger till automatiskt, till exempel listan över skills. Subagenten har inte skrivit det själv.","systemShow":"Visa innehållet","errorTitle":"Något gick fel","errorDetails":"Visa hela felet","errorRetried":"Subagenten försökte igen efter {duration} och kunde fortsätta.","errorUnreadableLine":"En rad i loggen gick inte att läsa (rad {n}).","liveTitle":"Just nu","endCompleted":"Klar {time}","endFailed":"Avbröts av ett fel {time}","endKilled":"Stoppad {time}","followUpTitle":"Nytt besked till subagenten","noticeTitle":"Besked från Claude Code","compactTitle":"Samtalet kortades ner. Det här är sammanfattningen","changedTitle":"Det här ändrades","savedTitle":"Det här sparades","imageMissing":"Bilden följer inte med här.","interrupted":"Här blev det avbrutet.","thinkingHow":"Så får du med tankarna nästa gång","thinkingHowSteps":"Öppna filen {file} i mappen {folder} och lägg till det här:","thinkingHowNote":"Det gäller bara nya samtal. Claude Code sparar då en kort sammanfattning av tankarna, på engelska. Gamla loggar går inte att fylla på.","thinkingHowEnv":"Delen som heter {env} behövs för subagenter i arbetsflöden och för dem som huvudsamtalet väntar på.","thinkingHowAsk":"Osäker? Kopiera texten och be Claude Code lägga in den åt dig.","mailReport":"Slutrapport från {name}","mailMessage":"Besked från {name}","thinkingUpdate":"Skrev en kort lägesrapport","thinkingSummary":"Sammanfattning","dropped_one":"{n} äldre steg fick inte plats i kopian.","dropped_other":"{n} äldre steg fick inte plats i kopian.","promptNoteFlow":"Det här bad arbetsflödet subagenten att göra.","unread_one":"{n} rad i loggen gick inte att läsa.","unread_other":"{n} rader i loggen gick inte att läsa."},"tool":{"Read":"Läste {file}","ReadRange":"Läste {file}, rad {from}–{to}","Write":"Sparade {file}","Edit":"Ändrade i {file}","NotebookEdit":"Ändrade i anteckningsboken {file}","Bash":"Körde {command}","BashLabel":"Körde ett kommando","BashBackground":"Startade {command} i bakgrunden","Grep":"Sökte efter ”{pattern}”","GrepIn":"Sökte efter ”{pattern}” i {path}","Glob":"Letade efter filer som matchar {pattern}","WebFetch":"Hämtade en sida från {host}","WebSearch":"Sökte på nätet efter ”{query}”","Agent":"Tog hjälp av subagenten {name}","Workflow":"Startade arbetsflödet {name}","Skill":"Använde skillen {name}","ToolSearch":"Letade efter rätt verktyg","SearchSkills":"Letade efter skills: {query}","TodoWrite":"Uppdaterade sin att-göra-lista","SendMessage":"Skrev till {name}","SubagentHandback":"Lämnade sin slutrapport","mcp":"Använde {tool} från {server}","other":"Använde verktyget {name}","kindRead":"Läste filer","kindSearch":"Sökte","kindRun":"Körde kommandon","kindWrite":"Sparade och ändrade","kindWeb":"Hämtade från nätet","kindAgent":"Tog hjälp av subagenter","kindOther":"Övrigt","sumRead_one":"läste {n} fil","sumRead_other":"läste {n} filer","sumSearch_one":"sökte {n} gång","sumSearch_other":"sökte {n} gånger","sumRun_one":"körde {n} kommando","sumRun_other":"körde {n} kommandon","sumWrite_one":"ändrade {n} fil","sumWrite_other":"ändrade {n} filer","sumWeb_one":"hämtade {n} sida","sumWeb_other":"hämtade {n} sidor","sumAgent_one":"tog hjälp av {n} subagent","sumAgent_other":"tog hjälp av {n} subagenter","sumOther_one":"använde {n} annat verktyg","sumOther_other":"använde {n} andra verktyg","ReadImage":"Tittade på bilden {file}","AskUserQuestion":"Ställde en fråga till dig","ExitPlanMode":"Visade sin plan","TaskOutput":"Kollade hur det går i bakgrunden","TaskStop":"Stoppade något som körde i bakgrunden","WorkflowPlain":"Startade ett arbetsflöde"},"toolNow":{"Read":"Läser {file}…","Write":"Sparar {file}…","Edit":"Ändrar i {file}…","Bash":"Kör {command}…","BashLabel":"Kör ett kommando…","Grep":"Söker efter ”{pattern}”…","Glob":"Letar efter filer…","WebFetch":"Hämtar en sida från {host}…","WebSearch":"Söker på nätet…","Agent":"Tar hjälp av subagenten {name}…","Workflow":"Startar ett arbetsflöde…","Skill":"Använder skillen {name}…","ToolSearch":"Letar efter rätt verktyg…","TodoWrite":"Uppdaterar sin att-göra-lista…","SendMessage":"Skriver till {name}…","SubagentHandback":"Lämnar sin slutrapport…","mcp":"Använder {tool} från {server}…","other":"Använder verktyget {name}…","thinking":"Tänker…","thinkingNext":"Tänker på nästa steg…","writing":"Skriver…"},"facts":{"title":"Fakta","status":"Läge","started":"Startade","ended":"Blev klar","stopped":"Stoppades","duration":"Tog","durationRunning":"Har hållit på","model":"Modell","type":"Typ","startedBy":"Startad av","background":"Kör i bakgrunden","steps":"Steg","stepsValue_one":"{n} steg","stepsValue_other":"{n} steg","tokens":"Tokens","thinking":"Tänkte","thinkingValue_one":"{n} gång, {duration} totalt","thinkingValue_other":"{n} gånger, {duration} totalt","effort":"Tankenivå","cost":"Ungefärlig kostnad","costNote":"Räknat på listpris. Inte vad du betalar i ditt abonnemang.","folder":"Mapp","logFile":"Loggfil","id":"Id","errors":"Fel","partial":"Räknat på de senaste {n} stegen.","whyNoThoughts":"Varför syns inte tankarna?"},"chart":{"tokensTitle":"Tokens över tid","tokensNote":"Hur mycket subagenten har i huvudet, steg för steg.","tokensPoint":"{n} tokens, {time}","showTable":"Visa som tabell","showChart":"Visa som diagram","toolsTitle":"Verktyg som användes","fleetTitle":"När var de igång?","fleetSegment":"{status}: {n} av {total}","colTime":"Tid","colTokens":"Tokens","colTool":"Verktyg","colCount":"Antal"},"empty":{"noConversationsTitle":"Här är det tomt än så länge","noConversationsBody":"När Claude Code startar en subagent dyker den upp här av sig själv.","noSubagentsTitle":"Inga subagenter i det här samtalet","noSubagentsBody":"Claude gjorde allt på egen hand den här gången.","noSelectionTitle":"Välj en subagent","noSelectionBody":"Klicka på en subagent i listan för att se vad den gör, steg för steg.","noMatchTitle":"Inga subagenter här just nu","noMatchBody":"Ingen subagent passar det du har valt att visa.","noMatchAction":"Visa alla","notStartedTitle":"Den här subagenten har inte börjat än","notStartedBody":"Så fort den sätter igång syns varje steg här.","searchNoHit":"Hittade inget som matchar ”{query}”.","pickFolderTitle":"Välj mappen .claude","pickFolderBody":"Där sparar Claude Code sina loggar. Ingenting lämnar din dator, allt läses direkt i din webbläsare.","pickFolderAction":"Välj mapp"},"loading":{"conversations":"Letar efter samtal…","log":"Läser in loggen…","steps":"Läser in {n} steg…","older":"Hämtar äldre steg…"},"error":{"noFolderTitle":"Hittar inte mappen .claude","noFolderBody":"Kontrollera att Claude Code har körts på den här datorn, eller välj mappen själv.","logUnreadableTitle":"Kunde inte läsa loggen","logUnreadableBody":"Filen finns men gick inte att öppna. Försök igen om en stund.","retry":"Försök igen","logPartial":"Loggen är inte komplett. Det sista kan saknas.","offlineTitle":"Tappade kontakten med konsolen","offlineBody":"Kör programmet fortfarande på datorn? Nytt försök om {n} s.","offlineAction":"Försök nu","tooBig":"Den här loggen är väldigt stor. Det senaste visas först.","copyFailed":"Kunde inte kopiera. Markera texten och kopiera själv.","generic":"Något gick fel. Försök igen.","notFoundTitle":"Den här subagenten finns inte kvar","notFoundBody":"Loggen kan ha tagits bort eller flyttats.","stillRunning":"Är Subagent Console fortfarande igång på datorn?"},"tooltip":{"elapsed":"Hur länge subagenten har hållit på","tokens":"Tokens är ett mått på hur mycket text subagenten har läst och skrivit. Tusen tokens är ungefär en sida text.","model":"Vilken Claude-modell subagenten körs med","background":"Subagenten jobbar vid sidan av medan huvudsamtalet fortsätter med annat.","child":"Den här subagenten startades av en annan subagent.","timestamp":"{date} kl. {time}","theme":"Ljust eller mörkt läge","legend":"Förklaring av symbolerna"},"time":{"justNow":"nyss","seconds":"{s} s","minutes":"{m} min {s} s","minutesOnly":"{m} min","hours":"{h} tim {m} min","ago":"för {duration} sedan","at":"kl. {time}","days_one":"{n} dygn","days_other":"{n} dygn"},"units":{"kb":"{n} kB","mb":"{n} MB"},"a11y":{"roster":"Lista över subagenter","steps":"Subagentens steg","facts":"Fakta om subagenten","expand":"Visa mer","collapse":"Visa mindre","statusIs":"Läge: {status}","selected":"Öppnad","fleetBar":"Så många subagenter är i varje läge","newSteps":"Nya steg"},"start":{"title":"Dra hit mappen {folder}","body":"Släpp den var som helst på sidan. Då ser du alla dina samtal och vad subagenterna gör, medan de jobbar.","private":"Allt läses här i webbläsaren. Ingenting skickas någonstans.","whereTitle":"Var ligger mappen?","whereWindows":"På Windows: öppna Utforskaren, klicka i adressfältet, skriv {path} och tryck Enter. Där ligger {folder}.","whereMac":"På Mac: öppna Finder, välj Gå och sedan Hem. Tryck Kommando, Skift och punkt samtidigt så syns {folder}.","pick":"Välj mappen","pickNote":"Då läses en kopia som inte uppdateras av sig själv.","drop":"Släpp mappen här","reading":"Läser mappen…","wrongTitle":"Hittade inga samtal i den mappen","wrongBody":"Prova med hela mappen {folder}, eller med mappen {projects} som ligger i den.","phone":"Loggarna ligger i mappen {folder} på datorn, inte på mobilen.","phoneTitle":"Öppna sidan på datorn","or":"Går det inte att dra?","pickTitle":"Välj mappen {folder}","pickBody":"Då ser du alla dina samtal och vad subagenterna har gjort fram till nu.","pickOnly":"Sidan läser en kopia. Välj mappen igen när du vill se det senaste.","pickAsk":"Webbläsaren kan fråga om du vill ladda upp filerna. Svara ja. De läses bara här på sidan.","noDropTitle":"Webbläsaren släpper inte in mappen den vägen","noDropBody":"Använd knappen i stället.","again":"Läs in mappen igen"},"keys":{"title":"Kortkommandon","move":"Gå upp och ner i listan","open":"Öppna subagenten","back":"Tillbaka eller stäng","search":"Sök"}},"en":{"app":{"name":"Subagent Console","tagline":"See what your subagents are doing, step by step.","skipToSteps":"Skip to the steps","live":"Updating live","liveTooltip":"The page fills in by itself. It updates when a step is finished, not word by word.","savedCopy":"Saved copy from {time}","savedCopyNote":"This is a saved copy from {time}. It does not update.","reconnecting":"Lost the connection. Trying again…","updatedAt":"Updated {time}","updatedJustNow":"Updated just now","otherLanguage":"Svenska","otherLanguageLabel":"Switch language to Swedish","themeToDark":"Switch to dark mode","themeToLight":"Switch to light mode","appearance":"Appearance","themeLight":"Light","themeDark":"Dark","themeSystem":"Follow the computer","language":"Language","settings":"Settings","densityCompact":"Tighter rows","densityComfortable":"Roomier rows","help":"What do the symbols mean?","close":"Close","back":"Back","backToAll":"All subagents","copy":"Copy","copied":"Copied","showMore":"Show more","showLess":"Show less","yes":"Yes","no":"No","saveCopy":"Save a copy to share","saveCopyWarning":"The copy may contain passwords, keys and private files. Look through it before you share.","sample":"Everything here is invented sample data.","noScript":"This page needs JavaScript to show the steps.","fullName":"Subagent Console for Claude","forClaude":"for Claude"},"conversation":{"pick":"Switch conversation","main":"The main conversation","startedAt":"Started {time}","project":"Project","latest":"Latest conversation","earlier":"Earlier conversations","search":"Search the conversations…","noAgents":"No subagents","running":"{n} working","withoutAgents":"Without subagents","showMore_one":"Show {n} more conversation","showMore_other":"Show {n} more conversations","noMatch":"No conversation fits what you searched for.","untitled":"Unnamed conversation","newer":"A newer conversation has subagents at work.","switchTo":"Switch to it"},"status":{"pending":"Waiting its turn","running":"Working","quiet":"Quiet","quietFor":"Quiet for {duration}","waiting":"Waiting","idle":"Resting","completed":"Done","failed":"Went wrong","killed":"Stopped","noResult":"No result","noLog":"No log","unknown":"Unknown","wasRunning":"Was working when the copy was saved","wasRunningShort":"Was working"},"statusHelp":{"pending":"The subagent has been created but has not started yet.","running":"The subagent is working right now.","quiet":"The subagent is not done but has written nothing new for a while. It may be waiting for a long command.","waiting":"The subagent is waiting for something, such as another subagent to finish or a yes from you.","idle":"The subagent is resting between tasks and wakes up when someone messages it.","completed":"The subagent has finished and handed in its final report.","failed":"Something went wrong and the subagent did not finish.","killed":"Someone stopped the subagent before it finished.","noResult":"The subagent ended without handing anything back.","noLog":"The subagent started, but there is no log to read.","unknown":"The log does not say how it went."},"roster":{"title":"Subagents","count_one":"{n} subagent","count_other":"{n} subagents","summaryRunning_one":"{n} is working right now.","summaryRunning_other":"{n} are working right now.","summaryNoneRunning":"None are working right now.","summaryQuiet_one":"{n} is quiet.","summaryQuiet_other":"{n} are quiet.","summaryDone":"{done} of {total} are done.","summaryAllDone":"All {total} are done.","summaryFailed_one":"{n} went wrong.","summaryFailed_other":"{n} went wrong.","sectionActive":"In progress","sectionFailed":"Went wrong","sectionStopped":"Stopped","sectionDone":"Done","flowGroup":"Workflow: {name}","flowProgress":"{done} of {total} done","phase":"Phase {n}","showAllAgents":"Show all {n} subagents","showMore_one":"Show {n} more","showMore_other":"Show {n} more","showFewer":"Show fewer","filterLabel":"Show","filterAll":"All","filterActive":"In progress","filterDone":"Done","filterEnded":"Ended early","axisNow":"now","trackCaption":"The line under each row shows when the subagent was active.","trackEnded":"Active {from} to {to}, {duration}","trackRunning":"Active since {from}, {duration} so far","children_one":"Has taken help from {n} subagent of its own","children_other":"Has taken help from {n} subagents of its own","startedBy":"Started by {name}","nowPending":"Has not started yet.","nowIdle":"Resting until someone messages it.","nowWaiting":"Waiting.","nowWaitingPlan":"Waiting for you to approve the plan.","nowWaitingAgent":"Waiting for another subagent.","nowQuiet":"Nothing new for {duration}. It may be waiting for a long command.","nowSilent":"Nothing new for a while. It may be stuck.","nowKilled":"Stopped before it could finish.","nowFailed":"Did not finish.","internalShow_one":"Show {n} internal subagent","internalShow_other":"Show {n} internal subagents","internalHide":"Hide the internal ones","internalNote":"Claude Code sometimes starts small subagents of its own, for example to shorten a long conversation.","nowNoResult":"Ended without handing anything back.","nowDone":"Finished at {time}.","clearSearch":"Clear the search","internalTag":"Internal"},"agent":{"lineRunning":"Working since {time}. Has been at it for {duration}.","lineQuiet":"Quiet for {duration}. Started {time}.","lineCompleted":"Done. Took {duration}, from {from} to {to}.","lineFailed":"Went wrong after {duration}.","lineKilled":"Stopped after {duration}.","linePending":"Has not started yet.","lineWaiting":"Waiting since {time}.","lineIdle":"Resting since {time}.","jumpToReport":"Go to the final report","noReportYet":"No final report yet. It comes when the subagent is done.","followLive":"Follow live","followingLive":"Following live","followLiveTooltip":"Stay on the newest step when something new happens.","paused":"Paused","newSteps_one":"{n} new step","newSteps_other":"{n} new steps","jumpToLatest":"Go to latest","finishedWhilePaused":"The subagent is done. Show the final report","depthLabel":"How much to show","depthShort":"Short","depthMedium":"Just right","depthAll":"Everything","depthShortHelp":"Short: the task, what the subagent wrote and the final report.","depthMediumHelp":"Just right: every step, long texts folded.","depthAllHelp":"Everything: all open, system lines too.","showOnly":"Show only","onlyErrors":"Errors","onlyCommands":"Commands","onlyFiles":"Files","onlyWeb":"Web","onlyText":"Text","onlyThoughts":"Thoughts","search":"Search","searchPlaceholder":"Search the steps…","searchAgentsPlaceholder":"Search the subagents…","searchHits_one":"{n} hit","searchHits_other":"{n} hits","searchNoHits":"No hits","openAgent":"Open","rawData":"Show raw data","rawDataTooltip":"The log exactly as Claude Code saved it, line by line.","openLogFile":"Open the log file","copyReport":"Copy the final report","onlyAll":"All steps","olderSteps":"Show older steps","newerSteps":"Show newer steps","onlyEmpty":"There are no such steps here.","storyTitle":"How it went","partialSearch":"Searching the older steps too…"},"block":{"promptTitle":"The task","promptNoteMain":"This is what the main conversation asked the subagent to do.","promptNoteAgent":"This is what {name} asked the subagent to do.","promptShowAll":"Show the whole task","userPrompt":"What you asked for","thinkingFor":"Thought for {duration}","thinkingBrief":"Thought for a moment","thinkingShort":"Thought for {duration} first","thinkingNotSaved":"The thoughts were not saved in the log, only how long the subagent was thinking.","thinkingBannerAll":"The thinking is not shown here. Claude Code only saved how long the subagent thought, not what it thought.","thinkingBannerSome":"Some thinking is missing. Where Claude Code did not save the text, only the time the subagent spent thinking is shown.","thinkingLegend":"Three dots and a time mean the subagent thought for that long before the next step.","thinkingWhy":"Why?","thinkingWhyText":"It depends on which version of Claude Code was running and how it was set up. Some logs do include the thoughts, and then they are shown here in full.","thinkingTokens":"{n} tokens","showThoughts":"Show the thoughts","textLabel":"The subagent wrote","runSteps_one":"{n} step in {duration}.","runSteps_other":"{n} steps in {duration}.","runStepsNoTime_one":"{n} step.","runStepsNoTime_other":"{n} steps.","runThought":"Thought for {duration} in between.","runShow":"Show the steps","runHide":"Hide the steps","runMore_one":"Show {n} more step","runMore_other":"Show {n} more steps","runLess":"Show fewer steps","stepTime":"{time}, took {duration}","toolSent":"This was sent","toolCommand":"Command","toolGotBack":"This came back","toolNoOutput":"Nothing came back.","toolTruncated":"Showing the first {n} lines.","toolShowAll":"Show all ({n} lines)","moreLines_one":"+{n} line","moreLines_other":"+{n} lines","toolFailed":"Went wrong","toolRunning":"Running…","toolNoAnswer":"Did not finish","toolSavedToDisk":"The rest is in a file of its own.","toolNotInCopy":"The rest is not in the saved copy.","toolShowWhole":"Show all ({size})","image":"Picture","imageEnlarge":"Press to enlarge","lines_one":"{n} line","lines_other":"{n} lines","matches_one":"{n} match","matches_other":"{n} matches","files_one":"{n} file","files_other":"{n} files","matchesInFiles":"{matches} in {files}","noMatches":"No matches","doneIn":"done in {duration}","linesChanged":"+{added} −{removed}","reportTitle":"Final report","reportNote":"This is what the subagent handed back when it finished.","reportShowAll":"Show the whole report","systemOne":"The system added background info: {name} ({size})","systemMany":"The system added {n} blocks of background info ({size})","systemInline":"The system added background info ({size})","systemHidden_one":"{n} system line hidden","systemHidden_other":"{n} system lines hidden","systemNote":"Things Claude Code adds automatically, such as the list of skills. The subagent did not write this itself.","systemShow":"Show the contents","errorTitle":"Something went wrong","errorDetails":"Show the whole error","errorRetried":"The subagent tried again after {duration} and could carry on.","errorUnreadableLine":"One line in the log could not be read (line {n}).","liveTitle":"Right now","endCompleted":"Done at {time}","endFailed":"Ended by an error at {time}","endKilled":"Stopped at {time}","followUpTitle":"New message to the subagent","noticeTitle":"Message from Claude Code","compactTitle":"The conversation was shortened. This is the summary","changedTitle":"This was changed","savedTitle":"This was saved","imageMissing":"The picture is not included here.","interrupted":"It was interrupted here.","thinkingHow":"How to include the thoughts next time","thinkingHowSteps":"Open the file {file} in the folder {folder} and add this:","thinkingHowNote":"This only affects new conversations. Claude Code then saves a short summary of the thoughts, in English. Old logs cannot be filled in.","thinkingHowEnv":"The part called {env} is needed for subagents in workflows and for the ones the main conversation waits for.","thinkingHowAsk":"Not sure? Copy the text and ask Claude Code to add it for you.","mailReport":"Final report from {name}","mailMessage":"Message from {name}","thinkingUpdate":"Wrote a short progress note","thinkingSummary":"Summary","dropped_one":"{n} older step did not fit in the copy.","dropped_other":"{n} older steps did not fit in the copy.","promptNoteFlow":"This is what the workflow asked the subagent to do.","unread_one":"{n} line in the log could not be read.","unread_other":"{n} lines in the log could not be read."},"tool":{"Read":"Read {file}","ReadRange":"Read {file}, lines {from}–{to}","Write":"Saved {file}","Edit":"Changed {file}","NotebookEdit":"Changed the notebook {file}","Bash":"Ran {command}","BashLabel":"Ran a command","BashBackground":"Started {command} in the background","Grep":"Searched for “{pattern}”","GrepIn":"Searched for “{pattern}” in {path}","Glob":"Looked for files matching {pattern}","WebFetch":"Fetched a page from {host}","WebSearch":"Searched the web for “{query}”","Agent":"Got help from the subagent {name}","Workflow":"Started the workflow {name}","Skill":"Used the skill {name}","ToolSearch":"Looked for the right tool","SearchSkills":"Looked for skills: {query}","TodoWrite":"Updated its to-do list","SendMessage":"Messaged {name}","SubagentHandback":"Handed in its final report","mcp":"Used {tool} from {server}","other":"Used the tool {name}","kindRead":"Read files","kindSearch":"Searched","kindRun":"Ran commands","kindWrite":"Saved and changed","kindWeb":"Fetched from the web","kindAgent":"Got help from subagents","kindOther":"Other","sumRead_one":"read {n} file","sumRead_other":"read {n} files","sumSearch_one":"searched {n} time","sumSearch_other":"searched {n} times","sumRun_one":"ran {n} command","sumRun_other":"ran {n} commands","sumWrite_one":"changed {n} file","sumWrite_other":"changed {n} files","sumWeb_one":"fetched {n} page","sumWeb_other":"fetched {n} pages","sumAgent_one":"got help from {n} subagent","sumAgent_other":"got help from {n} subagents","sumOther_one":"used {n} other tool","sumOther_other":"used {n} other tools","ReadImage":"Looked at the picture {file}","AskUserQuestion":"Asked you a question","ExitPlanMode":"Showed its plan","TaskOutput":"Checked on the background work","TaskStop":"Stopped something running in the background","WorkflowPlain":"Started a workflow"},"toolNow":{"Read":"Reading {file}…","Write":"Saving {file}…","Edit":"Changing {file}…","Bash":"Running {command}…","BashLabel":"Running a command…","Grep":"Searching for “{pattern}”…","Glob":"Looking for files…","WebFetch":"Fetching a page from {host}…","WebSearch":"Searching the web…","Agent":"Getting help from the subagent {name}…","Workflow":"Starting a workflow…","Skill":"Using the skill {name}…","ToolSearch":"Looking for the right tool…","TodoWrite":"Updating its to-do list…","SendMessage":"Messaging {name}…","SubagentHandback":"Handing in its final report…","mcp":"Using {tool} from {server}…","other":"Using the tool {name}…","thinking":"Thinking…","thinkingNext":"Thinking about the next step…","writing":"Writing…"},"facts":{"title":"Facts","status":"State","started":"Started","ended":"Finished","stopped":"Stopped","duration":"Took","durationRunning":"Has been at it for","model":"Model","type":"Type","startedBy":"Started by","background":"Runs in the background","steps":"Steps","stepsValue_one":"{n} step","stepsValue_other":"{n} steps","tokens":"Tokens","thinking":"Thought","thinkingValue_one":"{n} time, {duration} in total","thinkingValue_other":"{n} times, {duration} in total","effort":"Effort","cost":"Approximate cost","costNote":"Based on list prices. Not what you pay on your plan.","folder":"Folder","logFile":"Log file","id":"Id","errors":"Errors","partial":"Counted on the latest {n} steps.","whyNoThoughts":"Why are the thoughts not shown?"},"chart":{"tokensTitle":"Tokens over time","tokensNote":"How much the subagent is holding in mind, step by step.","tokensPoint":"{n} tokens, {time}","showTable":"Show as a table","showChart":"Show as a chart","toolsTitle":"Tools it used","fleetTitle":"When were they active?","fleetSegment":"{status}: {n} of {total}","colTime":"Time","colTokens":"Tokens","colTool":"Tool","colCount":"Count"},"empty":{"noConversationsTitle":"Nothing here yet","noConversationsBody":"When Claude Code starts a subagent, it shows up here by itself.","noSubagentsTitle":"No subagents in this conversation","noSubagentsBody":"Claude did everything on its own this time.","noSelectionTitle":"Pick a subagent","noSelectionBody":"Click a subagent in the list to see what it is doing, step by step.","noMatchTitle":"No subagents here right now","noMatchBody":"No subagent fits what you have chosen to show.","noMatchAction":"Show all","notStartedTitle":"This subagent has not started yet","notStartedBody":"As soon as it gets going, every step shows up here.","searchNoHit":"Nothing matches “{query}”.","pickFolderTitle":"Choose the .claude folder","pickFolderBody":"That is where Claude Code keeps its logs. Nothing leaves your computer; everything is read right in your browser.","pickFolderAction":"Choose folder"},"loading":{"conversations":"Looking for conversations…","log":"Reading the log…","steps":"Reading {n} steps…","older":"Fetching older steps…"},"error":{"noFolderTitle":"Cannot find the .claude folder","noFolderBody":"Check that Claude Code has been run on this computer, or choose the folder yourself.","logUnreadableTitle":"Could not read the log","logUnreadableBody":"The file is there but could not be opened. Try again in a moment.","retry":"Try again","logPartial":"The log is not complete. The latest part may be missing.","offlineTitle":"Lost contact with the console","offlineBody":"Is the program still running on your computer? Trying again in {n} s.","offlineAction":"Try now","tooBig":"This log is very large. The latest part is shown first.","copyFailed":"Could not copy. Select the text and copy it yourself.","generic":"Something went wrong. Try again.","notFoundTitle":"This subagent is no longer here","notFoundBody":"The log may have been deleted or moved.","stillRunning":"Is Subagent Console still running on your computer?"},"tooltip":{"elapsed":"How long the subagent has been at it","tokens":"Tokens measure how much text the subagent has read and written. A thousand tokens is roughly a page of text.","model":"Which Claude model the subagent runs on","background":"The subagent works on the side while the main conversation carries on with other things.","child":"This subagent was started by another subagent.","timestamp":"{date} at {time}","theme":"Light or dark mode","legend":"What the symbols mean"},"time":{"justNow":"just now","seconds":"{s} s","minutes":"{m} min {s} s","minutesOnly":"{m} min","hours":"{h} h {m} min","ago":"{duration} ago","at":"at {time}","days_one":"{n} day","days_other":"{n} days"},"units":{"kb":"{n} kB","mb":"{n} MB"},"a11y":{"roster":"List of subagents","steps":"The subagent's steps","facts":"Facts about the subagent","expand":"Show more","collapse":"Show less","statusIs":"State: {status}","selected":"Open","fleetBar":"How many subagents are in each state","newSteps":"New steps"},"start":{"title":"Drag the {folder} folder here","body":"Drop it anywhere on the page. You will see all your conversations and what the subagents are doing, while they work.","private":"Everything is read right here in the browser. Nothing is sent anywhere.","whereTitle":"Where is the folder?","whereWindows":"On Windows: open File Explorer, click the address bar, type {path} and press Enter. You will find {folder} there.","whereMac":"On a Mac: open Finder, choose Go and then Home. Press Command, Shift and period together and {folder} shows up.","pick":"Choose the folder","pickNote":"That reads a copy that does not update by itself.","drop":"Drop the folder here","reading":"Reading the folder…","wrongTitle":"Found no conversations in that folder","wrongBody":"Try the whole {folder} folder, or the {projects} folder inside it.","phone":"The logs are in the {folder} folder on your computer, not on your phone.","phoneTitle":"Open the page on your computer","or":"Dragging does not work?","pickTitle":"Choose the {folder} folder","pickBody":"You will see all your conversations and what the subagents have done so far.","pickOnly":"The page reads a copy. Choose the folder again when you want to see the latest.","pickAsk":"The browser may ask if you want to upload the files. Say yes. They are only read here on the page.","noDropTitle":"The browser does not let the folder in that way","noDropBody":"Use the button instead.","again":"Read the folder again"},"keys":{"title":"Keyboard shortcuts","move":"Move up and down in the list","open":"Open the subagent","back":"Go back or close","search":"Search"}}}</script>
+<noscript>This page needs JavaScript to show the steps.</noscript>
+<script type="application/json" id="sc-copy">{"app":{"tagline":"See what your subagents are doing, step by step.","skipToSteps":"Skip to the steps","live":"Updating live","liveTooltip":"New steps show up here by themselves, as soon as each one is finished.","savedCopy":"Saved copy from {time}","savedCopyNote":"This is a saved copy from {time}. It does not update.","reconnecting":"Connection lost. Trying again…","themeToDark":"Switch to dark mode","themeToLight":"Switch to light mode","help":"What do the symbols mean?","close":"Close","back":"Back","backToAll":"All subagents","copy":"Copy","copied":"Copied","showMore":"Show more","showLess":"Show less","yes":"Yes","no":"No","fullName":"Subagent Console for Claude","forClaude":"for Claude"},"conversation":{"pick":"Switch conversation","main":"Main conversation","search":"Search the conversations…","noAgents":"No subagents","running":"{n} working","withoutAgents":"Without subagents","showMore_one":"Show {n} more conversation","showMore_other":"Show {n} more conversations","noMatch":"No conversation matches your search.","untitled":"Unnamed conversation","newer":"Subagents are working in a newer conversation.","switchTo":"Go there"},"status":{"pending":"Not started","running":"Working","quiet":"Quiet","quietFor":"Quiet for {duration}","waiting":"Waiting","idle":"Idle","completed":"Done","failed":"Failed","killed":"Stopped","noResult":"No result","noLog":"No log","unknown":"Unknown","wasRunning":"Was working when the copy was saved","wasRunningShort":"Was working"},"statusHelp":{"running":"At work. New steps show up as it goes.","quiet":"Not finished, but nothing new for a while. It may be waiting for a slow command.","idle":"Between tasks. Wakes up when someone sends it a message.","completed":"Finished and handed over its final report.","failed":"Something went wrong and it could not finish.","killed":"Someone stopped it before it was finished.","noResult":"Ended without leaving a result.","noLog":"It started, but there is no log to read."},"roster":{"title":"Subagents","count_one":"{n} subagent","count_other":"{n} subagents","summaryRunning_one":"{n} working.","summaryRunning_other":"{n} working.","summaryNoneRunning":"None working right now.","summaryQuiet_one":"{n} quiet.","summaryQuiet_other":"{n} quiet.","summaryDone":"{done} of {total} done.","summaryAllDone":"All {total} done.","summaryFailed_one":"{n} failed.","summaryFailed_other":"{n} failed.","sectionActive":"Active","sectionFailed":"Failed","sectionStopped":"Stopped","sectionDone":"Done","flowGroup":"Workflow: {name}","flowProgress":"{done} of {total} done","phase":"Phase {n}","showAllAgents":"Show all {n} subagents","showMore_one":"Show {n} more","showMore_other":"Show {n} more","showFewer":"Show fewer","filterLabel":"Show","filterAll":"All","filterActive":"Active","filterDone":"Done","filterEnded":"Ended early","axisNow":"now","trackCaption":"The line under each row shows when the subagent was working.","trackEnded":"Worked from {from} to {to}, {duration}","trackRunning":"Working since {from}, {duration} so far","startedBy":"Started by {name}","nowPending":"Has not started yet.","nowIdle":"Idle until someone sends it a message.","nowWaiting":"Waiting.","nowWaitingAgent":"Waiting for another subagent.","nowSilent":"Nothing new for a while. It may be stuck.","nowKilled":"Stopped before it was finished.","nowFailed":"Could not finish.","internalShow_one":"Show {n} background helper","internalShow_other":"Show {n} background helpers","internalHide":"Hide background helpers","internalNote":"Claude Code sometimes starts small subagents of its own, for example to shorten a long conversation.","nowNoResult":"Ended without leaving a result.","nowDone":"Finished {time}.","internalTag":"Helper"},"agent":{"lineRunning":"Working since {time}, {duration} so far.","lineQuiet":"Nothing new for {duration}. Started {time}.","lineCompleted":"Done. Took {duration}, from {from} to {to}.","lineFailed":"Failed after {duration}.","lineKilled":"Stopped after {duration}.","linePending":"Has not started yet.","lineWaiting":"Waiting since {time}.","lineIdle":"Idle since {time}.","jumpToReport":"Go to the final report","noReportYet":"No final report yet. It comes when the subagent is done.","followLive":"Follow live","followLiveTooltip":"Keep the newest step in view.","newSteps_one":"{n} new step","newSteps_other":"{n} new steps","jumpToLatest":"Go to the latest step","finishedWhilePaused":"Done. Show the final report","onlyErrors":"Only what failed","search":"Search the steps","searchPlaceholder":"Search the steps","searchAgentsPlaceholder":"Search the subagents","searchHits_one":"{n} match","searchHits_other":"{n} matches","openAgent":"Open","rawData":"Show raw data","rawDataTooltip":"The log exactly as Claude Code saved it, line by line.","copyReport":"Copy the final report","olderSteps":"Show older steps","newerSteps":"Show newer steps","onlyEmpty":"Nothing failed here.","partialSearch":"Searching the older steps too…","jumpToError":"Go to the error","expandAll":"Expand all","collapseAll":"Collapse all","show":"Show","showTools":"Tools","showThoughts":"Thoughts","showSystem":"System info","showEverything":"Show everything","lineCompletedAt":"Done {from}. Took {duration}."},"block":{"promptTitle":"The task","promptNoteMain":"What the main conversation asked this subagent to do.","promptNoteAgent":"What {name} asked this subagent to do.","promptShowAll":"Show the whole task","userPrompt":"What you asked for","thinkingFor":"Thought for {duration}","thinkingBrief":"Thought for a moment","thinkingShort":"Thought for {duration} first","thinkingNotSaved":"Claude Code saved how long it thought, not what it thought.","thinkingBannerAll":"The thoughts are missing here. Claude Code saved how long the subagent thought, but not what it thought.","thinkingBannerSome":"Some thoughts are missing. Where Claude Code did not save the text, you only see how long the subagent thought.","thinkingLegend":"Three dots and a time mean it thought for that long before the next step.","thinkingWhy":"Why, and how do I turn them on?","thinkingWhyText":"It depends on your version of Claude Code and its settings. When a log has the thoughts, they are shown here in full.","textLabel":"The subagent wrote","runSteps_one":"{n} step in {duration}.","runSteps_other":"{n} steps in {duration}.","runStepsNoTime_one":"{n} step.","runStepsNoTime_other":"{n} steps.","runThought":"Thought for {duration} along the way.","runShow":"Show the steps","runHide":"Hide the steps","runMore_one":"Show {n} more step","runMore_other":"Show {n} more steps","runLess":"Show fewer steps","stepTime":"{time}, took {duration}","toolSent":"Sent","toolCommand":"Command","toolGotBack":"Result","toolNoOutput":"No output.","toolTruncated":"Showing the first {n} lines.","toolShowAll":"Show all ({n} lines)","moreLines_one":"+{n} line","moreLines_other":"+{n} lines","toolFailed":"Failed","toolRunning":"Running…","toolNoAnswer":"Never finished","toolSavedToDisk":"The rest is in a separate file.","toolNotInCopy":"The rest is not in the saved copy.","toolShowWhole":"Show all of it ({size})","image":"Image","imageEnlarge":"Enlarge the image","lines_one":"{n} line","lines_other":"{n} lines","matches_one":"{n} match","matches_other":"{n} matches","files_one":"{n} file","files_other":"{n} files","matchesInFiles":"{matches} in {files}","noMatches":"No matches","doneIn":"Done in {duration}","linesChanged":"+{added} −{removed}","reportTitle":"Final report","reportNote":"What the subagent handed back when it was done.","systemMany":"The system added {n} blocks of background info ({size})","systemInline":"The system added background info ({size})","systemHidden_one":"{n} system line hidden","systemHidden_other":"{n} system lines hidden","systemNote":"Claude Code adds this by itself, for example the list of skills. The subagent did not write it.","errorTitle":"Something went wrong","errorDetails":"Show details","liveTitle":"Working now","endCompleted":"Done at {time}","endFailed":"Ended with an error at {time}","endKilled":"Stopped at {time}","followUpTitle":"New message to the subagent","noticeTitle":"Message from Claude Code","compactTitle":"The conversation was shortened. This is the summary.","changedTitle":"What changed","savedTitle":"What was saved","imageMissing":"The image is not included here.","interrupted":"Interrupted here.","thinkingHow":"Get the thoughts next time","thinkingHowSteps":"Open the file {file} in your {folder} folder and add this:","thinkingHowNote":"This works for new conversations only. Claude Code then saves a short summary of the thoughts. Old logs cannot be filled in.","thinkingHowEnv":"The {env} part is for subagents in workflows, and for those the main conversation waits for.","thinkingHowAsk":"Not sure how? Copy the text and ask Claude Code to add it for you.","mailReport":"Final report from {name}","mailMessage":"Message from {name}","thinkingUpdate":"Wrote a short progress note","thinkingSummary":"Summary","dropped_one":"{n} older step did not fit in the copy.","dropped_other":"{n} older steps did not fit in the copy.","promptNoteFlow":"What the workflow asked this subagent to do.","unread_one":"{n} line in the log could not be read.","unread_other":"{n} lines in the log could not be read.","systemPartial":"The system added background info"},"tool":{"Read":"Read {file}","ReadRange":"Read {file}, lines {from}–{to}","Write":"Wrote {file}","Edit":"Changed {file}","NotebookEdit":"Changed the notebook {file}","Bash":"Ran {command}","BashLabel":"Ran a command","BashBackground":"Started {command} in the background","Grep":"Searched for “{pattern}”","GrepIn":"Searched for “{pattern}” in {path}","Glob":"Looked for files matching {pattern}","WebFetch":"Fetched a page from {host}","WebSearch":"Searched the web for “{query}”","Agent":"Started the subagent {name}","Workflow":"Started the workflow {name}","Skill":"Used the skill {name}","ToolSearch":"Looked for the right tool","SearchSkills":"Looked for skills: {query}","TodoWrite":"Updated its to-do list","SendMessage":"Messaged {name}","SubagentHandback":"Handed over its final report","mcp":"Used {tool} from {server}","other":"Used the tool {name}","kindRead":"Read files","kindSearch":"Searched","kindRun":"Ran commands","kindWrite":"Wrote and changed files","kindWeb":"Fetched from the web","kindAgent":"Started subagents","kindOther":"Other tools","sumRead_one":"read {n} file","sumRead_other":"read {n} files","sumSearch_one":"searched {n} time","sumSearch_other":"searched {n} times","sumRun_one":"ran {n} command","sumRun_other":"ran {n} commands","sumWrite_one":"changed {n} file","sumWrite_other":"changed {n} files","sumWeb_one":"fetched {n} page","sumWeb_other":"fetched {n} pages","sumAgent_one":"started {n} subagent","sumAgent_other":"started {n} subagents","sumOther_one":"used {n} other tool","sumOther_other":"used {n} other tools","ReadImage":"Looked at the image {file}","AskUserQuestion":"Asked you a question","ExitPlanMode":"Showed its plan","TaskOutput":"Checked on work in the background","TaskStop":"Stopped work in the background","WorkflowPlain":"Started a workflow"},"toolNow":{"Read":"Reading {file}…","Write":"Writing {file}…","Edit":"Changing {file}…","Bash":"Running {command}…","BashLabel":"Running a command…","Grep":"Searching for “{pattern}”…","Glob":"Looking for files…","WebFetch":"Fetching a page from {host}…","WebSearch":"Searching the web…","Agent":"Starting the subagent {name}…","Workflow":"Starting a workflow…","Skill":"Using the skill {name}…","ToolSearch":"Looking for the right tool…","TodoWrite":"Updating its to-do list…","SendMessage":"Messaging {name}…","SubagentHandback":"Handing over its final report…","mcp":"Using {tool} from {server}…","other":"Using the tool {name}…","thinking":"Thinking…","thinkingNext":"Thinking about the next step…","writing":"Writing…"},"facts":{"title":"Facts","status":"Status","started":"Started","ended":"Ended","duration":"Took","durationRunning":"Working for","model":"Model","type":"Type","startedBy":"Started by","background":"In the background","steps":"Tools used","stepsValue_one":"{n} step","stepsValue_other":"{n} steps","tokens":"Tokens","thinking":"Thought","thinkingValue_one":"{n} time, {duration} in total","thinkingValue_other":"{n} times, {duration} in total","errors":"Failed steps","partial":"Based on the latest {n} steps.","whyNoThoughts":"Why are the thoughts missing?","errorsShow":"Show","usedValue_one":"{n} time","usedValue_other":"{n} times"},"chart":{"tokensTitle":"Tokens over time","tokensNote":"How much the subagent keeps in mind, step by step.","tokensPoint":"{n} tokens, {time}","showTable":"Show as a table","showChart":"Show as a chart","toolsTitle":"How the tools were used","fleetSegment":"{status}: {n} of {total}","colTime":"Time","colTokens":"Tokens"},"empty":{"noConversationsTitle":"Nothing here yet","noConversationsBody":"When Claude Code starts a subagent, it shows up here by itself.","noSubagentsTitle":"No subagents in this conversation","noSubagentsBody":"Claude did everything itself this time.","noSelectionTitle":"Pick a subagent","noSelectionBody":"Pick a subagent in the list to see what it is doing, step by step.","noMatchTitle":"No subagents here right now","noMatchBody":"Nothing matches what you chose to show.","noMatchAction":"Show all","notStartedTitle":"This subagent has not started yet","notStartedBody":"Every step shows up here once it starts.","searchNoHit":"Nothing matches “{query}”."},"loading":{"conversations":"Looking for conversations…","log":"Reading the log…","older":"Loading older steps…"},"error":{"logUnreadableTitle":"Could not read the log","logUnreadableBody":"The file is there but could not be opened. Try again in a moment.","retry":"Try again","offlineTitle":"Lost contact with Subagent Console","offlineBody":"Is it still running on your computer? Trying again in {n} s.","offlineAction":"Try now","tooBig":"This log is very large. The latest part is shown first.","copyFailed":"Could not copy. Select the text and copy it by hand.","generic":"Something went wrong. Try again.","notFoundTitle":"This subagent is no longer here","notFoundBody":"The log may have been deleted or moved.","stillRunning":"Is Subagent Console still running on your computer?"},"tooltip":{"elapsed":"How long the subagent has worked","tokens":"Tokens measure how much text the subagent has read and written. A thousand tokens is about a page and a half.","model":"The Claude model the subagent runs on","background":"The subagent works on the side while the main conversation carries on.","timestamp":"{date} at {time}"},"time":{"justNow":"just now","seconds":"{s} s","minutes":"{m} min {s} s","minutesOnly":"{m} min","hours":"{h} h {m} min","ago":"{duration} ago","days_one":"{n} day","days_other":"{n} days"},"units":{"kb":"{n} kB","mb":"{n} MB"},"a11y":{"roster":"List of subagents","steps":"The subagent's steps","facts":"Facts about the subagent","fleetBar":"How many subagents are in each state"},"start":{"title":"Drag the {folder} folder here","body":"Drop it anywhere on this page. You will see all your conversations, and what the subagents do while they work.","private":"Everything is read here in your browser. Nothing is sent anywhere.","whereTitle":"Where is the folder?","whereWindows":"On Windows: open File Explorer, click the address bar, type {path} and press Enter. {folder} is in there.","whereMac":"On a Mac: open Finder, choose Go, then Home. Press Command + Shift + . (the period key) to show {folder}.","pick":"Choose the folder","pickNote":"That reads a copy that does not update by itself.","drop":"Drop the folder here","reading":"Reading the folder…","wrongTitle":"No conversations in that folder","wrongBody":"Try the whole {folder} folder, or the {projects} folder inside it.","phone":"The logs are in the {folder} folder on your computer, not on your phone.","phoneTitle":"Open the page on your computer","or":"Can’t drag it?","pickTitle":"Choose the {folder} folder","pickBody":"You will see all your conversations, and what the subagents have done so far.","pickOnly":"The page reads a copy. Choose the folder again when you want to see the latest.","pickAsk":"The browser may ask whether to upload the files. Say yes: they are only read here on the page.","noDropTitle":"This browser cannot take a dropped folder","noDropBody":"Use the button instead.","again":"Read the folder again"},"keys":{"title":"Keyboard shortcuts","move":"Move up and down in the list","open":"Open the subagent","back":"Go back or close","search":"Search"},"cmd":{"tests":"Ran the tests","install":"Installed packages","commit":"Saved the changes in git","push":"Pushed the changes to git","clone":"Downloaded a repository","script":"Ran the script {file}","scriptPlain":"Ran a script","snippet":"Ran a small script","write":"Wrote {file}","writePlain":"Wrote a file","edit":"Changed {file}","editPlain":"Changed files","fetch":"Fetched from {host}","fetchPlain":"Fetched something from the web","changes":"Checked the change history","git":"Used git","read":"Read {file}","read2":"Read {file} and {file2}","readMore_one":"Read {file}, {file2} and {n} more file","readMore_other":"Read {file}, {file2} and {n} more files","readPlain":"Read files","search":"Searched in files","folder":"Created a folder","copy":"Copied files","move":"Moved files","remove":"Deleted files","list":"Looked through folders","wait":"Waited"},"cmdNow":{"tests":"Running the tests…","install":"Installing packages…","commit":"Saving the changes in git…","push":"Pushing the changes to git…","clone":"Downloading a repository…","script":"Running the script {file}…","scriptPlain":"Running a script…","snippet":"Running a small script…","write":"Writing {file}…","writePlain":"Writing a file…","edit":"Changing {file}…","editPlain":"Changing files…","fetch":"Fetching from {host}…","fetchPlain":"Fetching something from the web…","changes":"Checking the change history…","git":"Using git…","read":"Reading {file}…","read2":"Reading {file} and {file2}…","readMore_one":"Reading {file}, {file2} and {n} more file…","readMore_other":"Reading {file}, {file2} and {n} more files…","readPlain":"Reading files…","search":"Searching in files…","folder":"Creating a folder…","copy":"Copying files…","move":"Moving files…","remove":"Deleting files…","list":"Looking through folders…","wait":"Waiting…"}}</script>
 <script>
 (() => {
 'use strict';
@@ -1460,8 +1406,14 @@ const RE_HARNESS = /^\[Workflow harness [^\]]{1,8}(user request|computed task)\]
 const RE_FOLLOW_UP = /^The coordinator sent a message while you were working:\n([\s\S]*?)(?:\n\nAddress this before completing your current task\.\s*)?$/;
 // A cloud session that goes on from an older one starts with a summary, not with something the person said.
 const RE_CONTINUED = /^\[Continuing from a previous session\]\s*\n/;
+// How a command ends that Claude Code itself killed on its way out. No field says so, only this text (2.1.356).
+const KILLED = 'Error: Exit code 137';
+const SHUT_DOWN = 'This command was cut off: it was killed while Claude Code was shutting down';
 const RE_COMMAND = /^\s*<(command-name|command-message|command-args|local-command-stdout|local-command-stderr|local-command-caveat|bash-input|bash-stdout|bash-stderr)>/;
 const RE_AGENT_TAIL = /(?:^|\n)agentId: ([A-Za-z0-9_-]{1,80})/;
+const RE_LAUNCHED_TEXT = /(?:^|\n)\s*Async agent launched/;
+// The call came back at once and the agent goes on by itself: async_launched, remote_launched, teammate_spawned.
+const RE_LAUNCHED = /_(?:launched|spawned)$/;
 
 // Rough size of hidden thinking from the length of its signature, for rows that carry no token count
 // (least squares over 1,701 real blocks, median error 7 %).
@@ -1645,7 +1597,7 @@ function normalizeLine(o, ctx) {
             const e = add('tool_result', { callId: b.tool_use_id, ok: b.is_error !== true, ...body(flat.text, LIMITS.result) });
             if (flat.images.length) e.images = flat.images;
             if (o.toolEndsTurn === true) e.endsTurn = true; // the agent is finished
-            if (o.interruptedBySystem === true) e.cut = true; // Claude Code shut down while the tool ran
+            if (o.interruptedBySystem === true || (!e.ok && typeof o.toolUseResult === 'string' && o.toolUseResult.startsWith(KILLED) && o.toolUseResult.includes('\n' + SHUT_DOWN))) e.cut = true; // Claude Code shut down while the tool ran
             if (typeof o.toolDenialKind === 'string') e.denied = o.toolDenialKind;
             const call = c.calls && c.calls.get(b.tool_use_id);
             if (call) { e.tool = call.tool; if (call.ts !== null && base.ts !== null) e.durationMs = Math.max(0, base.ts - call.ts); }
@@ -1653,12 +1605,13 @@ function normalizeLine(o, ctx) {
             if (p) e.spill = { size: p[1], name: p[2].trim().split(/[\\/]/).pop() };
             if (tur) {
               if (typeof tur.agentId === 'string') e.agent = { agentId: tur.agentId, status: tur.status || null };
+              else if (call && SPAWN_TOOLS[call.tool] === 'agent' && typeof tur.status === 'string') e.agent = { status: tur.status }; // a teammate has no agentId here
               if (typeof tur.runId === 'string' && tur.taskType === 'local_workflow') e.workflow = { runId: tur.runId, name: tur.workflowName || null, status: tur.status || null };
               if (typeof tur.totalDurationMs === 'number') e.agent = Object.assign(e.agent || {}, { durationMs: tur.totalDurationMs, tokens: tur.totalTokens, toolCalls: tur.totalToolUseCount });
             }
             if (call && SPAWN_TOOLS[call.tool] === 'agent' && !(e.agent && e.agent.agentId)) {
               const t = RE_AGENT_TAIL.exec(flat.text.slice(-3000)); // inside agent files only the text names the new agent
-              if (t) e.agent = Object.assign({ agentId: t[1], status: null }, e.agent);
+              if (t) e.agent = Object.assign({ agentId: t[1], status: RE_LAUNCHED_TEXT.test(flat.text.slice(0, 2000)) ? 'async_launched' : null }, e.agent);
             }
           } else if (b.type === 'text') {
             (texts || (texts = [])).push(typeof b.text === 'string' ? b.text : '');
@@ -1968,7 +1921,11 @@ function addWindowsToStats(st, head, tail, len, line) {
     let u = usageFromWindow(tail);
     if (!u && line) { const w = line.lastWindow('"usage":{', 1400); if (w) u = usageFromWindow(w); }
     if (u) seeUsage(st, k.msgId, u);
-  } else onResult(st, ts, k.callId, null, !flag('"is_error":true'), flag('"toolEndsTurn":true'), flag('"interruptedBySystem":true'));
+  } else {
+    const ok = !flag('"is_error":true');
+    const cut = flag('"interruptedBySystem":true') || (!ok && flag('"toolUseResult":"' + KILLED) && flag('\\n' + SHUT_DOWN));
+    onResult(st, ts, k.callId, null, ok, flag('"toolEndsTurn":true'), cut);
+  }
   return k;
 }
 
@@ -2045,16 +2002,17 @@ function agentState(a, ctx, now) {
   if (st.done) return over('completed');
   if (!st.reopened) {
     const said = c.wf && c.wf.states.get(a.agentId);
-    const run = c.wf && c.wf.run;
+    let run = c.wf && c.wf.run;
+    if (run && run.endedAt && run.endedAt < lastRow - 5000) run = null; // the run was resumed: what its file says is from last time
     const seen = run && has(run.agents, a.agentId) ? run.agents[a.agentId].state : null;
     if (m.stoppedByUser) return over('stopped');
     if (m.finished || said === 'result') return over('completed');
     if (said === 'failed' || seen === 'error') return over('failed');
     if (seen === 'done') return over('completed');
     if (said === 'superseded') return over('stopped');
-    if (run && (!run.endedAt || run.endedAt >= lastRow - 5000)) return over('stopped'); // the run is over, this agent never ended: it was cut off
+    if (run) return over('stopped'); // the run is over, this agent never ended: it was cut off
     const r = c.result;
-    if (r && r.status !== 'async_launched' && !(r.ts && r.ts < lastRow - 5000)) return over(r.ok ? 'completed' : r.denied ? 'stopped' : 'failed');
+    if (r && !RE_LAUNCHED.test(r.status || '') && !(r.ts && r.ts < lastRow - 5000)) return over(r.ok ? 'completed' : r.denied ? 'stopped' : 'failed');
   }
   return alive ? { status: 'running', phase, quietMs } : over('stalled');
 }
@@ -2175,6 +2133,8 @@ function phasesFromScript(src) {
  */
 function workflowSummary(wf, agents, opts, now) {
   const run = wf.run;
+  // A run can be resumed under the same id; its file is then from last time until it ends again.
+  const resumed = Boolean(run && run.endedAt) && agents.some((x) => x.status === 'running' && x.lastActivityAt > run.endedAt + 5000);
   const R = opts && opts.redact ? (x) => (x ? redactText(x) : x) : (x) => x;
   const count = (s) => agents.filter((x) => x.status === s).length;
   const running = count('running');
@@ -2185,13 +2145,13 @@ function workflowSummary(wf, agents, opts, now) {
   const starts = agents.map((x) => x.startedAt).filter(Boolean);
   const last = agents.reduce((m, x) => Math.max(m, x.lastActivityAt || 0), 0);
   // Without a run file nobody has said that it ended. Between two phases no agent works for a moment.
-  const status = run ? run.status : running || agents.every((x) => x.status === 'completed' || x.status === 'failed') ? 'running' : 'unknown';
+  const status = run && !resumed ? run.status : running || agents.every((x) => x.status === 'completed' || x.status === 'failed') ? 'running' : 'unknown';
   return {
     runId: wf.runId, name: (run && run.name) || wf.name || null, summary: R((run && run.summary) || null), toolUseId: wf.toolUseId || null,
     status: status === 'running' && !running && agents.length && now - last > STATE_TUNING.modelIdleMs ? 'unknown' : status,
     phases: phases.map((p) => ({ title: R(p.title), detail: R(p.detail) })),
     startedAt: (run && run.startedAt) || (starts.length ? Math.min(...starts) : null),
-    endedAt: run ? run.endedAt : null,
+    endedAt: run && !resumed ? run.endedAt : null,
     agents: agents.map((x) => x.id),
     finished: count('completed'), failed: count('failed'), running,
   };
@@ -2676,23 +2636,24 @@ function createIndexer(backend, { redact = false, tuning = {}, now = () => Date.
       const q = createStats();
       const fold = (u8, partialFirst) => {
         const from = partialFirst ? u8.indexOf(10) + 1 : 0;
-        if (partialFirst && from === 0) return;
+        if (partialFirst && from === 0) return 0;
         const v = u8.subarray(from);
-        eachLine(v, (s, e) => {
+        return eachLine(v, (s, e) => {
           if (a.cwd === null) a.cwd = cwdOf(v, s, e);
           if (a.kind !== 'main' || !L1(v, s, Math.min(e, s + 160)).includes(SIDECHAIN_TRUE)) foldLine(q, v, s, e, 0, null, null, true);
         });
       };
-      fold(await readFile(a, 0, Math.min(WINDOW, size)), false);
+      const rest = size - fold(await readFile(a, 0, Math.min(WINDOW, size)), false); // from the row that the first window cut off
       if (size > WINDOW) {
         q.openCalls = []; // the middle is unseen: calls made before it have long been answered
         q.sawAssistant = true; // ... and a prompt found at the end is not the one that started it
+        q.contextTokens = 0; // the size at the start is not the size now
         const rows = () => q.toolResults + q.toolCalls + q.thinking + q.texts + q.reports + q.prompts + q.errors;
         const seen = rows();
         for (let w = WINDOW; ; w *= 8) {
-          const len = Math.min(w, size - WINDOW);
-          fold(await readFile(a, size - len, size), true);
-          if (len >= size - WINDOW || w >= 4 << 20 || rows() > seen) break;
+          const len = Math.min(w, rest);
+          fold(await readFile(a, size - len, size), len < rest);
+          if (len >= rest || w >= 4 << 20 || (rows() > seen && q.contextTokens > 0)) break;
         }
       }
       a.quick = q;
@@ -3837,16 +3798,14 @@ return { __proto__: null, h, frag, s, icon, st, brandMark, reconcile, copyText }
 })();
 // web/ui/i18n.mjs
 __sc[8] = (() => {
-// All visible words come from copy.json: { sv: {...}, en: {...} } with the same keys.
-const S = { copy: { sv: {}, en: {} }, lang: 'sv' };
+// All visible words come from copy.json: { group: { key: text } }.
+let copy = {};
 
-function setCopy(copy) { S.copy = copy; }
-function setLang(lang) { S.lang = S.copy[lang] ? lang : 'sv'; return S.lang; }
-function getLang() { return S.lang; }
-function locale() { return S.lang === 'sv' ? 'sv-SE' : 'en-GB'; }
+const LOCALE = 'en-GB';
+function setCopy(table) { copy = table; }
 
 function has(key) { return typeof lookup(key) === 'string'; }
-function lookup(key) { return key.split('.').reduce((o, k) => (o === null || o === undefined ? o : o[k]), S.copy[S.lang]); }
+function lookup(key) { return key.split('.').reduce((o, k) => (o === null || o === undefined ? o : o[k]), copy); }
 
 function t(key, vars) {
   const str = lookup(key);
@@ -3854,8 +3813,8 @@ function t(key, vars) {
   return str.replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m));
 }
 
-const nf = {};
-function num(n) { return (nf[S.lang] || (nf[S.lang] = new Intl.NumberFormat(locale()))).format(n); }
+const nf = new Intl.NumberFormat(LOCALE);
+function num(n) { return nf.format(n); }
 
 function tn(key, n, vars) { return t(key + (n === 1 ? '_one' : '_other'), { n: num(n), ...vars }); }
 
@@ -3868,7 +3827,7 @@ function tx(key, vars) {
     return m && vars && m[1] in vars ? vars[m[1]] : part;
   });
 }
-return { __proto__: null, setCopy, setLang, getLang, locale, has, t, num, tn, tx };
+return { __proto__: null, LOCALE, setCopy, has, t, num, tn, tx };
 })();
 // web/ui/store.mjs
 __sc[9] = (() => {
@@ -3889,8 +3848,8 @@ const S = {
   flows: new Map(), // runId -> opened by hand?
   more: new Map(), // section -> how many rows
   open: null, // the opened agent, see newOpen()
-  depth: 'medium', // short | medium | all
-  only: 'all',
+  show: { tools: true, thoughts: true, system: true }, // what the steps of every agent show
+  only: 'all', // all | errors
   stepQuery: '',
   why: false,
   noteClosed: false,
@@ -3905,6 +3864,8 @@ function newOpen(id) {
     pages: [], seen: new Set(), head: [], prev: null, next: null, total: 0,
     follow: null, // null until the log is read: then on for an agent that works
     fresh: 0, ended: false, older: false,
+    expand: false, // everything unfolded
+    fromStart: false, // a finished agent: begin at its first step
     opened: new Set(), closed: new Set(), unfolded: new Set(), wide: new Set(), full: new Map(), pictures: new Map(),
     from: null, until: null, // the drawn window, as block keys (null = open ended)
     place: null, items: null, blocks: null, hits: null,
@@ -3965,7 +3926,7 @@ return { __proto__: null, S, newOpen, now, isLive, session, agentById, cwd, isPh
 })();
 // web/ui/format.mjs
 __sc[10] = (() => {
-const { t, tn, num, locale } = __sc[8];
+const { t, tn, num, LOCALE } = __sc[8];
 // Numbers, times and text made readable. Pure functions.
 
 
@@ -3989,10 +3950,10 @@ function dur(ms) {
   if (sec < 3600) return sec % 60 === 0 ? t('time.minutesOnly', { m: sec / 60 }) : t('time.minutes', { m: Math.floor(sec / 60), s: sec % 60 });
   return t('time.hours', { h: num(Math.floor(sec / 3600)), m: Math.floor((sec % 3600) / 60) });
 }
-/** Short durations keep one decimal: 0,3 s. */
+/** Short durations keep one decimal: 0.3 s. */
 function durFine(ms) {
   if (ms >= 9950) return dur(ms);
-  return new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(Math.max(0.1, ms / 1000)) + '\u00a0s';
+  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }).format(Math.max(0.1, ms / 1000)) + '\u00a0s';
 }
 /** Rounded for "quiet for": whole minutes are enough. */
 function durCoarse(ms) {
@@ -4010,22 +3971,22 @@ function dayDiff(ts, now) {
   const a = new Date(ts); const b = new Date(now);
   return Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / DAY);
 }
-/** "14:02", "igår 14:02", "3 dec. 14:02" */
-function when(ts, now) {
+/** "14:02", "yesterday 14:02", "3 Dec 14:02"; exact: with seconds for today */
+function when(ts, now, exact) {
   if (!ts) return '';
   const d = dayDiff(ts, now || Date.now());
-  if (d === 0) return hm(ts);
-  if (d === 1 || d === -1) return new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(-d, 'day') + ' ' + hm(ts);
+  if (d === 0) return exact ? hms(ts) : hm(ts);
+  if (d === 1 || d === -1) return new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' }).format(-d, 'day') + ' ' + hm(ts);
   const far = d > 300 || d < -300;
-  return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', ...(far ? { year: 'numeric' } : {}) }).format(ts) + ' ' + hm(ts);
+  return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', ...(far ? { year: 'numeric' } : {}) }).format(ts) + ' ' + hm(ts);
 }
 function full(ts) {
-  return t('tooltip.timestamp', { date: new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(ts), time: hms(ts) });
+  return t('tooltip.timestamp', { date: new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }).format(ts), time: hms(ts) });
 }
 
-function compact(n) { return new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: n < 10000 ? 1 : 0 }).format(n); }
+function compact(n) { return new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: n < 10000 ? 1 : 0 }).format(n); }
 function size(bytes) {
-  if (bytes >= 1e6) return t('units.mb', { n: new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(bytes / 1e6) });
+  if (bytes >= 1e6) return t('units.mb', { n: new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }).format(bytes / 1e6) });
   return t('units.kb', { n: num(Math.max(1, Math.round(bytes / 1000))) });
 }
 
@@ -4121,13 +4082,155 @@ function editsOf(input) {
 }
 return { __proto__: null, lineDiff, countDiff, editsOf };
 })();
-// web/ui/steps.mjs
+// web/ui/command.mjs
 __sc[12] = (() => {
+const { baseName, clean } = __sc[10];
+// A shell command in plain words: "Ran the tests" instead of forty characters of shell. It only names
+// what the command visibly does; what it does not recognise is shown as the command itself.
+
+
+const TESTS = /(?:^|\s)(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\S*|(?:npx\s+)?(?:jest|vitest|mocha|ava|playwright\s+test)\b|node\s+(?:\S+\s+)*?--test\b|(?:python3?\s+-m\s+)?pytest\b|(?:cargo|go|dotnet|mvn|gradle)\s+test\b|claude\s+plugin\s+test\b)/;
+const INSTALL = /^(?:(?:npm|pnpm|yarn|bun)\s+(?:i|install|ci|add)\b|pip3?\s+install\b|python3?\s+-m\s+pip\s+install\b|(?:apt|apt-get|brew|winget|choco)\s+(?:-\S+\s+)*install\b)/;
+const READ = /^(?:cat|head|tail|less|more|bat|jq|wc|nl|type|Get-Content|gc)$/;
+const SEARCH = /^(?:grep|egrep|fgrep|rg|ag|ack|Select-String|findstr)$/;
+const LIST = /^(?:ls|find|fd|tree|du|df|stat|file|dir|Get-ChildItem|gci|which|where)$/;
+const SCRIPT = /^(?:node|python3?|bash|sh|zsh|ruby|perl|deno|bun|tsx|ts-node|pwsh|powershell)$/;
+const SCRIPT_FILE = /\.(?:m?[jt]sx?|cjs|py|sh|rb|pl|ps1)$/i;
+const LOOK = /^(?:status|diff|log|show|blame|branch|ls-files|rev-parse|remote|grep|shortlog|describe)$/;
+const RANK = { tests: 9, install: 8, commit: 8, push: 8, clone: 8, script: 7, write: 6, edit: 6, snippet: 6, fetch: 5, changes: 4, git: 4, read: 3, search: 3, folder: 2, copy: 2, move: 2, remove: 2, list: 1, wait: 0.5 };
+
+/** The parts of a command line between ; && || | and new lines. Quotes and here-documents stay whole. */
+function parts(cmd) {
+  const out = [];
+  let cur = '';
+  let quote = '';
+  let deep = 0;
+  let piped = false;
+  let ends = []; // words that close the here-documents begun on this line
+  const cut = (pipe) => { if (cur.trim()) out.push({ text: cur.trim(), piped }); cur = ''; piped = pipe; };
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i];
+    if (quote) { cur += c; if (c === '\\' && quote === '"') cur += cmd[++i] || ''; else if (c === quote) quote = ''; continue; }
+    if (c === '\\') { cur += c + (cmd[++i] || ''); continue; }
+    if (c === '"' || c === "'" || c === '`') { quote = c; cur += c; continue; }
+    if (c === '(') deep++;
+    if (c === ')' && deep) deep--;
+    if (c === '<' && cmd[i + 1] === '<' && cmd[i + 2] !== '<') {
+      const m = /^<<-?\s*(['"]?)([\w.-]+)\1/.exec(cmd.slice(i, i + 60));
+      if (m) { ends.push(m[2]); cur += ' <<' + m[2]; i += m[0].length - 1; continue; }
+    }
+    if (c === '\n' && ends.length) {
+      const rest = cmd.slice(i + 1).split('\n');
+      let n = 0;
+      for (const end of ends) { while (n < rest.length && rest[n].trim() !== end) n++; n++; }
+      i += rest.slice(0, n).join('\n').length;
+      ends = [];
+      cut(false);
+      continue;
+    }
+    if (!deep && (c === ';' || c === '\n')) { cut(false); continue; }
+    if (!deep && c === '|') { const or = cmd[i + 1] === '|'; if (or) i++; cut(!or); continue; }
+    if (!deep && c === '&' && cmd[i + 1] === '&') { i++; cut(false); continue; }
+    cur += c;
+  }
+  cut(false);
+  return out;
+}
+const unquote = (w) => w.replace(/^(['"])(.*)\1$/, '$2');
+const wordsOf = (s) => (s.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s"'\\])+/g) || []);
+/** Where "> file" sends the output; null for /dev/null and for streams. */
+function target(s) {
+  const bare = s.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, (q) => (/\s|>/.test(q) ? '_'.repeat(q.length) : q));
+  const m = /(?:^|[^0-9&>=-])>>?\s*(?!&)(\S+)/.exec(bare);
+  const at = m ? unquote(m[1]) : '';
+  return at && !/^\/dev\/|^_+$/.test(at) ? at : null;
+}
+const nameOf = (path) => { const n = baseName(unquote(path)); return /[$*?{}`]/.test(n) ? '' : n; };
+
+function kindOfPart({ text, piped }) {
+  let s = text.replace(/^(?:(?:then|do|else|if|while|until|!|\{|\(|time|sudo|nohup|exec|command)\s+|\w+=(?:"[^"]*"|'[^']*'|\$\([^)]*\)|\S)*(?:\s+|$)|timeout\s+(?:-\S+\s+)*\S+\s+|env\s+)+/, '');
+  if (!s || /^(?:for|case|function)\b/.test(s)) return null;
+  const args = wordsOf(s);
+  const head = baseName(unquote(args[0] || ''));
+  const rest = args.slice(1);
+  const plain = rest.filter((w) => !/^-/.test(w) && !/^[<>|&\d]/.test(w));
+  if (TESTS.test(' ' + s)) return { kind: 'tests' };
+  if (INSTALL.test(s)) return { kind: 'install' };
+  if (/^(?:cat|echo|printf|tee)$/.test(head)) {
+    const file = head === 'tee' ? plain[0] : target(s);
+    if (file) return { kind: 'write', file: nameOf(file) };
+    if (head !== 'cat') return null;
+  }
+  if (head === 'sed') {
+    if (/^-[a-zA-Z]*i/.test(rest.find((w) => /^-[a-zA-Z]*i/.test(w)) || '')) return { kind: 'edit', file: nameOf(plain[plain.length - 1] || '') };
+    return piped ? null : { kind: 'read', files: plain.slice(1).map(nameOf) };
+  }
+  if (READ.test(head)) return piped ? null : { kind: 'read', files: (head === 'jq' ? plain.slice(1) : plain).map(nameOf) };
+  if (SEARCH.test(head)) return piped ? null : { kind: 'search' };
+  if (LIST.test(head)) return { kind: 'list' };
+  if (SCRIPT.test(head)) {
+    const file = rest.find((w) => !/^-/.test(w));
+    if (file && SCRIPT_FILE.test(unquote(file)) && !rest.slice(0, rest.indexOf(file)).some((w) => /^-(?:e|c|p|-eval)$/.test(w))) return { kind: 'script', file: nameOf(file) };
+    return { kind: 'snippet' };
+  }
+  if (SCRIPT_FILE.test(head) && /[\\/]/.test(args[0])) return { kind: 'script', file: head };
+  if (head === 'curl' || head === 'wget' || /^(?:Invoke-WebRequest|iwr|irm)$/.test(head)) {
+    const m = /\bhttps?:\/\/([\w.-]+)|\b(localhost|127\.0\.0\.1)\b/.exec(s);
+    return { kind: 'fetch', host: m ? (m[1] || m[2]).replace(/^www\./, '') : '' };
+  }
+  if (head === 'git') {
+    const verb = plain.filter((w, i) => !(rest[rest.indexOf(w) - 1] === '-C' && i === 0))[0] || '';
+    return { kind: LOOK.test(verb) ? 'changes' : verb === 'commit' || verb === 'push' || verb === 'clone' ? verb : 'git' };
+  }
+  if (head === 'mkdir') return { kind: 'folder' };
+  if (head === 'cp') return { kind: 'copy' };
+  if (head === 'mv') return { kind: 'move' };
+  if (/^(?:rm|rmdir|del|Remove-Item)$/.test(head)) return { kind: 'remove' };
+  if (head === 'sleep' || head === 'wait') return { kind: 'wait' };
+  return /^(?:cd|pushd|popd|export|set|echo|true|false|test|\[|\[\[|done|fi|esac|sort|uniq|cut|tr|awk|xargs|column|exit|kill|source|\.)$/.test(head) ? null : { kind: '?' };
+}
+
+/**
+ * What a command does, or null when it is better shown as it is: { kind, file, files, host, text }.
+ * The most telling part wins: writing a file and then running the tests is "ran the tests".
+ */
+function readCommand(command) {
+  const cmd = clean(command).replace(/\\\n/g, ' ').slice(0, 20000);
+  // on one line (as in the list) the here-document can no longer be told from what follows it
+  const at = cmd.includes('\n') ? -1 : cmd.search(/<<-?\s*['"]?[A-Za-z_]/);
+  let best = null;
+  let unknown = false;
+  const files = [];
+  for (const p of parts(at > 0 ? cmd.slice(0, at) : cmd)) {
+    const k = kindOfPart(p);
+    if (!k) continue;
+    if (k.kind === '?') { unknown = true; continue; }
+    if (k.kind === 'read') files.push(...k.files.filter(Boolean));
+    if (!best || RANK[k.kind] > RANK[best.kind]) best = { ...k, text: p.text.replace(/\s+/g, ' ') };
+  }
+  if (!best || (unknown && RANK[best.kind] < 5)) return null; // something else in there may be the point
+  if (best.kind === 'read') best = { ...best, files: [...new Set(files)] };
+  return best;
+}
+
+/** Short enough to be read as it is: one command, nothing chained, sent or quoted at length. */
+function isShort(command) { const c = clean(command).trim(); return c.length > 0 && c.length <= 44 && !/[\n;|<>`]|&&|\$\(/.test(c); }
+
+/** Does this text look like a command, rather than the agent's own words about one? */
+function looksLikeCommand(text) {
+  return /^(?:\w+=|[a-z./~$({"'[-])/.test(text) || /&&|\|\||\$\(|\s[|;<>]\s|;\s|\s--?\w/.test(text);
+}
+return { __proto__: null, readCommand, isShort, looksLikeCommand };
+})();
+// web/ui/steps.mjs
+__sc[13] = (() => {
 const { h } = __sc[7];
 const { t, tn, tx, num, has } = __sc[8];
 const { clean, durFine, shortPath, size } = __sc[10];
 const { countDiff, editsOf, lineDiff } = __sc[11];
+const { isShort, looksLikeCommand, readCommand } = __sc[12];
 // What a tool step is called in plain words, which icon it gets and what its right-hand column says.
+
 
 
 
@@ -4160,9 +4263,27 @@ function line(v, max) {
 function host(url) { try { return new URL(url).host.replace(/^www\./, ''); } catch { return line(url, 60); } }
 /** Nearly every command starts by going to a folder: that part says nothing about what it does. */
 function shortCommand(v) { const x = line(v, 400); const y = x.replace(/^(?:cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)\s*(?:&&|;)\s*)+/, ''); return line(y || x, 120); }
-const RE_COMMAND = /^[a-z./~$({"'[-]|&&|\|\||\$\(/;
 const code = (text, title) => h('code', title ? { title } : null, text);
 const words = (name) => line(String(name).replace(/[_-]+/g, ' '), 60);
+
+/** A command in plain words where they can be found, else the command itself. */
+function commandSentence(command, now) {
+  const ns = now ? 'cmdNow.' : 'cmd.';
+  const shell = () => tx(now ? 'toolNow.Bash' : 'tool.Bash', { command: code(shortCommand(command).replace(now ? /…$/ : /$^/, ''), line(command, 400)) });
+  if (isShort(command)) return shell();
+  const k = readCommand(command);
+  if (!k) return shell();
+  if (k.kind === 'read') {
+    const [file, file2] = k.files.map((x) => code(line(x, 60)));
+    const n = k.files.length;
+    return n > 2 ? tx(ns + 'readMore' + (n === 3 ? '_one' : '_other'), { file, file2, n: num(n - 2) }) : n === 2 ? tx(ns + 'read2', { file, file2 }) : n ? tx(ns + 'read', { file }) : [t(ns + 'readPlain')];
+  }
+  const bare = has(ns + k.kind + 'Plain');
+  if (k.file) return tx(ns + k.kind, { file: code(line(k.file, 60)) });
+  if (k.host) return tx(ns + k.kind, { host: line(k.host, 60) });
+  // nothing to name: a few words of the command itself tell one such step from the next
+  return [t(ns + k.kind + (bare ? 'Plain' : '')), now ? null : h('code', { class: 'tool__cmd', title: line(command, 400) }, line(k.text, 120))].filter(Boolean);
+}
 
 /** The sentence of a step, as text and nodes. `now`: present tense, for a step in progress. */
 function sentence(step, cwd, now) {
@@ -4181,11 +4302,10 @@ function sentence(step, cwd, now) {
     case 'Edit': case 'MultiEdit': return tx(ns + 'Edit', { file });
     case 'NotebookEdit': return tx(now ? 'toolNow.Edit' : 'tool.NotebookEdit', { file });
     case 'Bash': case 'PowerShell': {
-      const label = line(i.description);
-      if (label) return [h('span', null, t(ns + 'BashLabel').replace(/…$/, '')), h('span', { class: 'tool__desc' }, label)];
-      const said = shortCommand(i.command);
-      const command = code(now ? said.replace(/…$/, '') : said, line(i.command, 400)); // the sentence has its own dots
-      return i.run_in_background && !now ? tx('tool.BashBackground', { command }) : tx(ns + 'Bash', { command });
+      const label = line(i.description); // the agent's own words for it
+      if (label) return [h('span', { title: line(i.command, 400) }, label)];
+      if (i.run_in_background && !now) return tx('tool.BashBackground', { command: code(shortCommand(i.command), line(i.command, 400)) });
+      return commandSentence(str(i.command), now);
     }
     case 'Grep': return path && !now ? tx('tool.GrepIn', { pattern: line(i.pattern, 80), path: code(shortPath(path, cwd), clean(path)) }) : tx(ns + 'Grep', { pattern: line(i.pattern, 80) });
     case 'Glob': return tx(ns + 'Glob', { pattern: code(line(i.pattern, 80)) });
@@ -4223,7 +4343,7 @@ function activitySentence(activity, cwd) {
   if (tool === 'Bash' || tool === 'PowerShell') {
     if (!sum) return [t('toolNow.BashLabel')];
     // the summary is what the agent called the command, or else the command itself
-    return RE_COMMAND.test(sum) ? tx('toolNow.Bash', { command: shortCommand(sum).replace(/…$/, '') }).map(String) : [line(sum, 160)];
+    return looksLikeCommand(sum) ? commandSentence(sum, true).map((x) => (typeof x === 'string' ? x : x.textContent)) : [line(sum, 160)];
   }
   if (/^(Read|Write|Edit|MultiEdit|NotebookEdit)$/.test(tool)) input.file_path = sum;
   else if (tool === 'Grep' || tool === 'Glob') input.pattern = sum;
@@ -4270,7 +4390,7 @@ function resultLabel(step, agent) {
     }
     case 'Write': return tn('block.lines', countLines(str(step.input.content)));
     case 'Agent': case 'Task':
-      if (agent && agent.word) return agent.word;
+      if (agent) return agent.word;
       return r.agent && r.agent.durationMs ? t('block.doneIn', { duration: durFine(r.agent.durationMs) }) : '';
     default:
       return took !== null && took >= 50 ? durFine(took) : '';
@@ -4306,10 +4426,10 @@ function inputText(input) {
 return { __proto__: null, kindOf, isTodo, stepIcon, sentence, activitySentence, resultLabel, diffOf, inputText };
 })();
 // web/ui/status.mjs
-__sc[13] = (() => {
+__sc[14] = (() => {
 const { t } = __sc[8];
 const { dur, durCoarse, hm, firstSentence, when } = __sc[10];
-const { activitySentence } = __sc[12];
+const { activitySentence } = __sc[13];
 const { S, now, isLive } = __sc[9];
 // From the data's status to the word, mark and group a person sees. Silence is never "done".
 
@@ -4383,7 +4503,7 @@ function headLine(a) {
   switch (markOf(a)) {
     case 'running': return t('agent.lineRunning', { time, duration });
     case 'quiet': return t('agent.lineQuiet', { duration: durCoarse(quietMs(a)), time });
-    case 'completed': return a.startedAt && a.endedAt ? t('agent.lineCompleted', { duration, from: time, to: hm(a.endedAt) }) : t('status.completed') + '.';
+    case 'completed': return a.startedAt && a.endedAt ? t(hm(a.startedAt) === hm(a.endedAt) ? 'agent.lineCompletedAt' : 'agent.lineCompleted', { duration, from: time, to: hm(a.endedAt) }) : t('status.completed') + '.';
     case 'failed': return t('agent.lineFailed', { duration });
     case 'killed': return t('agent.lineKilled', { duration });
     case 'waiting': return t('agent.lineWaiting', { time: when(a.lastActivityAt, now()) });
@@ -4396,10 +4516,10 @@ function headLine(a) {
 return { __proto__: null, quietMs, markOf, wordOf, longWordOf, groupOf, isActive, elapsedMs, endOf, nowLine, headLine };
 })();
 // web/ui/data.mjs
-__sc[14] = (() => {
+__sc[15] = (() => {
 const { S, dirty, newOpen, session, agentById, isLive } = __sc[9];
 const { firstSentence } = __sc[10];
-const { groupOf, isActive, markOf } = __sc[13];
+const { groupOf, isActive, markOf } = __sc[14];
 // Everything that talks to the source: the tree, one conversation, one agent's events, live updates.
 
 
@@ -4542,6 +4662,7 @@ async function openAgent(id, keep) {
   const a = agentById(id);
   if (!keep) o.ended = !isActive(a);
   if (o.follow === null || !isActive(a)) o.follow = isActive(a);
+  if (!keep) o.fromStart = !o.follow;
   dirty('roster', 'agent', 'timeline', 'facts');
   subscribe(id, o.next);
   if (o.prev) {
@@ -4550,7 +4671,7 @@ async function openAgent(id, keep) {
       const head = await S.source.events(id, { limit: 60 });
       if (S.open !== o) return;
       const first = (head.events || []).findIndex((e) => e.kind === 'thinking' || e.kind === 'text' || e.kind === 'tool_call' || e.kind === 'report');
-      o.head = (head.events || []).slice(0, first === -1 ? undefined : first).filter((e) => e.kind === 'prompt');
+      o.head = (head.events || []).slice(0, first === -1 ? undefined : first).filter((e) => e.kind === 'prompt' || e.kind === 'system' || e.kind === 'meta');
       o.items = null;
       dirty('timeline');
     } catch { /* the task shows when the older steps are read */ }
@@ -4722,13 +4843,13 @@ function structuredSummary(v) {
 return { __proto__: null, codeOf, onTree, loadTree, reloadTreeSoon, fillSession, realAgents, agentCount, runningCount, busyCount, sessionsByAge, newestSession, newerSession, firstAgent, eventsOf, loadedEvents, openAgent, loadOlder, fillOlder, reopen, patchAgent, dropSource, subscribeTree, learnOutcomes, structuredSummary };
 })();
 // web/ui/roster.mjs
-__sc[15] = (() => {
+__sc[16] = (() => {
 const { h, icon, st, reconcile } = __sc[7];
-const { t, tn, num, getLang } = __sc[8];
+const { t, tn, num } = __sc[8];
 const { clean, dur, hm, when } = __sc[10];
 const { S, cwd, dirty, isPhone, now, session } = __sc[9];
-const { elapsedMs, endOf, groupOf, isActive, markOf, nowLine, wordOf } = __sc[13];
-const { learnOutcomes, newerSession, realAgents } = __sc[14];
+const { elapsedMs, endOf, groupOf, isActive, markOf, nowLine, wordOf } = __sc[14];
+const { learnOutcomes, newerSession, realAgents } = __sc[15];
 // The left column: every subagent of the conversation, grouped so that what is going on comes first.
 
 
@@ -4737,6 +4858,7 @@ const { learnOutcomes, newerSession, realAgents } = __sc[14];
 
 
 
+const SMALL = 15; // up to this many are read at a glance: one list in the order they started, as on the clock above it
 const DONE_SHOWN = 12;
 const MORE_STEP = 60;
 const ROWS_MAX = 400;
@@ -4759,10 +4881,10 @@ function mountRoster(root, actions) {
   R.axis = h('div', { class: 'roster__axis' });
   R.list = h('ol', { class: 'roster__list' });
   R.none = h('div', { class: 'roster__none' });
-  R.body = h('div', { class: 'roster__scroll', tabindex: -1 }, R.list, R.none);
   R.mainrow = h('ol', { class: 'roster__main' });
+  R.body = h('div', { class: 'roster__scroll', tabindex: -1 }, R.list, R.none, R.mainrow);
   R.head = h('header', { class: 'roster__head' }, h('div', { class: 'roster__titlerow' }, R.title, R.help), R.summary, R.newer, R.fleet, R.tabs, R.search);
-  root.append(R.mainrow, R.head, R.axis, R.body);
+  root.append(R.head, R.axis, R.body);
   R.root = root;
 }
 function focusAgentSearch() { if (R.search.hidden) return false; R.input.focus(); R.input.select(); return true; }
@@ -4834,7 +4956,7 @@ function arrange(s) {
     const wanted = flat ? list.filter((a) => keep(a) || (kids.get(a.id) || []).some(keep)) : list;
     if (!wanted.length) return;
     const chosen = S.flows.get(run.runId);
-    const open = flat || (chosen === undefined ? list.length <= FLOW_OPEN_UPTO : chosen);
+    const open = flat || (chosen === undefined ? list.length <= FLOW_OPEN_UPTO || all.length <= SMALL : chosen);
     const done = list.filter((a) => groupOf(a) === 'done').length;
     const bad = list.filter((a) => markOf(a) === 'failed').length;
     items.push({ type: 'flow', key: 'flow:' + run.runId, run, open, fixed: flat, done, bad, total: list.length });
@@ -4853,6 +4975,10 @@ function arrange(s) {
   };
   const flows = [...runs.values()].filter((r) => r.agents.length).map((run) => ({ run, live: run.agents.some((a) => liveDeep(a, 0)), end: Math.max(...run.agents.map((a) => endOf(a) || 0)), start: Math.min(...run.agents.map((a) => a.startedAt || Infinity)) }));
 
+  if (!runs.size && all.length <= SMALL) {
+    for (const a of roots.sort(byStart)) row(a, 0, 'all');
+    return { items, all };
+  }
   const active = roots.filter((a) => liveDeep(a, 0)).sort(byStart);
   const rest = roots.filter((a) => !liveDeep(a, 0));
   section('active', t('roster.sectionActive'), [...active, ...flows.filter((f) => f.live)], ROWS_MAX);
@@ -4886,8 +5012,9 @@ function drawAxis() {
   for (let x = Math.ceil((span.from - zone) / step) * step + zone; x < span.to - len * 0.14; x += step) if (x - span.from > len * 0.05) ticks.push(x);
   const days = step >= 1440 * 60000;
   const label = (x) => (days ? when(x, now()).replace(/ \d\d:\d\d$/, '') : hm(x));
+  const last = span.live ? '' : days ? label(span.to) : hm(span.to);
   R.axis.title = t('roster.trackCaption');
-  R.axis.replaceChildren(...ticks.map((x) => h('span', { vars: { '--x': pct(x) } }, label(x))), h('span', { class: 'is-now' }, span.live ? t('roster.axisNow') : days ? label(span.to) : hm(span.to)));
+  R.axis.replaceChildren(...ticks.filter((x) => label(x) !== last).map((x) => h('span', { vars: { '--x': pct(x) } }, label(x))), h('span', { class: 'is-now' }, last || t('roster.axisNow')));
 }
 
 /* ------------------------------------------------------------------ rows */
@@ -4906,7 +5033,7 @@ function agentRow(item) {
   const li = h('li', { class: `row is-${mark}${item.depth ? ' is-child d' + item.depth : ''}${sel ? ' is-selected' : ''}${main ? ' row--main' : ''}` },
     h('button', { class: 'row__btn', type: 'button', data: { fk: 'row', agent: a.id }, 'aria-current': sel ? 'true' : null, on: { click: () => act.go(a.id) } },
       st(mark), h('span', { class: 'row__name' }, main ? t('conversation.main') : shortName(a, item.group === 'flow'), a.internal ? h('span', { class: 'row__tag' }, t('roster.internalTag')) : null), word,
-      line ? h('span', { class: 'row__now' }, line) : null, time),
+      line ? h('span', { class: 'row__now', title: line }, line) : null, time),
     main ? null : h('span', { class: 'row__track' }, bar));
   parts.set(li, { a, time, bar, word });
   paintRow(li);
@@ -4943,14 +5070,13 @@ function draw(item) {
   }
 }
 function sig(item) {
-  const l = getLang();
   switch (item.type) {
-    case 'row': return [l, markOf(item.a), wordOf(item.a), nowLine(item.a, cwd()), item.a.description, item.depth, item.group, item.a.id === S.agentId, item.a.startedAt, item.a.endedAt].join('|');
-    case 'section': return l + item.title + item.n;
-    case 'flow': return [l, item.open, item.fixed, item.done, item.bad, item.total, item.run.name].join('|');
-    case 'more': return l + item.n + item.to;
-    case 'flowmore': case 'flowless': return l + item.type + item.n;
-    default: return l + item.title;
+    case 'row': return [markOf(item.a), wordOf(item.a), nowLine(item.a, cwd()), item.a.description, item.depth, item.group, item.a.id === S.agentId, item.a.startedAt, item.a.endedAt].join('|');
+    case 'section': return item.title + item.n;
+    case 'flow': return [item.open, item.fixed, item.done, item.bad, item.total, item.run.name].join('|');
+    case 'more': return item.n + ':' + item.to;
+    case 'flowmore': case 'flowless': return item.type + item.n;
+    default: return item.title;
   }
 }
 
@@ -4983,7 +5109,7 @@ function drawRoster() {
   R.fleet.replaceChildren(...segs.map((x) => h('span', { class: 'fleetbar__seg fleetbar__seg--' + x[0], vars: { '--n': x[1] }, title: say(x) })));
 
   const newer = newerSession();
-  const offer = newer ? getLang() + newer.id : '';
+  const offer = newer ? newer.id : '';
   R.newer.hidden = !newer;
   if (R.newer.dataset.stamp !== offer) {
     R.newer.dataset.stamp = offer;
@@ -4993,8 +5119,8 @@ function drawRoster() {
   R.tabs.hidden = total < 2;
   R.tabs.setAttribute('aria-label', t('roster.filterLabel'));
   const tabs = [['all', 'roster.filterAll', total], ['active', 'roster.filterActive', count((a) => groupOf(a) === 'active')], ['done', 'roster.filterDone', count((a) => groupOf(a) === 'done')], ['ended', 'roster.filterEnded', count((a) => groupOf(a) === 'ended')]];
-  reconcile(R.tabs, tabs, { key: (x) => x[0], sig: (x) => getLang() + x[2] + (S.filter === x[0]), render: ([k, key, n]) => h('button', { class: 'chip', type: 'button', data: { fk: 't' + k }, 'aria-pressed': S.filter === k, on: { click: () => { S.filter = k; dirty('roster'); } } }, t(key) + ' ', h('span', { class: 'chip__n' }, num(n))) });
-  R.search.hidden = total < 6 && !S.agentQuery;
+  reconcile(R.tabs, tabs, { key: (x) => x[0], sig: (x) => x[2] + ':' + (S.filter === x[0]), render: ([k, key, n]) => h('button', { class: 'chip', type: 'button', data: { fk: 't' + k }, 'aria-pressed': S.filter === k, on: { click: () => { S.filter = k; dirty('roster'); } } }, t(key) + ' ', h('span', { class: 'chip__n' }, num(n))) });
+  R.search.hidden = total <= SMALL && !S.agentQuery;
   R.input.placeholder = t('agent.searchAgentsPlaceholder');
   text(R.inputLabel, t('agent.searchAgentsPlaceholder'));
 
@@ -5007,7 +5133,7 @@ function drawRoster() {
   if (!total && !internal) none.push(h('div', { class: 'state' }, h('h3', null, t('empty.noSubagentsTitle')), h('p', null, t('empty.noSubagentsBody'))));
   else if (!items.length && total) none.push(h('div', { class: 'state' }, h('h3', null, S.agentQuery.trim() ? t('empty.searchNoHit', { query: S.agentQuery.trim() }) : t('empty.noMatchTitle')), S.agentQuery.trim() ? null : h('p', null, t('empty.noMatchBody')), h('button', { class: 'btn', type: 'button', on: { click: () => { S.filter = 'all'; clearAgentSearch(); dirty('roster'); } } }, t('empty.noMatchAction'))));
   if (internal && S.filter === 'all') none.push(h('div', { class: 'internal' }, h('button', { class: 'linkbtn', type: 'button', 'aria-pressed': S.showInternal, title: t('roster.internalNote'), on: { click: () => { S.showInternal = !S.showInternal; dirty('roster'); } } }, S.showInternal ? t('roster.internalHide') : tn('roster.internalShow', internal)), S.showInternal ? h('p', null, t('roster.internalNote')) : null));
-  const stamp = getLang() + none.map((x) => x.textContent).join('|');
+  const stamp = none.map((x) => x.textContent).join('|');
   if (R.none.dataset.stamp !== stamp) { R.none.dataset.stamp = stamp; R.none.replaceChildren(...none); }
   learnOutcomes(items.filter((x) => x.type === 'row').map((x) => x.a).slice(0, 60));
 }
@@ -5044,7 +5170,7 @@ function focusSelected() { const el = [...R.root.querySelectorAll('.row__btn')].
 return { __proto__: null, mountRoster, focusAgentSearch, clearAgentSearch, rosterScroller, shortName, drawRoster, tickRoster, moveFocus, focusSelected };
 })();
 // web/ui/markdown.mjs
-__sc[16] = (() => {
+__sc[17] = (() => {
 const { h, frag } = __sc[7];
 const { clean } = __sc[10];
 // A small, safe markdown renderer: it builds nodes directly and knows no HTML at all, so markup in
@@ -5213,11 +5339,9 @@ function md(source) {
 return { __proto__: null, safeLink, inline, md };
 })();
 // web/ui/compose.mjs
-__sc[17] = (() => {
-const { kindOf } = __sc[12];
+__sc[18] = (() => {
 const { clean } = __sc[10];
 // Events -> items (one per thing that happened) -> blocks (what the timeline draws). Pure functions.
-
 
 
 const REPORT_TOOLS = /^(SubagentHandback|StructuredOutput)$/;
@@ -5236,8 +5360,8 @@ function buildItems(events, opts) {
   const items = [];
   const calls = new Map();
   let assistant = false;
-  let system = null;
-  const push = (it) => { system = null; items.push(it); return it; };
+  const system = { k: 'system', key: 'system', ts: null, events: [] }; // one row for all of it, before the task
+  const push = (it) => { items.push(it); return it; };
   for (const e of events) {
     if (e.kind === 'thinking' || e.kind === 'text' || e.kind === 'tool_call' || e.kind === 'report') assistant = true;
     switch (e.kind) {
@@ -5246,7 +5370,6 @@ function buildItems(events, opts) {
         if (e.subtype === 'relayed_request') { push({ k: 'prompt', key: e.id, ts: e.ts, role: 'before', text: e.text || '', ev: e }); break; }
         if (e.subtype === 'command' && opts.main) { push({ k: 'prompt', key: e.id, ts: e.ts, role: 'user', text: e.text || '', ev: e }); break; }
         if (e.subtype === 'agent_report' || e.subtype === 'agent_message' || e.subtype === 'task_notification' || e.subtype === 'compact_summary') { if ((e.text || '').trim()) push({ k: 'mail', key: e.id, ts: e.ts, sort: e.subtype, text: e.text, ev: e }); break; }
-        if (!system) { system = { k: 'system', key: 's:' + e.id, ts: null, events: [] }; items.push(system); }
         system.events.push(e);
         break;
       case 'prompt':
@@ -5289,6 +5412,7 @@ function buildItems(events, opts) {
   tasks.slice(0, -1).forEach((it) => { it.role = 'before'; });
   // the agent has ended: a call without an answer is no longer running
   if (!opts.active) for (const it of items) if (it.k === 'step') it.open = false;
+  if (system.events.length) items.unshift(system);
   let ts = null;
   for (let i = items.length - 1; i >= 0; i--) { if (items[i].ts) ts = items[i].ts; else items[i].ts = ts; }
   return items;
@@ -5300,6 +5424,11 @@ function reportOf(items, finished) {
   if (!finished) return null;
   for (let i = items.length - 1; i >= 0; i--) if (items[i].k === 'text') return items[i].ev.stop === 'end_turn' || !items.slice(i + 1).some((x) => x.k === 'step') ? items[i] : null;
   return null;
+}
+/** What ended an agent that failed: the error row, else the last step that went wrong. */
+function problemOf(items) {
+  const last = (f) => { for (let i = items.length - 1; i >= 0; i--) if (f(items[i])) return items[i]; return null; };
+  return last((it) => it.k === 'error' && it.source !== 'interrupt') || last(failed);
 }
 
 /* --------------------------------------------------------------- finding */
@@ -5331,18 +5460,7 @@ function matches(it, needle, extra) {
 }
 
 function failed(it) { return it.k === 'error' || (it.k === 'step' && Boolean(it.result) && it.result.ok === false); }
-function passes(it, only) {
-  switch (only) {
-    case 'errors': return failed(it);
-    case 'commands': return it.k === 'step' && kindOf(it.tool) === 'Run';
-    case 'files': return it.k === 'step' && /^(Read|Write|Search)$/.test(kindOf(it.tool)) && it.tool !== 'ToolSearch';
-    case 'web': return it.k === 'step' && kindOf(it.tool) === 'Web';
-    case 'text': return it.k === 'text' || it.k === 'prompt' || it.k === 'report';
-    case 'thoughts': return it.k === 'think';
-    default: return true;
-  }
-}
-const FILTERS = ['errors', 'commands', 'files', 'web', 'text', 'thoughts'];
+function passes(it, only) { return only !== 'errors' || failed(it); }
 
 /* -------------------------------------------------------------- drawing */
 
@@ -5351,28 +5469,23 @@ const FILTERS = ['errors', 'commands', 'files', 'web', 'text', 'thoughts'];
  * thought without words becomes a small note on the step it led to, and steps close in time form a run.
  */
 function layout(items, view) {
-  const { depth, only, needle, extra } = view;
+  const { show, only, needle, extra } = view;
   const narrowed = only !== 'all' || Boolean(needle);
   const out = [];
-  let hidden = 0;
   let pend = 0;
   const take = () => { const p = pend; pend = 0; return p; };
   for (const it of items) {
-    if (it.k === 'system') {
-      if (depth === 'all' && !narrowed) out.push({ k: 'system', key: it.key, ts: it.ts, events: it.events });
-      else hidden += it.events.length;
-      continue;
-    }
+    if (it.k === 'system') { if (show.system && !narrowed) out.push(it); continue; }
     if (narrowed) {
       if (!passes(it, only) || (needle && !matches(it, needle, extra))) continue;
-    } else if (it.k === 'think' && !it.text) {
-      if (depth === 'short') continue;
-      if (depth === 'medium' && (it.ms === null || it.ms < LONG_THOUGHT)) { pend += it.ms || 0; continue; }
-    } else if ((it.k === 'think' || it.k === 'mail') && depth === 'short') continue;
+    } else if (it.k === 'think') {
+      if (!show.thoughts) continue;
+      if (!it.text && (it.ms === null || it.ms < LONG_THOUGHT)) { pend += it.ms || 0; continue; }
+    }
     const last = out[out.length - 1];
     if (it.k === 'step') {
       const pre = take();
-      const joins = last && last.k === 'run' && last.steps.length < (depth === 'short' ? RUN_MAX_SHORT : RUN_MAX) && (narrowed || depth === 'short' || !it.ts || !last.end || it.ts - last.end < RUN_GAP);
+      const joins = last && last.k === 'run' && last.steps.length < (show.tools ? RUN_MAX : RUN_MAX_SHORT) && (narrowed || !show.tools || !it.ts || !last.end || it.ts - last.end < RUN_GAP);
       if (joins) { last.steps.push(it); last.thought += pre; } else out.push({ k: 'run', key: 'run:' + it.key, ts: it.ts, end: null, pre, thought: 0, steps: [it] });
       const run = out[out.length - 1];
       run.end = (it.result && it.result.ts) || it.ts || run.end;
@@ -5380,7 +5493,7 @@ function layout(items, view) {
     }
     out.push({ ...it, pre: take() });
   }
-  return { blocks: out, hidden, rest: pend };
+  return out;
 }
 
 /** Which steps of a folded run stay visible: a few of them, and every one that failed. */
@@ -5389,18 +5502,18 @@ function visibleSteps(run, tail) {
   if (n <= FOLD_AT) return run.steps;
   return run.steps.filter((x, i) => (tail ? i >= n - FOLD_SHOWN : i < FOLD_SHOWN) || failed(x));
 }
-return { __proto__: null, FOLD_AT, FOLD_SHOWN, buildItems, reportOf, matches, failed, passes, FILTERS, layout, visibleSteps };
+return { __proto__: null, FOLD_AT, FOLD_SHOWN, buildItems, reportOf, problemOf, matches, failed, passes, layout, visibleSteps };
 })();
 // web/ui/blocks.mjs
-__sc[18] = (() => {
+__sc[19] = (() => {
 const { h, icon, st, copyText } = __sc[7];
-const { t, tn, tx, num, locale, getLang } = __sc[8];
-const { clean, dur, durFine, full, hms, size, firstLine } = __sc[10];
-const { inline, md } = __sc[16];
+const { t, tn, tx, num, LOCALE } = __sc[8];
+const { clean, dur, durFine, full, hms, size, firstLine, plain } = __sc[10];
+const { inline, md } = __sc[17];
 const { S, dirty, cwd, session, agentById } = __sc[9];
-const { kindOf, stepIcon, sentence, resultLabel, diffOf, inputText } = __sc[12];
-const { failed, visibleSteps, FOLD_AT } = __sc[17];
-const { markOf, wordOf } = __sc[13];
+const { kindOf, stepIcon, sentence, resultLabel, diffOf, inputText } = __sc[13];
+const { failed, visibleSteps, FOLD_AT } = __sc[18];
+const { markOf, wordOf } = __sc[14];
 // Draws one block of the timeline. Text from the log only ever becomes text nodes.
 
 
@@ -5479,9 +5592,10 @@ function toggleWide(key, ev, btn) {
 function foldable(b, text, moreKey, limit) {
   const gone = notInCopy(b.ev);
   const long = text.length > limit || text.split('\n').length > limit / 55 || (b.ev.truncated && !gone);
-  const all = S.depth === 'all' || S.open.wide.has(b.key);
+  const flat = S.open.expand;
+  const all = flat || S.open.wide.has(b.key);
   const body = h('div', { class: 'prose' + (long && !all ? ' prose--cut' : '') }, prose(text), gone ? h('p', { class: 'io__more' }, t('block.toolNotInCopy')) : null);
-  if (!long || S.depth === 'all') { if (b.ev.truncated && !gone && !S.open.full.get(b.ev.id) && S.depth === 'all') return [body, moreButton()]; return body; }
+  if (!long || flat) { if (b.ev.truncated && !gone && !S.open.full.get(b.ev.id) && flat) return [body, moreButton()]; return body; }
   function moreButton() {
     return h('button', { class: 'linkbtn more', type: 'button', 'aria-expanded': all, data: { fk: 'more' + b.key }, on: { click: (e) => toggleWide(b.key, b.ev, e.currentTarget) } }, t(all ? 'app.showLess' : moreKey));
   }
@@ -5647,7 +5761,7 @@ function detail(step) {
 
 /* --------------------------------------------------------------- a step */
 
-function isOpen(key) { const o = S.open; return S.depth === 'all' ? !o.closed.has(key) : o.opened.has(key); }
+function isOpen(key) { const o = S.open; return o.expand ? !o.closed.has(key) : o.opened.has(key); }
 
 function childAgent(step) {
   const s = session();
@@ -5656,10 +5770,22 @@ function childAgent(step) {
   return s.agents.find((a) => (step.callId && a.toolUseId === step.callId) || (id && a.agentId === id)) || null;
 }
 
+/** "Done in 2 min 34 s", or how the subagent is doing right now. */
+function childWord(a) {
+  const ms = markOf(a) === 'completed' && a.startedAt && a.endedAt ? a.endedAt - a.startedAt : 0;
+  return ms ? t('block.doneIn', { duration: dur(ms) }) : wordOf(a);
+}
+
 function stepRow(step, act) {
   const bad = failed(step);
   const child = kindOf(step.tool) === 'Agent' ? childAgent(step) : null;
-  const label = resultLabel(step, child ? { word: wordOf(child) } : null);
+  const label = resultLabel(step, child ? { word: childWord(child) } : null);
+  // a started subagent is a door, not a drawer: its task and its answer are on its own page
+  if (child && !bad && !step.input.resume) {
+    return h('div', { class: 'tool toolwrap toolwrap--link', data: { key: step.key } },
+      h('div', { class: 'tool__sum tool__sum--link' }, icon(stepIcon(step)), h('span', { class: 'tool__what' }, sentence(step, cwd(), step.open)), h('span', { class: 'tool__res' }, label)),
+      h('button', { class: 'btn btn--small', type: 'button', data: { fk: 'o' + step.key }, 'aria-label': t('agent.openAgent') + ' ' + clean(child.description), on: { click: () => act.go(child.id) } }, t('agent.openAgent')));
+  }
   const took = step.result && step.result.durationMs ? t('block.stepTime', { time: hms(step.ts), duration: durFine(step.result.durationMs) }) : step.ts ? hms(step.ts) : '';
   const box = h('details', { class: 'tool' + (bad ? ' tool--failed' : step.open ? ' tool--running' : ''), data: { key: step.key } },
     h('summary', { class: 'tool__sum', title: took, data: { fk: 's' + step.key } }, icon(stepIcon(step)),
@@ -5676,8 +5802,7 @@ function stepRow(step, act) {
   });
   const extra = [];
   if (step.result && step.result.images && !bad) extra.push(h('div', { class: 'tool__pics' }, thumbs(step.result)));
-  if (!child) return extra.length ? h('div', { class: 'toolwrap' }, box, extra) : box;
-  return h('div', { class: 'toolwrap toolwrap--link' }, box, h('button', { class: 'btn btn--small', type: 'button', data: { fk: 'o' + step.key }, 'aria-label': t('agent.openAgent') + ' ' + child.description, on: { click: () => act.go(child.id) } }, t('agent.openAgent')));
+  return extra.length ? h('div', { class: 'toolwrap' }, box, extra) : box;
 }
 
 function runSentence(steps, from, to) {
@@ -5689,7 +5814,7 @@ function runSentence(steps, from, to) {
     g.add(file || x.key);
   }
   const parts = Object.entries(groups).map(([k, g]) => [k, g.size]).sort((a, b) => b[1] - a[1]).map(([k, n]) => tn('tool.sum' + k, n));
-  let list = new Intl.ListFormat(locale(), { style: 'long', type: 'conjunction' }).format(parts);
+  let list = new Intl.ListFormat(LOCALE, { style: 'long', type: 'conjunction' }).format(parts);
   list = list.charAt(0).toUpperCase() + list.slice(1) + '.';
   const bad = steps.filter(failed).length;
   const d = from && to ? to - from : 0;
@@ -5728,37 +5853,33 @@ function answer(it) {
 }
 
 function reportCard(it) {
-  const text = wholeText(it.ev);
-  const long = text.length > 2600 || text.split('\n').length > 44;
-  const all = S.depth === 'all' || S.open.wide.has('report');
-  return h('section', { class: 'card report', data: { key: 'report' }, 'aria-label': t('block.reportTitle') },
-    h('header', { class: 'card__head' }, h('span', { class: 'card__icon' }, icon('flag')), h('h3', null, t('block.reportTitle')), h('span', { class: 'card__note' }, t('block.reportNote')), copyButton(() => wholeText(it.ev))),
-    h('div', { class: 'card__body' },
-      h('div', { class: 'prose' + (long && !all ? ' prose--cut prose--cutlong' : '') }, answer(it)),
-      long && S.depth !== 'all' ? h('button', { class: 'btn more', type: 'button', 'aria-expanded': all, data: { fk: 'morereport' }, on: { click: (e) => toggleWide('report', it.ev, e.currentTarget) } }, t(all ? 'app.showLess' : 'block.reportShowAll')) : null));
+  if (it.ev.truncated && !notInCopy(it.ev)) fetchWhole(it.ev); // the one text nobody should have to ask twice for
+  return h('section', { class: 'card report', 'aria-label': t('block.reportTitle') },
+    h('header', { class: 'card__head' }, h('h3', null, t('block.reportTitle')), h('span', { class: 'card__note' }, t('block.reportNote')), copyButton(() => wholeText(it.ev))),
+    h('div', { class: 'card__body' }, h('div', { class: 'prose' }, answer(it)), notInCopy(it.ev) ? h('p', { class: 'io__more' }, t('block.toolNotInCopy')) : null));
 }
 
 /* -------------------------------------------------------------- blocks */
 
 function blockSig(b, tail) {
   const o = S.open;
-  const base = getLang() + S.depth[0] + (o.wide.has(b.key) ? 'w' : '') + (b.pre || 0) + '|' + (b.ts || '');
+  const base = (S.open.expand ? 'x' : '') + (S.show.tools ? '' : 's') + (o.wide.has(b.key) ? 'w' : '') + (b.pre || 0) + '|' + (b.ts || '');
   switch (b.k) {
     case 'run': return base + (o.unfolded.has(b.key) ? 'u' : '') + (tail && b.steps.length > FOLD_AT ? 't' : '') + b.thought + b.steps.map((x) => {
       const child = kindOf(x.tool) === 'Agent' ? childAgent(x) : null;
       const w = ['w:', 'r:', 'd:'].map((p) => (o.wide.has(p + x.key) ? '1' : '')).join('.');
       return x.key + (x.result ? (x.result.ok === false ? 'x' : 'k') + (o.full.get(x.result.id) ? 'f' : '') : x.open ? '…' : '-') + w + (child ? child.id + markOf(child) + (markOf(child) === 'quiet' ? wordOf(child) : '') : '');
     }).join(',');
-    case 'system': return base + b.events.length;
+    case 'system': return base + b.events.length + Boolean(o.prev);
     case 'live': return base + b.text;
     case 'end': return base + b.mark;
     case 'older': case 'newer': return base + b.busy + b.n;
-    case 'hidden': case 'dropped': case 'unread': return base + b.n;
-    default: return base + (b.ev && o.full.get(b.ev.id) ? 'f' : '') + (b.role || '') + (b.linked ? 'l' : '');
+    case 'dropped': case 'unread': return base + b.n;
+    default: return base + (b.ev && o.full.get(b.ev.id) ? 'f' : '') + (b.role || '');
   }
 }
 
-/** act: { opened(), go(agentId), unfold(key), older(), newer(), depth(name), top() } */
+/** act: { opened(), go(agentId), unfold(key), older(), newer() } */
 function drawBlock(b, act, tail) {
   const o = S.open;
   switch (b.k) {
@@ -5766,8 +5887,8 @@ function drawBlock(b, act, tail) {
       const total = b.events.reduce((n, e) => n + (e.bytes || e.chars || 0), 0);
       const names = new Map();
       for (const e of b.events) { const k = e.name || e.subtype || 'system'; const g = names.get(k) || { n: 0, bytes: 0, text: '' }; g.n++; g.bytes += e.bytes || e.chars || 0; if (!g.text && e.text) g.text = e.text; names.set(k, g); }
-      const only = b.events.length === 1;
-      return wrap('system', b, icon('layers'), h('details', { class: 'fold' }, h('summary', null, chevron(), h('span', null, only ? t('block.systemInline', { size: size(total) }) : t('block.systemMany', { n: num(b.events.length), size: size(total) }))),
+      const say = o.prev ? t('block.systemPartial') : b.events.length === 1 ? t('block.systemInline', { size: size(total) }) : t('block.systemMany', { n: num(b.events.length), size: size(total) });
+      return wrap('system', b, icon('layers'), h('details', { class: 'fold' }, h('summary', null, chevron(), h('span', null, say)),
         h('p', { class: 'fold__note' }, t('block.systemNote')),
         h('ul', { class: 'fold__list' }, [...names].map(([name, g]) => h('li', null, h('div', null, h('span', null, name.replace(/_/g, ' ') + (g.n > 1 ? ' (' + num(g.n) + ')' : '')), g.text ? h('p', { class: 'fold__text' }, clean(g.text)) : null), h('span', { class: 'num' }, size(g.bytes)))))));
     }
@@ -5775,9 +5896,11 @@ function drawBlock(b, act, tail) {
       const from = b.ev.agentId ? (session().agents || []).find((x) => x.agentId === b.ev.agentId) : null;
       const name = clean((from && from.description) || b.ev.name || '');
       const title = b.sort === 'compact_summary' ? t('block.compactTitle') : b.sort === 'task_notification' || !name ? t('block.noticeTitle') : t(b.sort === 'agent_report' ? 'block.mailReport' : 'block.mailMessage', { name });
-      return wrap('mail', b, icon(b.sort === 'compact_summary' ? 'layers' : 'say'), h('details', { class: 'fold fold--mail' }, h('summary', null, chevron(), h('span', null, title + ' '), h('span', { class: 'fold__peek' }, firstLine(b.text.replace(/^[#\s*]+/, ''), 90))), h('div', { class: 'prose' }, prose(wholeText(b.ev)))));
+      return wrap('mail', b, icon(b.sort === 'compact_summary' ? 'layers' : 'say'), h('details', { class: 'fold fold--mail' }, h('summary', null, chevron(), h('span', null, title + ' '), h('span', { class: 'fold__peek' }, firstLine(plain(b.text), 90))), h('div', { class: 'prose' }, prose(wholeText(b.ev)))));
     }
     case 'prompt': {
+      // what the person wrote themselves is known to them: one line, so that the task stands first
+      if (b.role === 'before') return wrap('mail', b, icon('say'), h('details', { class: 'fold fold--mail' }, h('summary', null, chevron(), h('span', null, t('block.userPrompt') + ' '), h('span', { class: 'fold__peek' }, firstLine(plain(b.text), 90))), h('div', { class: 'prose' }, prose(wholeText(b.ev)))));
       const a = agentById(o.id);
       const parent = a && a.parentId && !/\.main$/.test(a.parentId) ? agentById(a.parentId) : null;
       const title = b.role === 'task' ? t('block.promptTitle') : b.role === 'later' ? t('block.followUpTitle') : t('block.userPrompt');
@@ -5793,15 +5916,13 @@ function drawBlock(b, act, tail) {
       return wrap('think', b, icon('dots'), h('div', { class: 'think' }, h('p', { class: 'think__head' }, head, b.state === 'summary' || b.state === 'highlights' ? h('span', { class: 'think__sort' }, t('block.thinkingSummary')) : null), h('div', { class: 'think__body' }, foldable(b, wholeText(b.ev), 'app.showMore', 1100))));
     }
     case 'text':
-      if (b.linked) return wrap('report', b, icon('flag'), h('p', { class: 'handin' }, t('tool.SubagentHandback'), ' ', h('button', { class: 'linkbtn', type: 'button', on: { click: act.top } }, t('agent.jumpToReport'))));
       return wrap('text', b, icon('say'), h('div', { 'aria-label': t('block.textLabel'), role: 'group' }, foldable(b, wholeText(b.ev), 'app.showMore', 1800)));
     case 'report':
-      if (b.linked) return wrap('report', b, icon('flag'), h('p', { class: 'handin' }, t('tool.SubagentHandback'), ' ', h('button', { class: 'linkbtn', type: 'button', on: { click: act.top } }, t('agent.jumpToReport'))));
       return wrap('report', b, icon('flag'), reportCard(b));
     case 'run': {
       const key = b.key;
-      const flat = S.depth === 'all';
-      const short = S.depth === 'short';
+      const flat = o.expand;
+      const short = !S.show.tools;
       const canFold = !flat && (short || b.steps.length > FOLD_AT);
       const open = !canFold || o.unfolded.has(key);
       const shown = open ? b.steps : short ? [] : visibleSteps(b, tail);
@@ -5828,24 +5949,22 @@ function drawBlock(b, act, tail) {
       return h('li', { class: 'pager' }, h('button', { class: 'btn', type: 'button', disabled: b.busy, data: { fk: b.k }, on: { click: b.k === 'older' ? act.older : act.newer } }, b.busy ? t('loading.older') : t(b.k === 'older' ? 'agent.olderSteps' : 'agent.newerSteps')));
     case 'unread': return h('li', { class: 'hiddenline', data: { key: b.key } }, tn('block.unread', b.n));
     case 'dropped': return h('li', { class: 'hiddenline' }, tn('block.dropped', b.n));
-    case 'hidden':
-      return h('li', { class: 'hiddenline' }, h('span', null, tn('block.systemHidden', b.n) + '. '), h('button', { class: 'linkbtn', type: 'button', on: { click: () => act.depth('all') } }, t('block.systemShow')));
     default: return h('li');
   }
 }
-return { __proto__: null, copyButton, wholeText, pictureUrl, isOpen, childAgent, runSentence, reportCard, blockSig, drawBlock };
+return { __proto__: null, copyButton, wholeText, pictureUrl, isOpen, childAgent, runSentence, blockSig, drawBlock };
 })();
 // web/ui/timeline.mjs
-__sc[19] = (() => {
+__sc[20] = (() => {
 const { reconcile } = __sc[7];
 const { t, tn } = __sc[8];
 const { dur } = __sc[10];
 const { S, agentById, cwd, dirty, isPhone, now } = __sc[9];
-const { buildItems, layout, reportOf, matches, passes, FILTERS } = __sc[17];
-const { sentence, activitySentence } = __sc[12];
-const { blockSig, drawBlock, reportCard } = __sc[18];
-const { groupOf, isActive, markOf } = __sc[13];
-const { eventsOf, fillOlder, loadOlder, loadedEvents } = __sc[14];
+const { buildItems, layout, reportOf, problemOf, matches, passes } = __sc[18];
+const { sentence, activitySentence } = __sc[13];
+const { blockSig, drawBlock } = __sc[19];
+const { groupOf, isActive, markOf } = __sc[14];
+const { eventsOf, fillOlder, loadOlder, loadedEvents } = __sc[15];
 // The scrolling story of one agent: which blocks are drawn, following live, and keeping the reader's place.
 
 
@@ -5862,7 +5981,7 @@ const DRAW_MAX = 420; // never more than this at once
 const STEP_BACK = 120;
 const NEAR_END = 90; // px from the bottom that still counts as "at the end"
 
-let ui = null; // { pane, scroll, report, story, list, state }
+let ui = null; // { pane, scroll, flow, list, empty }
 let act = null;
 let shownFor = null; // the open agent the DOM currently shows
 let ownTop = -1; // where we last scrolled to ourselves; any other place is the reader's doing
@@ -5878,6 +5997,13 @@ function atEnd() { const x = scroller(); return x.scrollHeight - x.scrollTop - x
 function setTop(y) { const x = scroller(); x.scrollTop = y; ownTop = x.scrollTop; }
 function toEnd() { setTop(scroller().scrollHeight); }
 function toTop() { setTop(0); }
+/** Put one block at the upper edge. */
+function toBlock(key) {
+  const el = [...ui.list.querySelectorAll('[data-key]')].find((x) => x.dataset.key === key);
+  if (!el) return false;
+  setTop(scroller().scrollTop + el.getBoundingClientRect().top - scroller().getBoundingClientRect().top - (isPhone() ? 56 : 16));
+  return true;
+}
 
 function onScroll() {
   const o = S.open;
@@ -5927,6 +6053,19 @@ function back(blocks, end, room) { let i = end; let w = 0; while (i > 0 && w + w
 function forth(blocks, start, room) { let i = start; let w = 0; while (i < blocks.length && w + weight(blocks[i]) <= room) w += weight(blocks[i++]); return Math.max(i, Math.min(blocks.length, start + 1)); }
 
 function windowOf(o, blocks) {
+  // a finished agent is read from the beginning, as soon as its whole log is here
+  if (o.fromStart && !o.prev) {
+    o.fromStart = false;
+    const pager = ui.list.querySelector('[data-fk="older"]');
+    const passed = pager && pager.getBoundingClientRect().bottom < scroller().getBoundingClientRect().top;
+    if (!passed && blocks.length) {
+      const at = o.place ? Math.max(0, blocks.findIndex((b) => holds(b, o.place.key) || b.key === o.place.key)) : 0; // or where the reader was before a reload
+      const begin = back(blocks, at + 1, STEP_BACK / 2);
+      const last = forth(blocks, begin, DRAW);
+      o.from = firstKey(blocks[begin]);
+      o.until = last < blocks.length ? lastKey(blocks[last - 1]) : null;
+    }
+  }
   let end = o.until ? blocks.findIndex((b) => holds(b, o.until)) + 1 : blocks.length;
   if (end <= 0) { end = blocks.length; o.until = null; }
   let start = o.from ? blocks.findIndex((b) => holds(b, o.from)) : -1;
@@ -5973,12 +6112,28 @@ function unfold(key) {
 function followNow() {
   const o = S.open;
   if (!o) return;
-  o.from = null; o.until = null; o.fresh = 0;
+  o.from = null; o.until = null; o.fresh = 0; o.fromStart = false;
   o.follow = isActive(agentById(o.id));
   dirty('timeline', 'agent');
   o.jump = 'end';
 }
-function showReport() { const o = S.open; if (!o) return; o.follow = false; o.finished = false; toTop(); dirty('agent'); }
+/** Go to one thing in the story: the final report, or what went wrong. */
+function goTo(item) {
+  const o = S.open;
+  if (!o || !item) return;
+  o.follow = false; o.finished = false; o.fromStart = false;
+  const i = o.blocks ? o.blocks.findIndex((b) => holds(b, item.key)) : -1;
+  if (i >= 0) {
+    const end = forth(o.blocks, i, STEP_BACK);
+    o.until = end < o.blocks.length ? lastKey(o.blocks[end - 1]) : null;
+    o.from = firstKey(o.blocks[back(o.blocks, i + 1, DRAW)]);
+    const run = o.blocks[i];
+    if (run.k === 'run') { o.unfolded.add(run.key); o.opened.add(item.key); }
+  }
+  o.jump = item.key;
+  dirty('timeline', 'agent');
+}
+function showReport() { if (S.open) goTo(S.open.report); }
 
 /* ------------------------------------------------------------- composing */
 
@@ -5989,14 +6144,12 @@ function compose(o) {
   if (!o.items || o.stamp !== stamp) {
     o.items = buildItems(eventsOf(o), { main: Boolean(a && a.kind === 'main'), active, complete: !o.prev || o.head.length > 0, whole: !o.prev });
     o.report = a && a.kind === 'main' ? null : reportOf(o.items, a && a.status === 'completed');
+    o.problem = a && a.status === 'failed' ? problemOf(o.items) : null;
     o.stamp = stamp;
   }
   const needle = needleNow();
-  const made = layout(o.items, { depth: S.depth, only: S.only, needle, extra: o.hits });
-  // the report stands first when the agent is done; its place in the story keeps a short line
-  if (o.report && !active) made.blocks = made.blocks.map((b) => (b.key === o.report.key ? { ...b, linked: !needle && S.only === 'all' } : b));
-  o.blocks = made.blocks;
-  o.hiddenRows = made.hidden;
+  // in older logs the report is the text the agent ended with: it gets the same card
+  o.blocks = layout(o.items, { show: S.show, only: S.only, needle, extra: o.hits }).map((b) => (o.report && b.key === o.report.key && b.k === 'text' ? { ...b, k: 'report' } : b));
   return o;
 }
 function needleNow() { const q = S.stepQuery.trim().toLowerCase(); return q.length >= 2 ? q : ''; }
@@ -6004,19 +6157,13 @@ function hitCount(o) {
   const needle = needleNow();
   return o.items ? o.items.filter((it) => it.k !== 'system' && passes(it, S.only) && matches(it, needle, o.hits)).length : 0;
 }
-function filterCounts(o) {
-  const out = {};
-  for (const f of FILTERS) out[f] = o.items ? o.items.filter((it) => it.k !== 'system' && passes(it, f)).length : 0;
-  return out;
-}
-
 function liveBlock(o, a) {
   const last = [...o.items].reverse().find((it) => it.k !== 'system');
   let nodes;
   let since = a.lastActivityAt || (last && last.ts) || now();
   if (a.status === 'stalled') nodes = [t('roster.nowSilent')];
   else if (last && last.k === 'step' && last.open) { nodes = sentence(last, cwd(), true); since = last.ts || since; } else nodes = activitySentence(last && last.k === 'think' ? { kind: 'thinking' } : last && last.k === 'prompt' ? { kind: 'thinking' } : { kind: 'tool_result' }, cwd());
-  return { k: 'live', key: 'live', ts: null, mark: markOf(a), nodes, text: markOf(a) + nodes.map((x) => (typeof x === 'string' ? x : x.textContent)).join(''), since };
+  return { k: 'live', key: 'live', ts: since, mark: markOf(a), nodes, text: markOf(a) + nodes.map((x) => (typeof x === 'string' ? x : x.textContent)).join(''), since };
 }
 
 /* --------------------------------------------------------------- drawing */
@@ -6024,8 +6171,9 @@ function liveBlock(o, a) {
 function drawTimeline() {
   const o = S.open;
   if (!ui) return;
-  if (!o || o.state === 'error') { ui.report.replaceChildren(); reconcile(ui.list, [], { key: (b) => b.key, sig: () => '', render: () => null }); shownFor = null; return; }
-  if (o.state !== 'ready') { if (shownFor !== o.id) { ui.report.replaceChildren(); reconcile(ui.list, [], { key: (b) => b.key, sig: () => '', render: () => null }); ui.story.hidden = true; } return; }
+  const clear = () => reconcile(ui.list, [], { key: (b) => b.key, sig: () => '', render: () => null });
+  if (!o || o.state === 'error') { clear(); shownFor = null; return; }
+  if (o.state !== 'ready') { if (shownFor !== o.id) clear(); return; }
   const a = agentById(o.id);
   const first = shownFor !== o.id;
   shownFor = o.id;
@@ -6039,7 +6187,7 @@ function drawTimeline() {
   if (!active && !o.ended && a && groupOf(a) !== 'active' && markOf(a) !== 'idle') {
     if (a.status !== 'completed' || o.report) {
       o.ended = true;
-      if (o.follow && o.report) { o.jump = 'top'; } else if (o.report) o.finished = true;
+      if (o.follow && o.report) { goTo(o.report); } else if (o.report) o.finished = true;
       o.follow = false;
       dirty('agent', 'facts');
     }
@@ -6048,7 +6196,7 @@ function drawTimeline() {
   const [start, end] = windowOf(o, o.blocks);
   const tail = active && end === o.blocks.length;
   const rows = [];
-  if (!narrowed) for (const b of o.blocks.slice(0, start)) if (b.k === 'prompt' && (b.role === 'task' || b.role === 'before')) rows.push(b);
+  if (!narrowed) for (const b of o.blocks.slice(0, start)) if (b.k === 'system' || (b.k === 'prompt' && (b.role === 'task' || b.role === 'before'))) rows.push(b);
   if (start > rows.length || o.prev) rows.push({ k: 'older', key: 'older', busy: o.older && !narrowed, n: 0 });
   else if (o.dropped) rows.push({ k: 'dropped', key: 'dropped', n: o.dropped });
   rows.push(...o.blocks.slice(start, end));
@@ -6057,18 +6205,17 @@ function drawTimeline() {
     if (active) rows.push(liveBlock(o, a));
     else if (['completed', 'failed', 'killed'].includes(markOf(a)) && a.endedAt) rows.push({ k: 'end', key: 'end', ts: a.endedAt, mark: markOf(a) });
   }
-  if (!narrowed && o.hiddenRows && S.depth !== 'all') rows.push({ k: 'hidden', key: 'hidden', n: o.hiddenRows });
 
   const lastRun = tail ? [...rows].reverse().find((b) => b.k === 'run') : null;
   reconcile(ui.list, rows, { key: (b) => b.key, sig: (b) => blockSig(b, b === lastRun), render: (b) => drawBlock(b, act, b === lastRun) });
-
-  const top = o.report && !active && !narrowed ? [o.report] : [];
-  reconcile(ui.report, top, { key: () => 'report', sig: () => o.report.key + S.depth + document.documentElement.lang + (o.wide.has('report') ? 'w' : '') + (o.full.get(o.report.ev.id) ? 'f' : ''), render: reportCard });
-  ui.story.hidden = !top.length;
   ui.list.classList.toggle('tl--narrowed', narrowed);
   ui.empty.hidden = !(narrowed && !o.blocks.length && !o.older);
 
-  if (o.jump === 'top') { o.jump = null; toTop(); } else if (o.jump === 'end' || o.follow) { o.jump = null; toEnd(); } else if (o.place) { if (goToPlace(o.place)) o.place = null; else o.place = null; } else goToPlace(place);
+  const jump = o.jump;
+  o.jump = null;
+  if (jump === 'top') toTop();
+  else if (jump && jump !== 'end' && toBlock(jump)) { /* there */ } else if (jump === 'end' || o.follow) toEnd();
+  else if (o.place) { if (goToPlace(o.place) || !o.prev) o.place = null; } else goToPlace(place);
   if (S.stepQuery || highlighted) highlight(needleNow());
   tickTimeline();
 }
@@ -6157,19 +6304,19 @@ function openHits(o, needle) {
   }
 }
 function searchSummary(o) { return tn('agent.searchHits', hitCount(o)); }
-return { __proto__: null, mountTimeline, scroller, toEnd, toTop, readPlace, goToPlace, followNow, showReport, compose, needleNow, hitCount, filterCounts, drawTimeline, tickTimeline, setStepQuery, searchSummary };
+return { __proto__: null, mountTimeline, scroller, toEnd, toTop, readPlace, goToPlace, followNow, goTo, showReport, compose, needleNow, hitCount, drawTimeline, tickTimeline, setStepQuery, searchSummary };
 })();
 // web/ui/facts.mjs
-__sc[20] = (() => {
+__sc[21] = (() => {
 const { h, s, icon, st } = __sc[7];
 const { t, tn, num } = __sc[8];
-const { clean, compact, dur, full, hm, hms, lastFolder, modelName, when } = __sc[10];
-const { S, agentById, cwd, dirty, now, prefs, session } = __sc[9];
-const { elapsedMs, isActive, longWordOf, markOf } = __sc[13];
-const { kindOf } = __sc[12];
-const { failed } = __sc[17];
-const { compose } = __sc[19];
-const { copyButton, wholeText } = __sc[18];
+const { clean, compact, dur, full, hm, hms, modelName, when } = __sc[10];
+const { S, agentById, dirty, now, prefs, session } = __sc[9];
+const { elapsedMs, isActive, longWordOf, markOf } = __sc[14];
+const { kindOf } = __sc[13];
+const { failed } = __sc[18];
+const { compose } = __sc[20];
+const { copyButton, wholeText } = __sc[19];
 // The right-hand column: plain facts, how full the agent's head is over time, and which tools it used.
 
 
@@ -6197,22 +6344,23 @@ function factRows(a, o, actions) {
   const rows = [];
   const add = (k, v, title) => { if (v !== null && v !== undefined && v !== '') rows.push(h('div', { class: 'kv__row' }, h('dt', title ? { title } : null, k), h('dd', null, v))); };
   add(t('facts.status'), [st(mark), longWordOf(a)]);
-  if (a.startedAt) add(t('facts.started'), h('span', { title: full(a.startedAt) }, when(a.startedAt, now())));
-  if (a.endedAt && a.kind !== 'main') add(t(mark === 'completed' ? 'facts.ended' : 'facts.stopped'), h('span', { title: full(a.endedAt) }, when(a.endedAt, now())));
+  if (a.startedAt) add(t('facts.started'), h('span', { title: full(a.startedAt) }, when(a.startedAt, now(), true)));
+  if (a.endedAt && a.kind !== 'main') add(t('facts.ended'), h('span', { title: full(a.endedAt) }, when(a.endedAt, now(), true)));
   const ms = elapsedMs(a);
   if (ms !== null && a.kind !== 'main') add(t(active ? 'facts.durationRunning' : 'facts.duration'), h('span', { class: 'js-elapsed' }, dur(ms)));
+  const go = (id, name) => h('button', { class: 'linkbtn', type: 'button', on: { click: () => actions.go(id) } }, name);
   const run = a.workflow && ((session() && session().workflows) || []).find((w) => w.runId === a.workflow.runId);
+  const top = session() && session().main;
   if (run && run.name) add(t('facts.startedBy'), t('roster.flowGroup', { name: clean(run.name).replace(/[-_]+/g, ' ') }));
-  else if (a.kind !== 'main') add(t('facts.startedBy'), parent ? h('button', { class: 'linkbtn', type: 'button', on: { click: () => actions.go(parent.id) } }, clean(parent.description)) : t('conversation.main'));
+  else if (a.kind !== 'main') add(t('facts.startedBy'), parent ? go(parent.id, clean(parent.description)) : top ? go(top.id, t('conversation.main')) : t('conversation.main'));
   if (a.type && a.kind !== 'main') add(t('facts.type'), clean(a.type));
-  if (a.model) add(t('facts.model'), h('span', { title: a.model }, modelName(a.model)), t('tooltip.model'));
+  if (a.model) add(t('facts.model'), h('code', { title: modelName(a.model) }, a.model), t('tooltip.model'));
   if (a.kind !== 'main' && a.background) add(t('facts.background'), t('app.yes'), t('tooltip.background'));
-  if (steps) add(t('facts.steps'), num(steps));
-  if (bad) add(t('facts.errors'), num(bad));
+  if (steps) add(t('facts.steps'), tn('facts.usedValue', steps));
+  if (bad) add(t('facts.errors'), [num(bad), ' ', h('button', { class: 'linkbtn', type: 'button', 'aria-pressed': S.only === 'errors', on: { click: () => actions.failed() } }, t(S.only === 'errors' ? 'agent.showEverything' : 'facts.errorsShow'))]);
   if (thinks.length && thought) add(t('facts.thinking'), tn('facts.thinkingValue', thinks.length, { duration: dur(thought) }));
   const tokens = a.tokens && a.tokens.context;
   if (tokens) add([t('facts.tokens'), h('span', { class: 'help', title: t('tooltip.tokens') }, icon('info'))], num(tokens));
-  if (cwd()) add(t('facts.folder'), h('span', { title: cwd() }, lastFolder(cwd())));
   return h('dl', { class: 'kv' }, rows);
 }
 
@@ -6230,7 +6378,7 @@ function samples(o) {
     seen.set(id, out.length);
     out.push([e.ts, v]);
   }
-  return out;
+  return out.sort((a, b) => a[0] - b[0]); // rows of a log are not always written in time order
 }
 function thin(list, max) {
   if (list.length <= max) return list;
@@ -6312,7 +6460,7 @@ function drawFacts() {
   const o = S.open;
   const ready = Boolean(a && o && o.state === 'ready');
   if (ready && !o.items) compose(o);
-  const stamp = !a ? 'none' : [a.id, a.rev, a.status, markOf(a), document.documentElement.lang, S.table, S.noteClosed, ready ? o.items.length + ':' + Boolean(o.prev) + ':' + Boolean(o.report) : 'wait', session() && session().id].join();
+  const stamp = !a ? 'none' : [a.id, a.rev, a.status, markOf(a), S.only, S.table, S.noteClosed, ready ? o.items.length + ':' + Boolean(o.prev) + ':' + Boolean(o.report) : 'wait', session() && session().id].join();
   if (stamp === lastStamp) return;
   lastStamp = stamp;
   if (!a) { root.replaceChildren(h('h2', null, t('facts.title'))); return; }
@@ -6343,19 +6491,17 @@ function tickFacts() {
 return { __proto__: null, mountFacts, factRows, drawFacts, tickFacts };
 })();
 // web/ui/agentview.mjs
-__sc[21] = (() => {
+__sc[22] = (() => {
 const { h, icon, st } = __sc[7];
-const { t, tn, tx, num } = __sc[8];
+const { t, tn, tx } = __sc[8];
 const { clean } = __sc[10];
 const { S, agentById, dirty, isPhone, prefs } = __sc[9];
-const { headLine, isActive, markOf } = __sc[13];
-const { copyButton } = __sc[18];
-const { mountTimeline, followNow, showReport, setStepQuery, searchSummary, needleNow, filterCounts, compose } = __sc[19];
-const { FILTERS } = __sc[17];
-const { factRows } = __sc[20];
-const { reopen } = __sc[14];
+const { headLine, isActive, markOf } = __sc[14];
+const { copyButton } = __sc[19];
+const { mountTimeline, followNow, goTo, showReport, setStepQuery, searchSummary, needleNow, compose } = __sc[20];
+const { factRows } = __sc[21];
+const { reopen } = __sc[15];
 // The middle column: header of the opened agent, its controls, the notices and the follow pill.
-
 
 
 
@@ -6371,7 +6517,7 @@ let act = null;
 let lastHead = '';
 
 const SNIPPET = '{\n  "showThinkingSummaries": true,\n  "env": {\n    "CLAUDE_CODE_FORWARD_SUBAGENT_TEXT": "1"\n  }\n}';
-const FILTER_KEY = { errors: 'onlyErrors', commands: 'onlyCommands', files: 'onlyFiles', web: 'onlyWeb', text: 'onlyText', thoughts: 'onlyThoughts' };
+const SHOW_KEY = { tools: 'showTools', thoughts: 'showThoughts', system: 'showSystem' };
 
 function mountAgent(root, actions) {
   act = actions;
@@ -6385,36 +6531,50 @@ function mountAgent(root, actions) {
   R.search = h('label', { class: 'search' }, icon('search'), R.inputLabel, R.input, R.hits);
   R.line = h('p', { class: 'agent__line' });
   R.parent = h('p', { class: 'agent__parent' });
-  R.report = h('button', { class: 'btn', type: 'button', on: { click: showReport } });
+  R.report = h('button', { class: 'btn', type: 'button', on: { click: () => goTo(S.open && (S.open.report || S.open.problem)) } });
   R.follow = h('button', { class: 'chip', type: 'button', on: { click: () => { if (S.open && S.open.follow) { S.open.follow = false; dirty('agent'); } else followNow(); } } });
-  R.depth = h('div', { class: 'seg', role: 'group' }, ['short', 'medium', 'all'].map((d) => h('button', { class: 'seg__b', type: 'button', data: { depth: d }, on: { click: () => setDepth(d) } })));
-  R.only = h('select', { class: 'select', id: 'only', on: { change: (e) => { S.only = e.target.value; if (S.open) { S.open.follow = false; S.open.from = null; S.open.until = null; S.open.jump = S.only === 'all' ? null : 'top'; } dirty('timeline', 'agent'); } } });
-  R.onlyLabel = h('label', { class: 'agent__showlabel', for: 'only' });
-  R.bar = h('div', { class: 'agent__bar' }, R.report, R.follow, R.depth, h('span', { class: 'only' }, R.onlyLabel, R.only));
-  R.flag = h('button', { class: 'btn btn--quiet btn--icon', type: 'button', on: { click: showReport } }, icon('flag'));
-  R.backrow = h('div', { class: 'agent__backrow' }, R.back, R.flag, R.find);
+  R.expand = h('button', { class: 'btn btn--quiet agent__expand', type: 'button', on: { click: toggleAll } });
+  R.only = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'true', on: { click: toggleFailed } }, icon('check'), h('span'));
+  R.showLabel = h('span', { class: 'agent__showlabel', id: 'show-label' });
+  R.show = h('div', { class: 'agent__show', role: 'group', 'aria-labelledby': 'show-label' }, R.showLabel, Object.keys(SHOW_KEY).map((k) => h('button', { class: 'chip', type: 'button', data: { show: k }, on: { click: () => toggleShow(k) } }, icon('check'), h('span'))));
+  R.bar = h('div', { class: 'agent__bar' }, R.report, R.follow, R.expand, h('span', { class: 'sep' }), R.show, R.only);
+  R.backrow = h('div', { class: 'agent__backrow' }, R.back, R.find);
   R.head = h('header', { class: 'agent__head' }, h('div', { class: 'agent__top' }, h('div', { class: 'agent__title' }, R.mark, R.title), R.search), R.line, R.parent, R.bar);
 
   R.facts = h('details', { class: 'inlinefacts' });
   R.notice = h('div', { class: 'noticeslot' });
-  R.reportSlot = h('div', { class: 'reportslot' });
-  R.story = h('h3', { class: 'story' });
   R.empty = h('p', { class: 'noneline' });
   R.list = h('ol', { class: 'tl' });
-  R.flow = h('div', { class: 'flow' }, R.reportSlot, R.facts, R.notice, R.story, R.empty, R.list);
+  R.flow = h('div', { class: 'flow' }, R.facts, R.notice, R.empty, R.list);
   R.state = h('div', { class: 'stateslot' });
   R.scroll = h('div', { class: 'agent__scroll', id: 'steps', tabindex: -1 }, R.state, R.flow);
   R.pill = h('div', { class: 'pill', 'aria-live': 'polite' });
   root.append(R.backrow, R.head, R.scroll, R.pill);
-  mountTimeline({ pane: root, scroll: R.scroll, flow: R.flow, report: R.reportSlot, story: R.story, list: R.list, empty: R.empty }, { go: act.go, top: showReport, depth: setDepth });
+  mountTimeline({ pane: root, scroll: R.scroll, flow: R.flow, list: R.list, empty: R.empty }, { go: act.go });
   R.root = root;
 }
 
-function setDepth(d) {
-  S.depth = d;
-  prefs.set('depth', d);
-  if (S.open) { S.open.opened.clear(); S.open.closed.clear(); }
+function toggleShow(k) {
+  S.show = { ...S.show, [k]: !S.show[k] };
+  prefs.set('hide', Object.keys(S.show).filter((x) => !S.show[x]).join(' ') || null);
   dirty('timeline', 'agent');
+}
+/** Open every step and every long text of this agent, or fold them again. */
+function toggleAll() {
+  const o = S.open;
+  if (!o) return;
+  o.expand = !o.expand;
+  o.opened.clear(); o.closed.clear(); o.unfolded.clear();
+  dirty('timeline', 'agent');
+}
+/** Only the steps that failed, or all of them again. */
+function toggleFailed() {
+  const o = S.open;
+  if (!o) return;
+  S.only = S.only === 'errors' ? 'all' : 'errors';
+  o.follow = false; o.from = null; o.until = null; o.fromStart = false;
+  o.jump = 'top';
+  dirty('timeline', 'agent', 'facts');
 }
 function focusSearch() {
   if (!S.open || S.open.state !== 'ready') return false;
@@ -6439,10 +6599,10 @@ function thinkingNotice(o) {
   if (!o.items || S.noteClosed) return null;
   const thinks = o.items.filter((it) => it.k === 'think');
   const missing = thinks.filter((it) => !it.text).length;
-  if (!missing || S.depth === 'short' || S.stepQuery || S.only !== 'all') return null;
+  if (!missing || !S.show.thoughts || S.stepQuery || S.only !== 'all') return null;
   const key = missing === thinks.length ? 'block.thinkingBannerAll' : 'block.thinkingBannerSome';
   return h('div', { class: 'notice', data: { key: 'notice' } }, icon('info'), h('div', null,
-    h('p', null, t(key) + ' ', S.depth === 'medium' ? t('block.thinkingLegend') + ' ' : '', h('button', { class: 'linkbtn', type: 'button', 'aria-expanded': S.why, on: { click: () => { S.why = !S.why; dirty('agent'); } } }, t('block.thinkingWhy'))),
+    h('p', null, t(key) + ' ', t('block.thinkingLegend') + ' ', h('button', { class: 'linkbtn', type: 'button', 'aria-expanded': S.why, on: { click: () => { S.why = !S.why; dirty('agent'); } } }, t('block.thinkingWhy'))),
     S.why ? whyBox() : null),
   h('button', { class: 'btn btn--quiet btn--icon notice__close', type: 'button', 'aria-label': t('app.close'), title: t('app.close'), on: { click: () => { S.noteClosed = true; S.why = false; prefs.set('note', '1'); dirty('agent', 'facts'); } } }, icon('close')));
 }
@@ -6473,19 +6633,18 @@ function drawAgent() {
   const a = agentById(S.agentId);
   const ready = Boolean(o && o.state === 'ready' && a);
   const box = stateBox(o, a);
-  const stamp = box ? [S.agentId, o && o.state, o && o.error, document.documentElement.lang, a && a.status].join() : '';
+  const stamp = box ? [S.agentId, o && o.state, o && o.error, a && a.status].join() : '';
   if (R.state.dataset.stamp !== stamp) { R.state.dataset.stamp = stamp; R.state.replaceChildren(...(box ? [box] : [])); }
   R.flow.hidden = Boolean(box);
   R.head.hidden = !a;
   R.back.replaceChildren(icon('back'), t('app.backToAll'));
   R.find.hidden = !ready;
-  if (!ready) R.flag.hidden = true;
   R.find.setAttribute('aria-label', t('agent.search'));
   if (!a) { R.pill.replaceChildren(); return; }
 
   const mark = markOf(a);
   const main = a.kind === 'main';
-  const headStamp = [a.id, mark, document.documentElement.lang].join();
+  const headStamp = [a.id, mark].join();
   if (lastHead !== headStamp) { lastHead = headStamp; R.mark.replaceChildren(st(mark)); }
   text(R.title, main ? t('conversation.main') : clean(a.description || a.agentId));
   text(R.line, main && a.description ? headLine(a) : headLine(a));
@@ -6493,50 +6652,40 @@ function drawAgent() {
   R.parent.hidden = !p;
   if (p) R.parent.replaceChildren(...tx('roster.startedBy', { name: h('button', { class: 'linkbtn', type: 'button', on: { click: () => act.go(p.id) } }, clean(p.description)) }));
 
-  R.bar.hidden = !ready;
-  R.search.hidden = !ready;
-  if (!ready) { R.pill.replaceChildren(); return; }
-  if (!o.items) compose(o);
-  const active = isActive(a);
-  R.report.hidden = R.flag.hidden = !o.report || active;
-  R.flag.setAttribute('aria-label', t('agent.jumpToReport'));
-  R.report.replaceChildren(icon('flag'), h('span', null, t('agent.jumpToReport')));
-  R.follow.hidden = !active || isPhone(); // on a phone the pill at the lower edge does this
-  R.follow.setAttribute('aria-pressed', String(o.follow));
-  R.follow.title = t('agent.followLiveTooltip');
-  R.follow.replaceChildren(o.follow ? st(mark) : icon('arrow', 'keep'), h('span', null, t(o.follow ? 'agent.followingLive' : 'agent.followLive')));
-  R.depth.setAttribute('aria-label', t('agent.depthLabel'));
-  for (const b of R.depth.children) {
-    const d = b.dataset.depth;
-    text(b, t(d === 'short' ? 'agent.depthShort' : d === 'medium' ? 'agent.depthMedium' : 'agent.depthAll'));
-    b.title = t(d === 'short' ? 'agent.depthShortHelp' : d === 'medium' ? 'agent.depthMediumHelp' : 'agent.depthAllHelp');
-    b.setAttribute('aria-pressed', String(S.depth === d));
-  }
-  text(R.onlyLabel, t('agent.showOnly'));
-  const counts = filterCounts(o);
-  const optStamp = document.documentElement.lang + JSON.stringify(counts) + S.only;
-  if (R.only.dataset.stamp !== optStamp) {
-    R.only.dataset.stamp = optStamp;
-    R.only.replaceChildren(h('option', { value: 'all' }, t('agent.onlyAll')), ...FILTERS.map((f) => h('option', { value: f, disabled: !counts[f] && S.only !== f }, t('agent.' + FILTER_KEY[f]) + ' (' + num(counts[f]) + ')')));
-    R.only.value = S.only;
-  }
+  // the controls stay where they are while a log is read, so that nothing jumps
+  R.bar.hidden = R.search.hidden = !ready && !(o && o.state === 'loading');
+  text(R.showLabel, t('agent.show'));
+  for (const b of R.show.querySelectorAll('.chip')) { b.setAttribute('aria-pressed', String(S.show[b.dataset.show])); text(b.lastChild, t('agent.' + SHOW_KEY[b.dataset.show])); }
+  R.show.hidden = S.only === 'errors';
+  R.only.hidden = S.only !== 'errors';
+  text(R.only.lastChild, t('agent.onlyErrors'));
+  text(R.expand, t(o && o.expand ? 'agent.collapseAll' : 'agent.expandAll'));
   text(R.inputLabel, t('agent.search'));
   R.input.placeholder = t('agent.searchPlaceholder');
+  if (!ready) { R.report.hidden = R.follow.hidden = true; R.pill.replaceChildren(); R.pill.dataset.stamp = ''; return; }
+  if (!o.items) compose(o);
+  const active = isActive(a);
+  const goal = active ? null : o.report || o.problem;
+  R.report.hidden = !goal;
+  if (goal) R.report.replaceChildren(icon(o.report ? 'flag' : 'alert'), h('span', null, t(o.report ? 'agent.jumpToReport' : 'agent.jumpToError')));
+  R.follow.hidden = !active;
+  R.follow.setAttribute('aria-pressed', String(o.follow));
+  R.follow.title = t('agent.followLiveTooltip');
+  R.follow.replaceChildren(icon('check'), h('span', null, t('agent.followLive')));
   text(R.hits, needleNow() ? (o.older ? '…' : searchSummary(o)) : '');
 
   R.scroll.setAttribute('aria-label', t('a11y.steps'));
   R.list.setAttribute('aria-label', t('a11y.steps'));
-  text(R.story, t('agent.storyTitle'));
   text(R.empty, needleNow() ? t(o.older ? 'agent.partialSearch' : 'empty.searchNoHit', { query: S.stepQuery.trim() }) : t('agent.onlyEmpty'));
   const note = main && active ? null : thinkingNotice(o);
-  const noteStamp = note ? [note.textContent, S.why, document.documentElement.lang].join() : '';
+  const noteStamp = note ? [note.textContent, S.why].join() : '';
   if (R.notice.dataset.stamp !== noteStamp) { R.notice.dataset.stamp = noteStamp; R.notice.replaceChildren(...(note ? [note] : [])); }
   if (R.facts.dataset.agent !== a.id) { R.facts.dataset.agent = a.id; R.facts.open = false; }
-  const factStamp = [a.id, a.rev, mark, o.items.length, document.documentElement.lang].join();
+  const factStamp = [a.id, a.rev, mark, o.items.length, S.only].join();
   if (R.facts.dataset.stamp !== factStamp) {
     const wasOpen = R.facts.open;
     R.facts.dataset.stamp = factStamp;
-    R.facts.replaceChildren(h('summary', null, icon('chevron', 'tool__chev'), t('facts.title')), factRows(a, o, act));
+    R.facts.replaceChildren(h('summary', null, icon('chevron', 'tool__chev'), t('facts.title')), factRows(a, o, { ...act, failed: toggleFailed }));
     R.facts.open = wasOpen;
   }
   drawPill(o, a, active);
@@ -6547,7 +6696,7 @@ function drawPill(o, a, active) {
   if (o.finished && o.report) node = h('button', { class: 'pill__b', type: 'button', on: { click: showReport } }, st(markOf(a)), h('span', null, t('agent.finishedWhilePaused')));
   else if (active && !o.follow && !needleNow()) {
     node = h('button', { class: 'pill__b', type: 'button', on: { click: followNow } }, icon('arrow'), h('span', null, o.fresh ? tn('agent.newSteps', o.fresh) + '. ' + t('agent.jumpToLatest') : t('agent.jumpToLatest')));
-  } else if (active && o.follow && isPhone()) node = h('span', { class: 'pill__b pill__b--on' }, st(markOf(a)), h('span', null, t('agent.followingLive')));
+  }
   const stamp = node ? node.className + node.textContent : '';
   if (R.pill.dataset.stamp === stamp) return;
   R.pill.dataset.stamp = stamp;
@@ -6559,21 +6708,21 @@ function tickAgent() {
   const a = agentById(S.agentId);
   if (a && isActive(a)) {
     text(R.line, headLine(a));
-    if (lastHead !== [a.id, markOf(a), document.documentElement.lang].join()) dirty('agent', 'timeline', 'facts');
+    if (lastHead !== [a.id, markOf(a)].join()) dirty('agent', 'timeline', 'facts');
   }
 }
 function readableTitle(a) { return a.kind === 'main' ? t('conversation.main') : clean(a.description || a.agentId); }
 function sessionTitle(s) { return clean((s && s.title) || '').replace(/\s+/g, ' ').slice(0, 160) || t('conversation.untitled'); }
-return { __proto__: null, mountAgent, setDepth, focusSearch, clearSearch, drawAgent, tickAgent, readableTitle, sessionTitle };
+return { __proto__: null, mountAgent, toggleFailed, focusSearch, clearSearch, drawAgent, tickAgent, readableTitle, sessionTitle };
 })();
 // web/ui/picker.mjs
-__sc[22] = (() => {
+__sc[23] = (() => {
 const { h, icon, st } = __sc[7];
 const { t, tn, num } = __sc[8];
 const { clean, lastFolder, when } = __sc[10];
 const { S, dirty, now } = __sc[9];
-const { agentCount, runningCount } = __sc[14];
-const { sessionTitle } = __sc[21];
+const { agentCount, runningCount } = __sc[15];
+const { sessionTitle } = __sc[22];
 // Choosing another conversation: projects, and in each the ones with subagents first.
 
 
@@ -6630,8 +6779,7 @@ function drawPicker() {
   const open = S.popup === 'picker';
   if (box.hidden === !open && !open) return;
   if (!open) { box.hidden = true; box.replaceChildren(); listEl = null; return; }
-  if (listEl && box.dataset.lang === document.documentElement.lang) { const y = listEl.scrollTop; fill(); listEl.scrollTop = y; return; }
-  box.dataset.lang = document.documentElement.lang;
+  if (listEl) { const y = listEl.scrollTop; fill(); listEl.scrollTop = y; return; }
   query = '';
   listEl = h('div', { class: 'pick__list' });
   const input = h('input', { type: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: t('conversation.search'), 'aria-label': t('conversation.search'), on: { input: (e) => { query = e.target.value; fill(); } } });
@@ -6646,14 +6794,14 @@ function drawPicker() {
 return { __proto__: null, mountPicker, projectName, drawPicker };
 })();
 // web/ui/chrome.mjs
-__sc[23] = (() => {
+__sc[24] = (() => {
 const { h, icon, st, brandMark } = __sc[7];
-const { t, tx, getLang, setLang } = __sc[8];
+const { t, tx } = __sc[8];
 const { full, when } = __sc[10];
-const { S, dirty, dirtyAll, isLive, isPhone, prefs, session } = __sc[9];
-const { busyCount } = __sc[14];
-const { sessionTitle } = __sc[21];
-const { projectName } = __sc[22];
+const { S, dirty, isLive, isPhone, prefs, session } = __sc[9];
+const { busyCount } = __sc[15];
+const { sessionTitle } = __sc[22];
+const { projectName } = __sc[23];
 const { canReadDrops } = __sc[4];
 // The frame around the columns: top bar, banners, the symbol key, and the start and error screens.
 
@@ -6678,10 +6826,8 @@ function mountChrome(app, actions) {
   R.proj = h('span', { class: 'session__proj' });
   R.session = h('button', { class: 'session', type: 'button', id: 'session-btn', 'aria-haspopup': 'dialog', on: { click: (e) => { e.stopPropagation(); S.popup = S.popup === 'picker' ? null : 'picker'; dirty('popups', 'roster'); } } }, R.title, R.proj, icon('down'));
   R.live = h('span', { class: 'live', role: 'status' });
-  R.langText = h('span', { class: 'long' });
-  R.lang = h('button', { class: 'btn btn--quiet btn--lang', type: 'button', on: { click: () => { prefs.set('lang', setLang(getLang() === 'sv' ? 'en' : 'sv')); root.lang = getLang(); dirtyAll(); } } }, icon('globe'), R.langText);
-  R.theme = h('button', { class: 'btn btn--quiet btn--icon', type: 'button', id: 'theme', on: { click: () => { root.dataset.theme = theme() === 'dark' ? 'light' : 'dark'; prefs.set('theme', root.dataset.theme); dirty('chrome'); } } });
-  R.bar = h('header', { class: 'topbar' }, R.brand, R.session, h('span', { class: 'topbar__space' }), R.live, h('div', { class: 'topbar__actions' }, R.lang, R.theme));
+  R.theme = h('button', { class: 'btn btn--quiet btn--icon', type: 'button', id: 'theme', on: { click: () => { const look = theme() === 'dark' ? 'light' : 'dark'; root.dataset.look = look; prefs.set('look', look); dirty('chrome'); } } });
+  R.bar = h('header', { class: 'topbar' }, R.brand, R.session, h('span', { class: 'topbar__space' }), R.live, R.theme);
   R.banner = h('div', { class: 'banner', role: 'status', hidden: true });
   R.legend = h('div', { class: 'pop pop--legend', id: 'legend', role: 'dialog', 'aria-labelledby': 'legend-title', hidden: true });
   R.picker = h('div', { class: 'pop pop--picker', id: 'picker', role: 'dialog', 'aria-labelledby': 'picker-title', hidden: true });
@@ -6691,10 +6837,10 @@ function mountChrome(app, actions) {
   R.input = h('input', { type: 'file', class: 'sr', webkitdirectory: true, multiple: true, tabindex: -1, 'aria-hidden': 'true', on: { change: (e) => { if (e.target.files.length) act.files([...e.target.files]); e.target.value = ''; } } });
   app.append(R.skip, R.bar, R.banner);
   document.body.append(R.scrim, R.legend, R.picker, R.input);
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => dirty('chrome'));
   return { start: R.start, picker: R.picker };
 }
-function theme() { return document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
+/** Dark is the look of the page; light only when the person has picked it. */
+function theme() { return document.documentElement.dataset.look === 'light' ? 'light' : 'dark'; }
 function closePopup() {
   if (!S.popup) return false;
   const back = document.getElementById(S.popup === 'picker' ? 'session-btn' : 'legend-btn');
@@ -6711,9 +6857,6 @@ function drawChrome() {
   R.claude.textContent = t('app.forClaude');
   R.brand.setAttribute('aria-label', t('app.fullName'));
   R.brand.title = t('app.tagline');
-  R.langText.textContent = t('app.otherLanguage');
-  R.lang.setAttribute('aria-label', t('app.otherLanguageLabel'));
-  R.lang.title = t('app.otherLanguageLabel');
   R.theme.replaceChildren(icon(dark ? 'sun' : 'moon'));
   R.theme.title = t(dark ? 'app.themeToLight' : 'app.themeToDark');
   R.theme.setAttribute('aria-label', R.theme.title);
@@ -6814,9 +6957,9 @@ function drawScreens() {
 return { __proto__: null, mountChrome, theme, closePopup, drawChrome, tickChrome, drawPopups, drawScreens };
 })();
 // web/ui/route.mjs
-__sc[24] = (() => {
+__sc[25] = (() => {
 const { S } = __sc[9];
-const { sessionsByAge } = __sc[14];
+const { sessionsByAge } = __sc[15];
 // Addresses are plain #names: #agent-<conversation>-<agent>, #main-<conversation>, #list-<conversation>.
 
 
@@ -6853,20 +6996,20 @@ function writeRoute(replace) {
 return { __proto__: null, nameFor, readRoute, writeRoute };
 })();
 // web/app.mjs
-__sc[25] = (() => {
+__sc[26] = (() => {
 const { pickSource } = __sc[6];
 const { canReadDrops, folderSourceFromDrop, folderSourceFromInput } = __sc[4];
 const { h } = __sc[7];
-const { setCopy, setLang, t } = __sc[8];
+const { setCopy, t } = __sc[8];
 const { S, agentById, dirty, dirtyAll, isPhone, painter, prefs, session, tab } = __sc[9];
-const { codeOf, dropSource, fillSession, firstAgent, loadTree, newestSession, onTree, openAgent, subscribeTree } = __sc[14];
-const { mountRoster, drawRoster, tickRoster, moveFocus, focusSelected, rosterScroller, focusAgentSearch, clearAgentSearch } = __sc[15];
-const { mountAgent, drawAgent, tickAgent, focusSearch, clearSearch } = __sc[21];
-const { drawTimeline, readPlace, tickTimeline, toTop } = __sc[19];
-const { mountFacts, drawFacts, tickFacts } = __sc[20];
-const { mountPicker, drawPicker } = __sc[22];
-const { mountChrome, drawChrome, drawPopups, drawScreens, tickChrome, closePopup } = __sc[23];
-const { readRoute, writeRoute } = __sc[24];
+const { codeOf, dropSource, fillSession, firstAgent, loadTree, newestSession, onTree, openAgent, subscribeTree } = __sc[15];
+const { mountRoster, drawRoster, tickRoster, moveFocus, focusSelected, rosterScroller, focusAgentSearch, clearAgentSearch } = __sc[16];
+const { mountAgent, drawAgent, tickAgent, focusSearch, clearSearch, toggleFailed } = __sc[22];
+const { drawTimeline, readPlace, tickTimeline, toTop } = __sc[20];
+const { mountFacts, drawFacts, tickFacts } = __sc[21];
+const { mountPicker, drawPicker } = __sc[23];
+const { mountChrome, drawChrome, drawPopups, drawScreens, tickChrome, closePopup } = __sc[24];
+const { readRoute, writeRoute } = __sc[25];
 // Subagent Console for Claude - the page. It only reads, and only through a data source
 // (web/sources): the local server, a folder dropped on the page, or data saved inside the page.
 
@@ -7066,7 +7209,7 @@ function build() {
   el.app.append(el.panes, parts.start);
   mountRoster(el.roster, { go: (id) => go(id), legend: () => { S.popup = S.popup === 'legend' ? null : 'legend'; dirty('popups', 'roster'); }, pick: (id) => pick(id) });
   mountAgent(el.agent, { go: (id) => go(id), back });
-  mountFacts(el.facts, { go: (id) => go(id), top: toTop });
+  mountFacts(el.facts, { go: (id) => go(id), top: toTop, failed: toggleFailed });
   mountPicker(parts.picker, { pick: (id) => pick(id), closed: () => { const b = document.getElementById('session-btn'); if (b) b.focus({ preventScroll: true }); } });
 
   painter('chrome', () => { drawChrome(); el.roster.setAttribute('aria-label', t('a11y.roster')); el.facts.setAttribute('aria-label', t('a11y.facts')); el.panes.hidden = S.phase !== 'ready'; });
@@ -7098,12 +7241,9 @@ async function readCopy() {
 }
 
 async function main(state) {
+  if (prefs.get('look') === 'light') document.documentElement.dataset.look = 'light'; // dark unless the person picked light
   setCopy(await readCopy());
-  document.documentElement.lang = setLang(prefs.get('lang') || document.documentElement.lang || 'sv');
-  const look = prefs.get('theme');
-  if (look === 'dark' || look === 'light') document.documentElement.dataset.theme = look;
-  const depth = prefs.get('depth');
-  if (depth === 'short' || depth === 'all') S.depth = depth;
+  for (const k of (prefs.get('hide') || '').split(' ')) if (k in S.show) S.show[k] = false;
   S.noteClosed = prefs.get('note') === '1';
   saved = state && state.v === 1 ? state : tab.get('place');
   build();

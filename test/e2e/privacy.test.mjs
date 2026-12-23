@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CANARIES } from '../fixtures/gen-fixtures.mjs';
-import { workspace, openPage, openAgent, steps, T, skip, until } from './harness.mjs';
+import { workspace, openPage, openAgent, expandAll, steps, skip, until } from './harness.mjs';
 
 const w = workspace();
 test.after(() => w.close());
@@ -55,13 +55,13 @@ test('page: everything opened, system rows included', { skip }, async () => {
   const srv = await w.server(fx);
   const { page, close } = await openPage(await w.browser(), srv.url);
   await openAgent(page, M.agents.attachments);
-  await page.getByRole('button', { name: T('agent.depthAll'), exact: true }).or(page.getByRole('radio', { name: T('agent.depthAll'), exact: true })).first().click();
+  await expandAll(page);
   // open whatever can be opened, also rows that load their content on demand
   for (let round = 0; round < 4; round++) {
     for (const b of await steps(page).locator('button[aria-expanded="false"], details:not([open]) > summary').all()) await b.click({ timeout: 1500 }).catch(() => {});
     await page.waitForTimeout(150);
   }
-  await until(() => steps(page).innerText().then((t) => t.includes('12 procent')), 'the report');
+  await until(() => steps(page).innerText().then((t) => t.includes('12 percent')), 'the report');
   const html = await page.content();
   assert.deepEqual(leaks(html, CANARIES.never), []);
   await close();
@@ -77,7 +77,7 @@ test('saved copy: no private values, no injected context at all', async () => {
 
 test('saved copy: secrets are masked unless asked otherwise', async () => {
   const secret = 'sk-ant-api03-' + 'Q'.repeat(40);
-  fx.live.append('running', [{ do: 'say', text: 'Nyckeln är ' + secret }]);
+  fx.live.append('running', [{ do: 'say', text: 'The key is ' + secret }]);
   const masked = fs.readFileSync(await w.exportCopy(fx, ['--session', M.sessions.current.id]), 'utf8');
-  assert.ok(masked.includes('Nyckeln är') && !masked.includes(secret));
+  assert.ok(masked.includes('The key is') && !masked.includes(secret));
 });

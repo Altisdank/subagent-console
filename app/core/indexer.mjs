@@ -380,23 +380,24 @@ export function createIndexer(backend, { redact = false, tuning = {}, now = () =
       const q = createStats();
       const fold = (u8, partialFirst) => {
         const from = partialFirst ? u8.indexOf(10) + 1 : 0;
-        if (partialFirst && from === 0) return;
+        if (partialFirst && from === 0) return 0;
         const v = u8.subarray(from);
-        eachLine(v, (s, e) => {
+        return eachLine(v, (s, e) => {
           if (a.cwd === null) a.cwd = cwdOf(v, s, e);
           if (a.kind !== 'main' || !L1(v, s, Math.min(e, s + 160)).includes(SIDECHAIN_TRUE)) foldLine(q, v, s, e, 0, null, null, true);
         });
       };
-      fold(await readFile(a, 0, Math.min(WINDOW, size)), false);
+      const rest = size - fold(await readFile(a, 0, Math.min(WINDOW, size)), false); // from the row that the first window cut off
       if (size > WINDOW) {
         q.openCalls = []; // the middle is unseen: calls made before it have long been answered
         q.sawAssistant = true; // ... and a prompt found at the end is not the one that started it
+        q.contextTokens = 0; // the size at the start is not the size now
         const rows = () => q.toolResults + q.toolCalls + q.thinking + q.texts + q.reports + q.prompts + q.errors;
         const seen = rows();
         for (let w = WINDOW; ; w *= 8) {
-          const len = Math.min(w, size - WINDOW);
-          fold(await readFile(a, size - len, size), true);
-          if (len >= size - WINDOW || w >= 4 << 20 || rows() > seen) break;
+          const len = Math.min(w, rest);
+          fold(await readFile(a, size - len, size), len < rest);
+          if (len >= rest || w >= 4 << 20 || (rows() > seen && q.contextTokens > 0)) break;
         }
       }
       a.quick = q;

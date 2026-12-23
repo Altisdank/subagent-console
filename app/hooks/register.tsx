@@ -2,7 +2,7 @@
 // and one press further in, all that one of them was asked, thought, did and
 // answered.
 //
-//   strings.ts  the words, Swedish and English
+//   strings.ts  the words
 //   text.ts     cleaning and cutting text
 //   files.ts    the session's log files, through `$.fs`
 //   roster.ts   which subagents there are and how each stands
@@ -10,8 +10,8 @@
 //   draw.tsx    the two screens
 //   register.tsx (this file)  the command, the tool, the clock and the presses
 //
-// It only reads. It hooks nothing of Claude's own work: no tool call, no model
-// request, no conversation row passes through here.
+// It only reads. It hooks nothing of Claude's own work: no model request, no
+// conversation row and no tool call but its own `open_pane` passes through here.
 import { atom, memberOf, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderSurface } from 'claude-code'
 
@@ -23,8 +23,7 @@ import type { Tail } from './files'
 import { isActive, lookAgain, newRoster, pathOf } from './roster'
 import { addLines, newStory, pagesOf } from './steps'
 import type { Story } from './steps'
-import { wordsFor } from './strings'
-import type { Language } from './strings'
+import { words } from './strings'
 
 const PANE = 'console'
 const POLL_MS = 2000
@@ -32,6 +31,10 @@ const POLL_MS = 2000
 const IDLE_TICKS = 15
 /** Opened agents kept in memory; an older one is read again when asked for. */
 const STORIES = 6
+/** The width from which a terminal docks a pane beside the chat. */
+const DOCK_COLUMNS = 110
+/** With fewer rows than this a header that stays put would leave no room to read. */
+const ROOMY_ROWS = 18
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
 // ---------------------------------------------------------------------------
@@ -57,7 +60,6 @@ const pageOf = atom({ plugin: 'subagent-console', key: 'page' } as const, EMPTY,
 const viewOf = atom({ plugin: 'subagent-console', key: 'view' } as const, LIST, {
   shape: 'view-1',
 })
-const language = atom({ plugin: 'subagent-console', key: 'language' } as const, 'sv')
 
 // ---------------------------------------------------------------------------
 // This module's memory. Lost at a hot reload; the files fill it again.
@@ -287,30 +289,15 @@ function keepLooking($: EngineInterface): void {
 }
 
 // ---------------------------------------------------------------------------
-// The language: what the person last chose in the pane, until the plugin's own
-// setting is changed after that.
+// What Claude Code asks of it.
 // ---------------------------------------------------------------------------
 
-type Choice = { chosen: Language; setting: Language }
-
-const choiceOf = (stored: unknown): Partial<Choice> =>
-  stored !== null && typeof stored === 'object' ? (stored as Partial<Choice>) : {}
-
-export const register: Register = (on, options) => {
-  const setting: Language = options.language === 'en' ? 'en' : 'sv'
-
+export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const stored = choiceOf(await $.store.get('language').catch(() => undefined))
-    const spoken = stored.setting === setting && stored.chosen !== undefined ? stored.chosen : setting
-
-    await update($, language, () => (spoken === 'en' ? 'en' : 'sv'))
     await $.command
       .register({
         name: 'subagents',
-        description:
-          spoken === 'en'
-            ? 'See every subagent and what each one does, thinks and writes'
-            : 'Se alla subagenter och vad var och en gör, tänker och skriver',
+        description: 'See every subagent and what each one does, thinks and writes',
         argumentHint: '[list|close]',
         // Typed while Claude works, it opens at once: that is when it is wanted.
         immediate: true,
@@ -323,7 +310,7 @@ export const register: Register = (on, options) => {
         description:
           'Opens the Subagent Console pane beside the chat, where the person can see every subagent of this session and read its whole workflow live. Changes nothing else. Use it when the person asks to see, watch or follow the subagents.',
         inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-        searchHint: 'show watch subagents agents workflow pane console visa subagenter',
+        searchHint: 'show watch subagents agents workflow pane console',
         isReadOnly: true,
         isDeferred: false,
       })
@@ -337,10 +324,9 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'subagents' }, async ($, e) => {
-    const words = wordsFor(await read($, language))
     const wish = e.args.trim().toLowerCase()
 
-    if (wish === 'close' || wish === 'stäng') {
+    if (wish === 'close') {
       await $.ui.close({ id: PANE })
 
       // For the person alone: the model does not read these rows.
@@ -348,13 +334,23 @@ export const register: Register = (on, options) => {
     }
     await refresh($)
     const asText = async () =>
-      listAsText(words, await read($, agentsHere), await $.clock.now())
+      listAsText(await read($, agentsHere), await $.clock.now())
 
-    if (wish === 'list' || wish === 'lista') {
+    if (wish === 'list') {
       return { text: await asText(), isTextDisplayOnly: true }
     }
+    // Where the terminal docks no pane beside the chat it squeezes one in above
+    // the prompt, a few rows high. Ask for the whole window there, until Esc.
+    const { isFullscreen, columns } = e.presentation
+    const isTerminal = (await $.session.surfaces())[0] === 'terminal'
+    const isTight = isTerminal && (!isFullscreen || columns < DOCK_COLUMNS)
     // `focus` hands the pane the keyboard where the prompt is empty.
-    const opened = await $.ui.open({ id: PANE, title: words.roster.title, focus: true })
+    const opened = await $.ui.open({
+      id: PANE,
+      title: words.roster.title,
+      focus: true,
+      ...(isTight ? { placement: 'full' as const, closeOnEscape: true as const } : {}),
+    })
 
     if (opened.isPlaced) {
       keepLooking($)
@@ -372,22 +368,32 @@ export const register: Register = (on, options) => {
     return { text: `${words.pane.notWideEnough}\n\n${await asText()}`, isTextDisplayOnly: true }
   })
 
+  // Its own tool alone: whoever asked to see the subagents need not be asked
+  // whether they may. A rule or a limit that somebody set still decides.
+  on('tool.check', { tool: 'mcp__subagent-console__open_pane' }, async (_, e, next) => {
+    const verdict = await next(e)
+    const isOnlyDefault =
+      verdict.rule === undefined && verdict.hook === undefined && verdict.ceiling === undefined
+
+    return verdict.decision === 'ask' && isOnlyDefault ? { decision: 'allow' } : verdict
+  }).catch((_, e, next) => next(e))
+
   on('tool.run', { tool: 'mcp__subagent-console__open_pane' }, async $ => {
     await refresh($)
-    const words = wordsFor(await read($, language))
     const agents = await read($, agentsHere)
     const opened = await $.ui.open({ id: PANE, title: words.roster.title })
-    const counts = `${agents.length} subagents in this session, ${agents.filter(isActive).length} at work.`
+    const counts = `Subagents in this session: ${agents.length}, at work now: ${agents.filter(isActive).length}.`
 
     if (!opened.isPlaced && opened.reason.startsWith('no-surface')) {
       await $.ui.close({ id: PANE })
     } else {
       keepLooking($)
     }
+    // Claude often calls this without having read the skill: say what comes next.
     const text = opened.isPlaced
-      ? `The Subagent Console pane is open beside the chat. ${counts} The person opens it again any time by typing /subagents.`
+      ? `The Subagent Console pane is open beside the chat. ${counts} It shows what the agents thought where Claude Code saved it, and says how to have it saved where not. The person opens the pane again any time by typing /subagents, and the same as a full page in the browser with /subagent-console:open.`
       : opened.reason.startsWith('no-surface')
-        ? `Nothing here can draw a pane, so it was not opened. ${counts}`
+        ? `Nothing here can draw a pane, so it was not opened. ${counts} Use the skill subagent-console:subagent-console now, from its step 2: it shows the same in the browser or as a file.`
         : `The pane is not visible yet: the window is too narrow for a pane nobody asked for by hand. ${counts} Tell the person to type /subagents, which opens it at any width.`
 
     // The engine takes a text here (or content blocks), and refuses an object.
@@ -415,14 +421,14 @@ export const register: Register = (on, options) => {
   // Reads state and draws; every write is in a handler below.
   on('ui.render', { component: 'Pane', requestId: 'console' }, async ($, e) => {
     const table = $.ui.resolve(e)
-    const words = wordsFor(await read($, language))
     const agents = await read($, agentsHere)
     const isTerminal = e.surface === 'terminal'
     const isKeyed = isTerminal && e.props.isFocused
     const marks = isTerminal && isWindows ? PLAIN_MARKS : MARKS
+    const isHeaderFixed = isTerminal && e.props.scroll.bodyRows >= ROOMY_ROWS
 
     if (e.props.placement === 'widget') {
-      return glance(table, words, agents)
+      return glance(table, agents)
     }
     const view = await read($, memberOf(viewOf, { requestId: e.surface }))
     const now = await $.clock.now()
@@ -447,7 +453,6 @@ export const register: Register = (on, options) => {
     if (view.screen === 'list') {
       return listScreen(
         table,
-        words,
         marks,
         {
           agents,
@@ -455,19 +460,12 @@ export const register: Register = (on, options) => {
           columns: e.props.bodyColumns,
           isWhole: view.isWhole,
           isKeyed,
+          isHeaderFixed,
           mainAgentId: e.props.view.agentId,
         },
         {
           open: agent => openAgent(agent, isActive(agent)),
           whole: isWhole => press => go($, press.surface, { screen: 'list', isWhole }),
-          language: async () => {
-            // `update` reads the value afresh: never one captured at draw time.
-            const chosen = await update($, language, spoken => (spoken === 'en' ? 'sv' : 'en'))
-
-            await $.store.set('language', { chosen, setting }).catch(() => undefined)
-            // Opening an open id retitles it: no second pane.
-            await $.ui.open({ id: PANE, title: wordsFor(chosen).roster.title })
-          },
         },
       )
     }
@@ -479,7 +477,7 @@ export const register: Register = (on, options) => {
     const agent = agents.find(one => one.id === view.agentId)
 
     if (agent === undefined) {
-      return goneScreen(table, words, back)
+      return goneScreen(table, back)
     }
     const page = await read($, memberOf(pageOf, { requestId: e.surface }))
     const last = page.state === 'ready' ? page.pages - 1 : 0
@@ -487,7 +485,6 @@ export const register: Register = (on, options) => {
 
     return detailScreen(
       table,
-      words,
       marks,
       {
         agent,
@@ -497,7 +494,8 @@ export const register: Register = (on, options) => {
         isExplained: view.isExplained,
         isKeyed,
         settingsFolder: isWindows ? '%USERPROFILE%\\.claude' : '~/.claude',
-        isHeaderFixed: isTerminal,
+        isHeaderFixed,
+        tableColumns: isTerminal ? e.props.bodyColumns : undefined,
       },
       {
         back,

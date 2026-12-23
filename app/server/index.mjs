@@ -327,7 +327,7 @@ export class Index extends EventEmitter {
       const small = this.scanState.win || (this.scanState.win = Buffer.allocUnsafe(WINDOW));
       const fold = (buf, n, partialFirst) => {
         let s = 0;
-        if (partialFirst) { const nl = buf.indexOf(10); if (nl === -1 || nl >= n) return; s = nl + 1; }
+        if (partialFirst) { const nl = buf.indexOf(10); if (nl === -1 || nl >= n) return 0; s = nl + 1; }
         for (;;) {
           const nl = buf.indexOf(10, s);
           if (nl === -1 || nl >= n) break;
@@ -337,9 +337,10 @@ export class Index extends EventEmitter {
           }
           s = nl + 1;
         }
+        return s;
       };
       let n = fs.readSync(fd, small, 0, Math.min(WINDOW, size), 0);
-      fold(small, n, false);
+      const rest = size - fold(small, n, false); // from the row that the first window cut off
       if (size > WINDOW) {
         q.openCalls = []; // the middle is unseen: calls made before it have long been answered
         q.sawAssistant = true; // ... and a prompt found at the end is not the one that started it
@@ -347,11 +348,11 @@ export class Index extends EventEmitter {
         const rows = () => q.toolResults + q.toolCalls + q.thinking + q.texts + q.reports + q.prompts + q.errors;
         const seen = rows();
         for (let w = WINDOW; ; w *= 8) {
-          const len = Math.min(w, size - WINDOW);
+          const len = Math.min(w, rest);
           const buf = w === WINDOW ? small : Buffer.allocUnsafe(len);
           n = fs.readSync(fd, buf, 0, len, size - len);
-          fold(buf, n, true);
-          if (len >= size - WINDOW || w >= 4 << 20 || (rows() > seen && q.contextTokens > 0)) break;
+          fold(buf, n, len < rest);
+          if (len >= rest || w >= 4 << 20 || (rows() > seen && q.contextTokens > 0)) break;
         }
       }
       a.quick = q;

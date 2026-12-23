@@ -97,10 +97,10 @@ test('hidden, redacted and stored thinking stay apart', () => {
 
 test('Windows: CRLF rows, backslashes, folder name with å and a space', () => {
   const s = seen.windows;
-  assert.equal(M.sessions.windows.slug, 'C--Users--sa-Demo-kaffe-lager');
+  assert.equal(M.sessions.windows.slug, 'C--Users--sa-Demo-coffee-stock');
   assert.ok(fs.readFileSync(path.join(fx.out, s.want.file), 'utf8').includes('}\r\n'));
   assert.ok(!s.events.some((e) => e.kind === 'error'), 'no unreadable rows');
-  assert.equal(s.events.find((e) => e.kind === 'tool_result').text, 'lager.csv\r\nkvitton.txt');
+  assert.equal(s.events.find((e) => e.kind === 'tool_result').text, 'stock.csv\r\nreceipts.txt');
   const project = index.tree(M.now).projects.find((p) => p.slug === M.sessions.windows.slug);
   assert.equal(project.label, M.sessions.windows.cwd);
 });
@@ -125,24 +125,24 @@ test('live: appended rows, a finished half-written row, a new agent and a final 
   const read = async (k) => { const a = ix.agents.get(id(k)); await ix.ensureScanned(a); return { a, events: eventsOf(ix, a) }; };
 
   const before = (await read('running')).events.length;
-  live.live.append('running', [say('En ny rad i loggen.'), tool('Bash', { command: 'ls' }, 'ok')]);
+  live.live.append('running', [say('A new row in the log.'), tool('Bash', { command: 'ls' }, 'ok')]);
   const after = (await read('running')).events;
   assert.equal(after.length, before + 3);
-  assert.equal(after[before].text, 'En ny rad i loggen.');
+  assert.equal(after[before].text, 'A new row in the log.');
 
   const torn = (await read('torn')).events;
   assert.ok(!torn.some((e) => e.kind === 'error'), 'the half row is left for later, not reported as damaged');
   live.live.completeTorn('torn');
   assert.equal((await read('torn')).events.length, torn.length + 1);
 
-  live.live.finish('running', 'Klar till slut.');
+  live.live.finish('running', 'Done at last.');
   const done = await read('running');
   assert.equal(ix.summary(done.a).status, 'completed');
-  assert.equal(finalReport(done.events).text, 'Klar till slut.');
+  assert.equal(finalReport(done.events).text, 'Done at last.');
 
-  const added = live.live.addAgent('current', { key: 'newcomer', desc: 'Kom in sent', prompt: 'Hjälp till på slutet.', steps: [say('Nu är jag här.')] });
+  const added = live.live.addAgent('current', { key: 'newcomer', desc: 'Came in late', prompt: 'Help out at the end.', steps: [say('Here I am.')] });
   ix.rescan();
-  assert.equal(ix.summary(ix.agents.get(added.id)).description, 'Kom in sent');
+  assert.equal(ix.summary(ix.agents.get(added.id)).description, 'Came in late');
 });
 
 /* ------------------------------------------------ the fixtures themselves */
@@ -162,12 +162,18 @@ test('same `now`, same bytes', () => {
 test('the example conversation for the README reads cleanly', async () => {
   const demo = generate({ out: tempDir(), sets: ['demo'] });
   const ix = await open(demo.projects);
+  const shown = ix.session(demo.manifest.sessions.demo.id, demo.manifest.now);
+  assert.equal(shown.title, 'Cancellation with refund');
+  assert.deepEqual(shown.counts, { agents: 12, running: 6, completed: 4, stopped: 1, failed: 1, stalled: 0, internal: 0 });
+  assert.equal(shown.agents.filter((x) => x.quietMs > 60_000 && x.status === 'running').length, 2, 'two of them have been quiet for a while');
+  assert.equal(shown.agents.filter((x) => x.depth === 2).length, 2, 'one agent has two helpers');
+  assert.ok(shown.agents.some((x) => x.thinkingText === 'some'), 'some thinking has words');
   for (const [key, want] of Object.entries(demo.manifest.agents)) {
     const got = ix.summary(ix.agents.get(want.id), demo.manifest.now);
     assert.equal(got.status, want.status, key);
     assert.equal(got.description, want.description, key);
     assert.equal(got.parentId, want.parentId, key);
-    assert.ok(got.startedAt < demo.manifest.now && (!got.endedAt || got.endedAt < demo.manifest.now), key + ' lies in the past');
+    assert.ok(got.startedAt < demo.manifest.now && got.lastActivityAt <= demo.manifest.now, key + ' lies in the past');
     const parent = demo.manifest.agents[Object.keys(demo.manifest.agents).find((k) => demo.manifest.agents[k].id === want.parentId)];
     if (parent) assert.ok(got.startedAt > parent.startedAt && got.endedAt < parent.endedAt, key + ' ran while its parent ran');
   }

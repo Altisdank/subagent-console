@@ -27,8 +27,7 @@
         [string]$ZipUrl = '',
         [switch]$NoStart,
         [switch]$NoShortcut,
-        [switch]$Uninstall,
-        [ValidateSet('auto', 'sv', 'en')][string]$Lang = 'auto'
+        [switch]$Uninstall
     )
 
     $ErrorActionPreference = 'Stop'
@@ -39,9 +38,6 @@
     if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
         $mode = $ExecutionContext.SessionState.LanguageMode
         Write-Host ''
-        Write-Host ([regex]::Unescape('PowerShell \u00e4r l\u00e5st p\u00e5 den h\u00e4r datorn (spr\u00e5kl\u00e4ge: {0}), s\u00e5 installationen kan inte k\u00f6ras h\u00e4r.') -f $mode)
-        Write-Host ([regex]::Unescape('Ladda ner zip-filen fr\u00e5n GitHub-sidan i st\u00e4llet (Code > Download ZIP).'))
-        Write-Host ''
         Write-Host ('PowerShell is locked down on this computer (language mode: {0}), so the installer cannot run here.' -f $mode)
         Write-Host 'Download the zip file from the GitHub page instead (Code > Download ZIP).'
         Write-Host ''
@@ -50,56 +46,33 @@
 
     $appTitle = 'Subagent Console for Claude'
     $launcherName = 'subagent-console.ps1'
-
-    function U([string]$Text) { return [regex]::Unescape($Text) }
-
+    # Written into every folder this installer makes. Only a folder with this file is replaced or removed.
+    $markerName = 'subagent-console-install.txt'
     $isWin = ([System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT)
-    $uiLang = $Lang
-    if ($uiLang -eq 'auto') {
-        $uiLang = 'en'
-        $names = @()
-        try { $names += (Get-UICulture).Name } catch { }
-        try { $names += (Get-Culture).Name } catch { }
-        foreach ($n in $names) { if ($n -like 'sv*') { $uiLang = 'sv' } }
-    }
-    $messages = @{
-        download = @{ sv = 'H\u00e4mtar Subagent Console for Claude fr\u00e5n {0} ...'; en = 'Downloading Subagent Console for Claude from {0} ...' }
-        unpack   = @{ sv = 'Packar upp i {0} ...'; en = 'Unpacking to {0} ...' }
-        done     = @{
-            sv = 'Klart! N\u00e4sta g\u00e5ng startar du med genv\u00e4gen "{0}" p\u00e5 skrivbordet eller i Start-menyn.'
-            en = 'Done! Next time, start it with the shortcut "{0}" on the desktop or in the Start menu.'
-        }
-        donefile = @{ sv = 'Klart! Starta med: {0}'; en = 'Done! Start it with: {0}' }
-        starting = @{ sv = 'Startar i ett nytt f\u00f6nster ...'; en = 'Starting in a new window ...' }
-        dlfail   = @{
-            sv = 'Kunde inte h\u00e4mta {0}. Kolla att du har internet och f\u00f6rs\u00f6k igen.'
-            en = 'Could not download {0}. Check your internet connection and try again.'
-        }
-        badzip   = @{
-            sv = 'Den nedladdade filen inneh\u00e5ller inte Subagent Console for Claude ({0} saknas).'
-            en = 'The downloaded file does not contain Subagent Console for Claude ({0} is missing).'
-        }
-        foreign  = @{
-            sv = 'Mappen {0} inneh\u00e5ller n\u00e5got annat \u00e4n Subagent Console for Claude, s\u00e5 jag r\u00f6r den inte.'
-            en = 'The folder {0} holds something other than Subagent Console for Claude, so I leave it alone.'
-        }
-        inuse    = @{
-            sv = 'Kunde inte byta ut {0}. St\u00e4ng f\u00f6nstret d\u00e4r Subagent Console for Claude k\u00f6rs och f\u00f6rs\u00f6k igen.'
-            en = 'Could not replace {0}. Close the window where Subagent Console for Claude is running and try again.'
-        }
-        removed  = @{ sv = 'Subagent Console for Claude \u00e4r borttaget fr\u00e5n {0}.'; en = 'Subagent Console for Claude was removed from {0}.' }
-        notfound = @{ sv = 'Hittar ingen installation i {0}.'; en = 'No installation found in {0}.' }
-    }
-    function Say([string]$Id, [object[]]$FormatArgs = @()) {
-        $template = U $messages[$Id][$uiLang]
-        if ($FormatArgs.Count -gt 0) { return ($template -f $FormatArgs) }
-        return $template
-    }
+
     function Fail([string]$Message, $ErrorRecord = $null) {
         Write-Host ''
         Write-Host $Message -ForegroundColor Red
-        if ($ErrorRecord) { Write-Host ('  ' + $ErrorRecord.Exception.Message) -ForegroundColor DarkGray }
+        if ($ErrorRecord) { Write-Host ('  ' + $ErrorRecord.Exception.GetBaseException().Message) -ForegroundColor DarkGray }
         Write-Host ''
+    }
+    function Fail-InUse([string]$Verb, $ErrorRecord) {
+        Fail ('Could not ' + $Verb + ' ' + $base + '. Close the window where ' + $appTitle + ' is running, and any other window that has the folder open. Then try again.') $ErrorRecord
+    }
+    function Rename-Folder([string]$From, [string]$To) {
+        # All or nothing, also when a program has the folder open. A virus scanner may hold on to
+        # files that were just written, so keep trying for a few seconds.
+        for ($try = 1; ; $try++) {
+            try { [System.IO.Directory]::Move($From, $To); return }
+            catch { if ($try -ge 10) { throw }; Start-Sleep -Milliseconds 400 }
+        }
+    }
+    function Remove-Leftovers([string]$Kinds) {
+        # Folders that an earlier run could not delete, for the same reasons.
+        $pattern = '^' + [regex]::Escape((Split-Path -Leaf $base)) + '\.(' + $Kinds + ')-[0-9a-f]{8}$'
+        foreach ($dir in @(Get-ChildItem -LiteralPath (Split-Path -Parent $base) -Directory -Force -ErrorAction SilentlyContinue)) {
+            if ($dir.Name -match $pattern) { Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+        }
     }
 
     # ---- where things go
@@ -119,21 +92,25 @@
         $shortcutDirs += [System.Environment]::GetFolderPath('Desktop')     # follows a desktop moved to OneDrive
         $shortcutDirs += [System.Environment]::GetFolderPath('Programs')    # Start menu
     }
-    # An existing folder is only ever replaced or removed when it is an earlier copy (or empty).
+    $id = [System.Guid]::NewGuid().ToString('N').Substring(0, 8)
+    $old = $base + '.old-' + $id
     $hasOld = Test-Path -LiteralPath $base
-    if ($hasOld -and -not (Test-Path -LiteralPath $launcher -PathType Leaf) -and @(Get-ChildItem -LiteralPath $base -Force).Count -gt 0) {
-        Fail (Say 'foreign' @($base)); return
+    if ($hasOld -and -not (Test-Path -LiteralPath (Join-Path $base $markerName) -PathType Leaf) -and @(Get-ChildItem -LiteralPath $base -Force).Count -gt 0) {
+        Fail ('The folder ' + $base + ' was not made by this installer, so I leave it alone.'); return
     }
 
     # ---- uninstall
     if ($Uninstall) {
-        if (-not $hasOld) { Write-Host (Say 'notfound' @($base)); return }
-        try { Remove-Item -LiteralPath $base -Recurse -Force }
-        catch { Fail (Say 'inuse' @($base)) $_; return }
+        if ($hasOld) {
+            try { Rename-Folder $base $old }          # first, so that a folder in use stays whole
+            catch { Fail-InUse 'remove' $_; return }
+        }
+        Remove-Leftovers 'old|new'
         foreach ($dir in $shortcutDirs) {
             if ($dir) { Remove-Item -LiteralPath (Join-Path $dir ($appTitle + '.lnk')) -Force -ErrorAction SilentlyContinue }
         }
-        Write-Host (Say 'removed' @($base)) -ForegroundColor Green
+        if ($hasOld) { Write-Host ($appTitle + ' was removed from ' + $base) -ForegroundColor Green }
+        else { Write-Host ('No installation found in ' + $base) }
         return
     }
 
@@ -152,72 +129,76 @@
     } catch { }
 
     # The work folder is next to the install folder: the same drive, so the swap below is two renames.
-    $id = [System.Guid]::NewGuid().ToString('N').Substring(0, 8)
     $work = $base + '.new-' + $id
-    $old = $base + '.old-' + $id
     $zip = Join-Path $work 'download.zip'
     $unpacked = Join-Path $work 'unpacked'
-    [void](New-Item -ItemType Directory -Path $unpacked -Force)
+    [void](New-Item -ItemType Directory -Path $work -Force)
+    $badZip = 'The downloaded file does not contain ' + $appTitle + ' (' + $launcherName + ' is missing).'
     try {
-        Write-Host (Say 'download' @($source))
+        Write-Host ('Downloading ' + $appTitle + ' from ' + $source + ' ...')
         try { Invoke-WebRequest -Uri $source -OutFile $zip -UseBasicParsing }
-        catch { Fail (Say 'dlfail' @($source)) $_; return }
+        catch { Fail ('Could not download ' + $source + '. Check your internet connection and try again.') $_; return }
 
-        Write-Host (Say 'unpack' @($base))
-        try { Expand-Archive -LiteralPath $zip -DestinationPath $unpacked -Force -ErrorAction Stop }
-        catch { Fail (Say 'badzip' @($launcherName)) $_; return }
+        Write-Host ('Unpacking to ' + $base + ' ...')
+        # Not Expand-Archive: that is a script module, and Windows does not allow scripts unless the person has turned them on.
+        try {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)
+        }
+        catch { Fail $badZip $_; return }
         # A GitHub zip has one top folder "<repo>-<ref>"; accept a flat zip too.
         $top = $unpacked
         $children = @(Get-ChildItem -LiteralPath $unpacked -Force)
         if ($children.Count -eq 1 -and $children[0].PSIsContainer) { $top = $children[0].FullName }
         if (-not (Test-Path -LiteralPath (Join-Path $top $launcherName) -PathType Leaf)) {
-            Fail (Say 'badzip' @($launcherName)); return
+            Fail $badZip; return
         }
+
+        [System.IO.File]::WriteAllText((Join-Path $top $markerName),
+            "This folder was made by the installer of $appTitle. It is replaced when you update`r`nand deleted when you uninstall, so keep your own files somewhere else.`r`n")
 
         # ---- swap the new copy in; on any problem the old one goes back
         if ($hasOld) {
-            try { Move-Item -LiteralPath $base -Destination $old }
-            catch { Fail (Say 'inuse' @($base)) $_; return }
+            try { Rename-Folder $base $old }
+            catch { Fail-InUse 'replace' $_; return }
         }
-        try { Move-Item -LiteralPath $top -Destination $base }
+        try { Rename-Folder $top $base }
         catch {
-            if ($hasOld) { Move-Item -LiteralPath $old -Destination $base }
-            Fail (Say 'inuse' @($base)) $_; return
+            $problem = $_
+            if ($hasOld) { Rename-Folder $old $base }
+            Fail ('Could not put the new files in ' + $base + '. A virus scanner may be busy with them. Wait a minute and try again.') $problem; return
         }
-        if ($hasOld) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
+        Remove-Leftovers 'old'
     } finally {
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
 
     # ---- shortcuts (Windows only)
-    $firstShortcut = $null
-    if ($shortcutDirs.Count -gt 0) {
+    $places = @()
+    foreach ($dir in $shortcutDirs) {
+        if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { continue }
         try {
-            $shell = New-Object -ComObject WScript.Shell
-            foreach ($dir in $shortcutDirs) {
-                if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { continue }
-                $lnk = Join-Path $dir ($appTitle + '.lnk')
-                $shortcut = $shell.CreateShortcut($lnk)
-                $shortcut.TargetPath = $starter
-                $shortcut.WorkingDirectory = $base
-                $shortcut.Description = $appTitle
-                $icon = Join-Path $base 'app\icon.ico'
-                if (Test-Path -LiteralPath $icon) { $shortcut.IconLocation = $icon }
-                $shortcut.Save()
-                if (-not $firstShortcut) { $firstShortcut = $lnk }
-            }
+            $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $dir ($appTitle + '.lnk')))
+            $shortcut.TargetPath = $starter
+            $shortcut.WorkingDirectory = $base
+            $shortcut.Description = $appTitle
+            $icon = Join-Path $base 'app\icon.ico'
+            if (Test-Path -LiteralPath $icon) { $shortcut.IconLocation = $icon }
+            $shortcut.Save()
+            if ($dir -eq $shortcutDirs[0]) { $places += 'on the desktop' } else { $places += 'in the Start menu' }
         } catch {
-            Write-Host ('  (shortcut not created: ' + $_.Exception.Message + ')') -ForegroundColor DarkGray
+            # for example "Controlled folder access" in Windows Security, which protects the desktop
+            Write-Host ('  (no shortcut in ' + $dir + ': ' + $_.Exception.GetBaseException().Message + ')') -ForegroundColor DarkGray
         }
     }
 
     Write-Host ''
-    if ($firstShortcut) { Write-Host (Say 'done' @($appTitle)) -ForegroundColor Green }
-    else { Write-Host (Say 'donefile' @($starter)) -ForegroundColor Green }
+    if ($places.Count -gt 0) { Write-Host ('Done! Next time, start it with the shortcut "' + $appTitle + '" ' + ($places -join ' or ') + '.') -ForegroundColor Green }
+    else { Write-Host ('Done! Start it with: ' + $starter) -ForegroundColor Green }
 
     # ---- start
     if (-not $NoStart -and $isWin) {
-        Write-Host (Say 'starting')
+        Write-Host 'Starting in a new window ...'
         Start-Process -FilePath $starter -WorkingDirectory $base
     }
 } @args

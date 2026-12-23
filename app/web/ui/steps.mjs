@@ -3,6 +3,7 @@ import { h } from './dom.mjs';
 import { t, tn, tx, num, has } from './i18n.mjs';
 import { clean, durFine, shortPath, size } from './format.mjs';
 import { countDiff, editsOf, lineDiff } from './diff.mjs';
+import { isShort, looksLikeCommand, readCommand } from './command.mjs';
 
 const KIND = {
   Read: 'Read', NotebookRead: 'Read', ReadMcpResourceTool: 'Read',
@@ -31,9 +32,27 @@ function line(v, max) {
 function host(url) { try { return new URL(url).host.replace(/^www\./, ''); } catch { return line(url, 60); } }
 /** Nearly every command starts by going to a folder: that part says nothing about what it does. */
 function shortCommand(v) { const x = line(v, 400); const y = x.replace(/^(?:cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)\s*(?:&&|;)\s*)+/, ''); return line(y || x, 120); }
-const RE_COMMAND = /^[a-z./~$({"'[-]|&&|\|\||\$\(/;
 const code = (text, title) => h('code', title ? { title } : null, text);
 const words = (name) => line(String(name).replace(/[_-]+/g, ' '), 60);
+
+/** A command in plain words where they can be found, else the command itself. */
+function commandSentence(command, now) {
+  const ns = now ? 'cmdNow.' : 'cmd.';
+  const shell = () => tx(now ? 'toolNow.Bash' : 'tool.Bash', { command: code(shortCommand(command).replace(now ? /…$/ : /$^/, ''), line(command, 400)) });
+  if (isShort(command)) return shell();
+  const k = readCommand(command);
+  if (!k) return shell();
+  if (k.kind === 'read') {
+    const [file, file2] = k.files.map((x) => code(line(x, 60)));
+    const n = k.files.length;
+    return n > 2 ? tx(ns + 'readMore' + (n === 3 ? '_one' : '_other'), { file, file2, n: num(n - 2) }) : n === 2 ? tx(ns + 'read2', { file, file2 }) : n ? tx(ns + 'read', { file }) : [t(ns + 'readPlain')];
+  }
+  const bare = has(ns + k.kind + 'Plain');
+  if (k.file) return tx(ns + k.kind, { file: code(line(k.file, 60)) });
+  if (k.host) return tx(ns + k.kind, { host: line(k.host, 60) });
+  // nothing to name: a few words of the command itself tell one such step from the next
+  return [t(ns + k.kind + (bare ? 'Plain' : '')), now ? null : h('code', { class: 'tool__cmd', title: line(command, 400) }, line(k.text, 120))].filter(Boolean);
+}
 
 /** The sentence of a step, as text and nodes. `now`: present tense, for a step in progress. */
 export function sentence(step, cwd, now) {
@@ -52,11 +71,10 @@ export function sentence(step, cwd, now) {
     case 'Edit': case 'MultiEdit': return tx(ns + 'Edit', { file });
     case 'NotebookEdit': return tx(now ? 'toolNow.Edit' : 'tool.NotebookEdit', { file });
     case 'Bash': case 'PowerShell': {
-      const label = line(i.description);
-      if (label) return [h('span', null, t(ns + 'BashLabel').replace(/…$/, '')), h('span', { class: 'tool__desc' }, label)];
-      const said = shortCommand(i.command);
-      const command = code(now ? said.replace(/…$/, '') : said, line(i.command, 400)); // the sentence has its own dots
-      return i.run_in_background && !now ? tx('tool.BashBackground', { command }) : tx(ns + 'Bash', { command });
+      const label = line(i.description); // the agent's own words for it
+      if (label) return [h('span', { title: line(i.command, 400) }, label)];
+      if (i.run_in_background && !now) return tx('tool.BashBackground', { command: code(shortCommand(i.command), line(i.command, 400)) });
+      return commandSentence(str(i.command), now);
     }
     case 'Grep': return path && !now ? tx('tool.GrepIn', { pattern: line(i.pattern, 80), path: code(shortPath(path, cwd), clean(path)) }) : tx(ns + 'Grep', { pattern: line(i.pattern, 80) });
     case 'Glob': return tx(ns + 'Glob', { pattern: code(line(i.pattern, 80)) });
@@ -94,7 +112,7 @@ export function activitySentence(activity, cwd) {
   if (tool === 'Bash' || tool === 'PowerShell') {
     if (!sum) return [t('toolNow.BashLabel')];
     // the summary is what the agent called the command, or else the command itself
-    return RE_COMMAND.test(sum) ? tx('toolNow.Bash', { command: shortCommand(sum).replace(/…$/, '') }).map(String) : [line(sum, 160)];
+    return looksLikeCommand(sum) ? commandSentence(sum, true).map((x) => (typeof x === 'string' ? x : x.textContent)) : [line(sum, 160)];
   }
   if (/^(Read|Write|Edit|MultiEdit|NotebookEdit)$/.test(tool)) input.file_path = sum;
   else if (tool === 'Grep' || tool === 'Glob') input.pattern = sum;
@@ -141,7 +159,7 @@ export function resultLabel(step, agent) {
     }
     case 'Write': return tn('block.lines', countLines(str(step.input.content)));
     case 'Agent': case 'Task':
-      if (agent && agent.word) return agent.word;
+      if (agent) return agent.word;
       return r.agent && r.agent.durationMs ? t('block.doneIn', { duration: durFine(r.agent.durationMs) }) : '';
     default:
       return took !== null && took >= 50 ? durFine(took) : '';

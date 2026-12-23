@@ -8,7 +8,7 @@
 # invented transcripts in a temp folder. Keep it compatible with 5.1 and pure ASCII.
 param(
     [string]$Shell = 'powershell',     # the PowerShell program to start the scripts with
-    [int]$Port = 47900                 # first of six ports
+    [int]$Port = 47900                 # first of seven ports
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -95,12 +95,17 @@ $line = '{"type":"user","message":{"content":"R' + [char]0xE4 + 'kna sm' + [char
 $agentFile = Join-Path $subagents 'agent-a0123456789abcde1.jsonl'
 [System.IO.File]::WriteAllText($agentFile, $line + $line, $utf8)
 [System.IO.File]::WriteAllText((Join-Path $subagents 'agent-a0123456789abcde1.meta.json'), '{"description":"demo","finished":false}', $utf8)
+$scripts = Join-Path (Join-Path (Join-Path $projectDir $session) 'workflows') 'scripts'
+[void](New-Item -ItemType Directory -Path $scripts -Force)
+[System.IO.File]::WriteAllText((Join-Path $scripts 'check-wf_1.js'), 'phase("one")', $utf8)
+[System.IO.File]::WriteAllText((Join-Path $projectDir 'other.js'), 'secret', $utf8)
 $agentRel = 'C--Users-Test-demo/' + $session + '/subagents/agent-a0123456789abcde1.jsonl'
 $savedConfigDir = $env:CLAUDE_CONFIG_DIR
 $env:CLAUDE_CONFIG_DIR = $claudeDir
 
 try {
     Write-Host ('PowerShell under test: ' + $Shell + '   (this runner: ' + $PSVersionTable.PSVersion + ')')
+    if ($env:CI) { Check 'Node.js is there, so nothing below is skipped' ([bool]$node) }
 
     # ---- 1. the files themselves
     foreach ($name in @('subagent-console.ps1', 'subagent-console-mini.ps1', 'install.ps1', 'Start-Subagent-Console.cmd')) {
@@ -135,7 +140,8 @@ try {
         Check 'sessions lists the session with 1 agent' ((Get-Http ($base + '/api/raw/sessions?root=0&project=C--Users-Test-demo')).Text -match '"agents":1')
         foreach ($query in @('', '&project=C--Users-Test-demo', ('&project=C--Users-Test-demo&session=' + $session))) {
             $tree = (Get-Http ($base + '/api/raw/tree?root=0' + $query)).Text
-            Check ('tree lists the three files ' + $query) ([regex]::Matches($tree, '"path"').Count -eq 3 -and $tree.Contains('"' + $agentRel + '"')) $tree
+            $expected = 4 + [int](-not $query.Contains('session'))          # other.js is outside the session folder
+            Check ('tree lists the files ' + $query) ([regex]::Matches($tree, '"path"').Count -eq $expected -and $tree.Contains('"' + $agentRel + '"')) $tree
         }
         $readUrl = $base + '/api/raw/read?root=0&path=' + [System.Uri]::EscapeDataString($agentRel)
         $disk = [System.IO.File]::ReadAllBytes($agentFile)
@@ -156,6 +162,9 @@ try {
 
         Check 'path traversal is refused' ((Get-Http ($base + '/api/raw/read?root=0&path=..%2F..%2Fsecret.json')).Status -eq 400)
         Check 'other file types are refused' ((Get-Http ($base + '/api/raw/read?root=0&path=C--Users-Test-demo%2Fx.exe')).Status -eq 403)
+        $scriptUrl = $base + '/api/raw/read?root=0&path=C--Users-Test-demo%2F'
+        Check 'a workflow script can be read' ((Get-Http ($scriptUrl + $session + '%2Fworkflows%2Fscripts%2Fcheck-wf_1.js')).Text -eq 'phase("one")')
+        Check 'other scripts are refused' ((Get-Http ($scriptUrl + 'other.js')).Status -eq 403)
         Check 'files outside web and core are not served' ((Get-RawStatus $Port "Host: 127.0.0.1:$Port" '/core/%2e%2e/cli.mjs') -eq '404')
         Check 'a foreign Host header is refused (DNS rebinding)' ((Get-RawStatus $Port 'Host: evil.example') -eq '403')
         Check 'a cross-site request is refused' ((Get-RawStatus $Port "Host: 127.0.0.1:$Port`r`nSec-Fetch-Site: cross-site") -eq '403')
@@ -186,18 +195,26 @@ try {
     # ---- 4. -EnableThinking changes one setting, after a yes, and keeps a copy
     $settings = Join-Path $claudeDir 'settings.json'
     $old = "{`r`n  ""model"": ""opus"",`r`n  ""note"": ""r" + [char]0xE4 + "ksm" + [char]0xF6 + "rg" + [char]0xE5 + "s""`r`n}`r`n"
-    foreach ($case in @(@('N', $old), @('J', $old.Replace('  "model"', "  ""showThinkingSummaries"": true,`r`n  ""model""")))) {
+    foreach ($case in @(@('N', $old), @('Y', $old.Replace('  "model"', "  ""showThinkingSummaries"": true,`r`n  ""model""")))) {
         [System.IO.File]::WriteAllText($settings, $old, $utf8)
         $answer = Join-Path $work 'answer.txt'
         [System.IO.File]::WriteAllText($answer, $case[0] + "`r`n")
         $p = Start-Script $launcher @('-EnableThinking', '-ClaudeDir', ('"' + $claudeDir + '"')) ('thinking-' + $case[0]) $answer
         $done = $p.WaitForExit(30000)
         $copies = @(Get-ChildItem -LiteralPath $claudeDir -Filter 'settings.json.backup-*').Count
-        Check ('-EnableThinking answered ' + $case[0]) ($done -and $p.ExitCode -eq 0 -and [System.IO.File]::ReadAllText($settings) -ceq $case[1] -and $copies -eq [int]($case[0] -eq 'J')) ([System.IO.File]::ReadAllText($settings))
+        Check ('-EnableThinking answered ' + $case[0]) ($done -and $p.ExitCode -eq 0 -and [System.IO.File]::ReadAllText($settings) -ceq $case[1] -and $copies -eq [int]($case[0] -eq 'Y')) ([System.IO.File]::ReadAllText($settings))
     }
+
+    # A relative folder is the one the person sees in the prompt, not one that starts from where the program started.
+    $bypass = @()
+    if ($isWin) { $bypass = @('-ExecutionPolicy', 'Bypass') }
+    $command = "Set-Location -LiteralPath '$work'; & '$launcher' -EnableThinking -ClaudeDir .claude"
+    $text = (& $Shell -NoLogo -NoProfile @bypass -Command $command | Out-String)
+    Check '-EnableThinking with a relative folder' ($text -match 'already on' -and $text.Contains('settings.json')) $text
 
     # ---- 5. installer, with a zip like the one GitHub makes, served from this computer
     if ($node) {
+        # (GitHub's own zip has the same shape: one top folder)
         $web = Join-Path $work 'serve'
         $top = Join-Path $web 'subagent-console-main'
         [void](New-Item -ItemType Directory -Path $top -Force)
@@ -211,8 +228,9 @@ try {
         $target = Join-Path $work 'installed here'
         $noShortcut = ' -NoShortcut'
         if ($isWin -and $env:CI) { $noShortcut = '' }          # real shortcuts only on a throw-away machine
-        $oneLiner = "& ([scriptblock]::Create((irm $from/install.ps1))) -ZipUrl '$from/good.zip' -InstallDir '$target' -NoStart -Lang en"
+        $oneLiner = "& ([scriptblock]::Create((irm $from/install.ps1))) -ZipUrl '$from/good.zip' -InstallDir '$target' -NoStart"
         $run = @('-NoLogo', '-NoProfile', '-Command')
+        if ($isWin) { $run = @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Restricted', '-Command') }     # what a new Windows computer has
         # The line people paste. The "zip" is no zip here: that shows the message without starting anything.
         $text = (& $Shell ($run + "`$env:SUBAGENT_CONSOLE_ZIP_URL='$from/bad'; `$env:SUBAGENT_CONSOLE_INSTALL_DIR='$target'; irm $from/install.ps1 | iex; 'window still open'") | Out-String)
         Check 'irm | iex: a broken download is explained, nothing is installed' ($text -match '\(subagent-console\.ps1 ' -and $text -match 'window still open' -and -not (Test-Path -LiteralPath $target)) $text
@@ -220,14 +238,30 @@ try {
         [System.IO.File]::WriteAllText((Join-Path $target 'mine.txt'), 'keep')
         $text = (& $Shell ($run + ($oneLiner + $noShortcut)) | Out-String)
         Check 'installer leaves a folder with other files alone' ((Test-Path -LiteralPath (Join-Path $target 'mine.txt')) -and $text -match 'leave it alone') $text
+        # Somebody's own copy, for example a git clone, was not made by the installer either.
+        [System.IO.File]::WriteAllText((Join-Path $target 'subagent-console.ps1'), '# mine')
+        foreach ($option in @('', ' -Uninstall')) {
+            $text = (& $Shell ($run + ($oneLiner + $noShortcut + $option)) | Out-String)
+            Check ('installer' + $option + ' leaves a copy it did not make alone') ((Test-Path -LiteralPath (Join-Path $target 'mine.txt')) -and $text -match 'leave it alone') $text
+        }
         Remove-Item -LiteralPath $target -Recurse
         $text = (& $Shell ($run + ($oneLiner + $noShortcut)) | Out-String)
         Check 'installer downloads and unpacks' ((Test-Path -LiteralPath (Join-Path $target 'app')) -and $text -match 'Done!') $text
         [System.IO.File]::WriteAllText((Join-Path $target 'OLD.txt'), 'old')
         $text = (& $Shell ($run + ($oneLiner + $noShortcut)) | Out-String)
         Check 'running it again replaces the old copy' (-not (Test-Path -LiteralPath (Join-Path $target 'OLD.txt')) -and (Test-Path -LiteralPath (Join-Path $target 'app')) -and @(Get-ChildItem -LiteralPath $work -Filter 'installed here*').Count -eq 1) $text
-        $p = Start-Script (Join-Path $target 'subagent-console.ps1') @('-Port', ($Port + 5), '-NoOpen', '-Mini') 'installed'
+        if ($isWin) {
+            # the way the installer and the shortcuts start it
+            $p = Start-Process -FilePath (Join-Path $target 'Start-Subagent-Console.cmd') -ArgumentList @('-Port', ($Port + 5), '-NoOpen', '-Mini') -PassThru
+            $script:Started += $p
+        } else { $p = Start-Script (Join-Path $target 'subagent-console.ps1') @('-Port', ($Port + 5), '-NoOpen', '-Mini') 'installed' }
         Check 'the installed copy starts' ([bool](Wait-Health ($Port + 5)))
+        if ($isWin) {
+            foreach ($option in @('', ' -Uninstall')) {
+                $text = (& $Shell ($run + ($oneLiner + $noShortcut + $option)) | Out-String)
+                Check ('installer' + $option + ' while it runs: explained, and the copy stays whole') ($text -match 'Close the window' -and (Test-Path -LiteralPath (Join-Path $target 'app\web\index.html')) -and (Get-Http ('http://127.0.0.1:' + ($Port + 5) + '/')).Status -eq 200) $text
+            }
+        }
         Stop-Tree $p
         $shortcuts = @()
         if (-not $noShortcut) {
@@ -243,7 +277,7 @@ try {
             Check ('shortcut ' + $lnk) ($goes -like '*installed here\Start-Subagent-Console.cmd') $goes
         }
         $text = (& $Shell ($run + ($oneLiner + $noShortcut + ' -Uninstall')) | Out-String)
-        Check '-Uninstall removes everything' (-not (Test-Path -LiteralPath $target) -and @($shortcuts | Where-Object { Test-Path -LiteralPath $_ }).Count -eq 0) $text
+        Check '-Uninstall removes everything' (@(Get-ChildItem -LiteralPath $work -Filter 'installed here*').Count -eq 0 -and @($shortcuts | Where-Object { Test-Path -LiteralPath $_ }).Count -eq 0) $text
         Stop-Tree $server
     }
 } finally {

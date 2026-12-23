@@ -1,8 +1,8 @@
 // The right-hand column: plain facts, how full the agent's head is over time, and which tools it used.
 import { h, s, icon, st } from './dom.mjs';
 import { t, tn, num } from './i18n.mjs';
-import { clean, compact, dur, full, hm, hms, lastFolder, modelName, when } from './format.mjs';
-import { S, agentById, cwd, dirty, now, prefs, session } from './store.mjs';
+import { clean, compact, dur, full, hm, hms, modelName, when } from './format.mjs';
+import { S, agentById, dirty, now, prefs, session } from './store.mjs';
 import { elapsedMs, isActive, longWordOf, markOf } from './status.mjs';
 import { kindOf } from './steps.mjs';
 import { failed } from './compose.mjs';
@@ -25,22 +25,23 @@ export function factRows(a, o, actions) {
   const rows = [];
   const add = (k, v, title) => { if (v !== null && v !== undefined && v !== '') rows.push(h('div', { class: 'kv__row' }, h('dt', title ? { title } : null, k), h('dd', null, v))); };
   add(t('facts.status'), [st(mark), longWordOf(a)]);
-  if (a.startedAt) add(t('facts.started'), h('span', { title: full(a.startedAt) }, when(a.startedAt, now())));
-  if (a.endedAt && a.kind !== 'main') add(t(mark === 'completed' ? 'facts.ended' : 'facts.stopped'), h('span', { title: full(a.endedAt) }, when(a.endedAt, now())));
+  if (a.startedAt) add(t('facts.started'), h('span', { title: full(a.startedAt) }, when(a.startedAt, now(), true)));
+  if (a.endedAt && a.kind !== 'main') add(t('facts.ended'), h('span', { title: full(a.endedAt) }, when(a.endedAt, now(), true)));
   const ms = elapsedMs(a);
   if (ms !== null && a.kind !== 'main') add(t(active ? 'facts.durationRunning' : 'facts.duration'), h('span', { class: 'js-elapsed' }, dur(ms)));
+  const go = (id, name) => h('button', { class: 'linkbtn', type: 'button', on: { click: () => actions.go(id) } }, name);
   const run = a.workflow && ((session() && session().workflows) || []).find((w) => w.runId === a.workflow.runId);
+  const top = session() && session().main;
   if (run && run.name) add(t('facts.startedBy'), t('roster.flowGroup', { name: clean(run.name).replace(/[-_]+/g, ' ') }));
-  else if (a.kind !== 'main') add(t('facts.startedBy'), parent ? h('button', { class: 'linkbtn', type: 'button', on: { click: () => actions.go(parent.id) } }, clean(parent.description)) : t('conversation.main'));
+  else if (a.kind !== 'main') add(t('facts.startedBy'), parent ? go(parent.id, clean(parent.description)) : top ? go(top.id, t('conversation.main')) : t('conversation.main'));
   if (a.type && a.kind !== 'main') add(t('facts.type'), clean(a.type));
-  if (a.model) add(t('facts.model'), h('span', { title: a.model }, modelName(a.model)), t('tooltip.model'));
+  if (a.model) add(t('facts.model'), h('code', { title: modelName(a.model) }, a.model), t('tooltip.model'));
   if (a.kind !== 'main' && a.background) add(t('facts.background'), t('app.yes'), t('tooltip.background'));
-  if (steps) add(t('facts.steps'), num(steps));
-  if (bad) add(t('facts.errors'), num(bad));
+  if (steps) add(t('facts.steps'), tn('facts.usedValue', steps));
+  if (bad) add(t('facts.errors'), [num(bad), ' ', h('button', { class: 'linkbtn', type: 'button', 'aria-pressed': S.only === 'errors', on: { click: () => actions.failed() } }, t(S.only === 'errors' ? 'agent.showEverything' : 'facts.errorsShow'))]);
   if (thinks.length && thought) add(t('facts.thinking'), tn('facts.thinkingValue', thinks.length, { duration: dur(thought) }));
   const tokens = a.tokens && a.tokens.context;
   if (tokens) add([t('facts.tokens'), h('span', { class: 'help', title: t('tooltip.tokens') }, icon('info'))], num(tokens));
-  if (cwd()) add(t('facts.folder'), h('span', { title: cwd() }, lastFolder(cwd())));
   return h('dl', { class: 'kv' }, rows);
 }
 
@@ -58,7 +59,7 @@ function samples(o) {
     seen.set(id, out.length);
     out.push([e.ts, v]);
   }
-  return out;
+  return out.sort((a, b) => a[0] - b[0]); // rows of a log are not always written in time order
 }
 function thin(list, max) {
   if (list.length <= max) return list;
@@ -140,7 +141,7 @@ export function drawFacts() {
   const o = S.open;
   const ready = Boolean(a && o && o.state === 'ready');
   if (ready && !o.items) compose(o);
-  const stamp = !a ? 'none' : [a.id, a.rev, a.status, markOf(a), document.documentElement.lang, S.table, S.noteClosed, ready ? o.items.length + ':' + Boolean(o.prev) + ':' + Boolean(o.report) : 'wait', session() && session().id].join();
+  const stamp = !a ? 'none' : [a.id, a.rev, a.status, markOf(a), S.only, S.table, S.noteClosed, ready ? o.items.length + ':' + Boolean(o.prev) + ':' + Boolean(o.report) : 'wait', session() && session().id].join();
   if (stamp === lastStamp) return;
   lastStamp = stamp;
   if (!a) { root.replaceChildren(h('h2', null, t('facts.title'))); return; }

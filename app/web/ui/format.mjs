@@ -1,5 +1,5 @@
 // Numbers, times and text made readable. Pure functions.
-import { t, tn, num, locale } from './i18n.mjs';
+import { t, tn, num, LOCALE } from './i18n.mjs';
 
 const MIN = 60000;
 const HOUR = 3600000;
@@ -21,10 +21,10 @@ export function dur(ms) {
   if (sec < 3600) return sec % 60 === 0 ? t('time.minutesOnly', { m: sec / 60 }) : t('time.minutes', { m: Math.floor(sec / 60), s: sec % 60 });
   return t('time.hours', { h: num(Math.floor(sec / 3600)), m: Math.floor((sec % 3600) / 60) });
 }
-/** Short durations keep one decimal: 0,3 s. */
+/** Short durations keep one decimal: 0.3 s. */
 export function durFine(ms) {
   if (ms >= 9950) return dur(ms);
-  return new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(Math.max(0.1, ms / 1000)) + '\u00a0s';
+  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }).format(Math.max(0.1, ms / 1000)) + '\u00a0s';
 }
 /** Rounded for "quiet for": whole minutes are enough. */
 export function durCoarse(ms) {
@@ -42,22 +42,22 @@ function dayDiff(ts, now) {
   const a = new Date(ts); const b = new Date(now);
   return Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / DAY);
 }
-/** "14:02", "igår 14:02", "3 dec. 14:02" */
-export function when(ts, now) {
+/** "14:02", "yesterday 14:02", "3 Dec 14:02"; exact: with seconds for today */
+export function when(ts, now, exact) {
   if (!ts) return '';
   const d = dayDiff(ts, now || Date.now());
-  if (d === 0) return hm(ts);
-  if (d === 1 || d === -1) return new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(-d, 'day') + ' ' + hm(ts);
+  if (d === 0) return exact ? hms(ts) : hm(ts);
+  if (d === 1 || d === -1) return new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' }).format(-d, 'day') + ' ' + hm(ts);
   const far = d > 300 || d < -300;
-  return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', ...(far ? { year: 'numeric' } : {}) }).format(ts) + ' ' + hm(ts);
+  return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', ...(far ? { year: 'numeric' } : {}) }).format(ts) + ' ' + hm(ts);
 }
 export function full(ts) {
-  return t('tooltip.timestamp', { date: new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(ts), time: hms(ts) });
+  return t('tooltip.timestamp', { date: new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }).format(ts), time: hms(ts) });
 }
 
-export function compact(n) { return new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: n < 10000 ? 1 : 0 }).format(n); }
+export function compact(n) { return new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: n < 10000 ? 1 : 0 }).format(n); }
 export function size(bytes) {
-  if (bytes >= 1e6) return t('units.mb', { n: new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(bytes / 1e6) });
+  if (bytes >= 1e6) return t('units.mb', { n: new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }).format(bytes / 1e6) });
   return t('units.kb', { n: num(Math.max(1, Math.round(bytes / 1000))) });
 }
 

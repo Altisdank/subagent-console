@@ -96,9 +96,9 @@ test('saved copy: a complete session, every agent with the events the server giv
   assert.ok(got.some((e) => e.kind === 'report' && e.text.startsWith(M.agents.report.report.slice(0, 40))));
   assert.equal(listed.counts.agents, listed.agents.length);
   // the folder the session ran in, not the mangled name Claude Code gives its log folder
-  assert.equal(data.tree.projects[0].label, '~/kaffelager');
+  assert.equal(data.tree.projects[0].label, '~/coffee-stock');
   const plain = dataOf((await exportSnapshot(open(fx.projects, false), { session: SID, agents: [M.agents.report.agentId] })).html);
-  assert.equal(plain.tree.projects[0].label, '/home/demo/kaffelager', 'also when only some agents are saved');
+  assert.equal(plain.tree.projects[0].label, '/home/demo/coffee-stock', 'also when only some agents are saved');
 });
 
 test('saved copy: no private values, no injected context, no U+FFFD, no raw markup', async () => {
@@ -122,6 +122,57 @@ test('saved copy: masks keys, e-mail and the name in home folders; --no-redact k
   assert.ok(masked.includes('~\\\\\\\\hemligt') || masked.includes('~\\\\hemligt'), 'the rest of the path is still readable');
   const raw = (await exportSnapshot(open(fx.projects, false), { session: SID, redact: false })).html;
   assert.ok(raw.includes('anna.berg@mail.example') && raw.includes('Anna Berg'));
+});
+
+test('saved copy: masks the many shapes of keys, names and account ids, and leaves ordinary code alone', async () => {
+  const dir = tempDir();
+  const sid = 'dddddddd-0000-4000-8000-000000000003';
+  const project = path.join(dir, 'C--Users-Anna-Berg-shop');
+  fs.mkdirSync(project);
+  const K = 'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5'; // no real key: put together here, so that no scanner takes it for one
+  const org = '5a6b7c8d-1111-4222-8333-444455556666';
+  const secrets = [
+    ...['sk_live', 'whsec', 'npm', 'hf', 'gsk', 'ntn', 'lin_api', 'shpat'].map((x) => x + '_' + K), 'glpat-' + K, 'GOCSPX-' + K, 'xapp-1-' + K, 'ya29.' + K, 'SG.' + K + '.' + K, '1234567890:AA' + K,
+    '-----BEGIN PGP PRIVATE KEY BLOCK-----\n' + K + '\n-----END PGP PRIVATE KEY BLOCK-----', 'https://hooks.slack.com/services/T0/B0/' + K,
+    'authorization: bearer ' + K, 'Authorization: token ' + K, 'Set-Cookie: sid=' + K + '; Path=/', 'AccountKey=' + K + '==;Endpoint', 'https://files.example/a?sv=1&sig=' + K,
+    `{\\"api_key\\":\\"${K}\\"}`, `DB_PASSWORD="two words ${K}"`, `password: 'a;b,${K}'`, 'mysql --password ' + K, 'curl -u someone:' + K, 'the password is ' + K, 'pwd=' + K,
+  ];
+  const personal = ['/c/Users/Anna Berg/a', '/mnt/c/Users/Anna/a', 'c:\\users\\anna\\a', 'file:///c%3A/Users/Anna/a', '\\\\wsl$\\Ubuntu\\home\\anna\\a', '"C:\\\\\\\\Users\\\\\\\\Anna\\\\\\\\a"', '/var/home/anna/a',
+    '~/.claude/projects/C--Users-Anna-Berg-shop/x.jsonl', 'USERNAME=Anna', 'anna%40mail.example', `CLAUDE_CODE_ORGANIZATION_UUID=${org}`, `ls synced/${org}_${org}`, `plain ${org} plain`];
+  const code = ["fetch(u, { credentials: 'same-origin' })", 'date -u +%H:%M:%S', 'tool --password <password>', 'npm_config_user_agent npm_package_json', 'docker run -u 1000:1000 x', 'pass={p.group(1)}', 'left-pad@1.x.y', 'https://site.example/home/welcome', 'tokens: 1234567', 'ls /home /etc'];
+  let n = 0;
+  const row = (o) => JSON.stringify({ parentUuid: null, isSidechain: false, sessionId: sid, cwd: 'C:\\Users\\Anna Berg\\shop', uuid: 'u' + ++n, timestamp: new Date(1.75e12 + n * 1000).toISOString(), ...o }) + '\n';
+  const user = (content) => row({ type: 'user', message: { role: 'user', content } });
+  fs.writeFileSync(path.join(project, sid + '.jsonl'), row({ type: 'attachment', attachment: { type: 'credential_org', organizationUuid: org, accountUuid: org } }) + [...secrets, ...personal, ...code].map(user).join(''));
+  const { html } = await exportSnapshot(open(dir), { session: sid });
+  const data = dataOf(html);
+  const texts = data.events[sid + '.main'].map((e) => e.text);
+  assert.equal(texts.length, secrets.length + personal.length + code.length);
+  assert.deepEqual(texts.slice(0, secrets.length).filter((t) => t.includes(K.slice(0, 12))), []);
+  assert.deepEqual(texts.slice(secrets.length, -code.length).filter((t) => /anna|berg|5a6b7c8d/i.test(t)), []);
+  assert.deepEqual(texts.slice(-code.length), code);
+  assert.ok(!/anna|berg|5a6b7c8d/i.test(JSON.stringify(data)), 'nor in a title, a label or a folder name');
+});
+
+test('saved copy: text that is all dots or percent signs does not hold up the export', async () => {
+  const dir = tempDir();
+  const sid = 'dddddddd-0000-4000-8000-000000000004';
+  fs.mkdirSync(path.join(dir, '-work-slow'));
+  const row = (content, i) => JSON.stringify({ parentUuid: null, isSidechain: false, sessionId: sid, type: 'user', message: { role: 'user', content }, uuid: 'u' + i, timestamp: new Date(1.75e12 + i * 1000).toISOString() }) + '\n';
+  fs.writeFileSync(path.join(dir, '-work-slow', sid + '.jsonl'), Array.from({ length: 24 }, (_, i) => row(['a.', '%2F', 'x@a.', '-home-'][i % 4].repeat(12_000), i)).join(''));
+  const t0 = performance.now();
+  await exportSnapshot(open(dir), { session: sid });
+  assert.ok(performance.now() - t0 < 4000, `took ${Math.round(performance.now() - t0)} ms`);
+});
+
+test('saved copy: an agent that only mentions an injected tag keeps its words; cut text says so', async () => {
+  const mention = 'The `<system-reminder>` tag is stripped. The rest of the finding stands.';
+  fx.live.append('running', [say(mention), tool('Bash', { command: 'head -c 300 log' }, 'first line\n<system-reminder>PLANTED-CUT-REMINDER and no end')]);
+  const data = dataOf((await exportSnapshot(open(fx.projects), { session: SID })).html);
+  const events = data.events[M.agents.running.id];
+  assert.ok(events.some((e) => e.text === mention));
+  assert.ok(events.some((e) => e.text === 'first line\n[The rest is left out: context added by Claude Code]'));
+  assert.ok(!JSON.stringify(data).includes('PLANTED-CUT-REMINDER'));
 });
 
 test('saved copy: only the chosen agents', async () => {
@@ -202,8 +253,8 @@ test('saved copy: fitting a size limit shortens results, then inputs, then drops
 test('saved copy: maxBytes holds for the whole file and the copy says what is missing', async () => {
   const out = tempDir();
   const big = generate({ out, sets: ['core'] });
-  const line = 'Påhittad rad med å, ä, ö och "citat" < & >\n';
-  for (let i = 0; i < 40; i++) big.live.append('running', [tool('Bash', { command: 'echo ' + i, description: 'Kör nummer ' + i }, line.repeat(300))]);
+  const line = 'Invented line with å, ä, ö and "quotes" < & >\n';
+  for (let i = 0; i < 40; i++) big.live.append('running', [tool('Bash', { command: 'echo ' + i, description: 'Run number ' + i }, line.repeat(300))]);
   const file = path.join(out, 'copy.html');
   const free = await exportSnapshot(open(big.projects), { session: SID });
   const maxBytes = Math.round(free.bytes * 0.7);

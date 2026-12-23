@@ -10,7 +10,6 @@ import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { browserCommand, canOpenBrowser } from '../app/server/open-browser.mjs';
-import { detectLang, TEXT } from '../app/server/text.mjs';
 import { candidateRoots, resolveRoots, looksLikeProjectsDir } from '../app/server/roots.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -49,7 +48,7 @@ function start(args, extra = {}) {
 const getJson = (port, p) => new Promise((resolve, reject) => { http.get({ host: '127.0.0.1', port, path: p, agent: false }, (res) => { let b = ''; res.on('data', (d) => { b += d; }); res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(b || 'null') })); }).on('error', reject); });
 
 test('argument errors exit with code 2 and print usage; --help and --version exit 0', () => {
-  for (const args of [['--port', 'abc'], ['--port', '70000'], ['--lang', 'de'], ['--nope'], ['--root', '/definitely/not/here'], ['--session', '../../x'], ['--allow-host', 'a/b'], ['--allow-host', 'x y'], ['--port', '-1'], ['stray']]) {
+  for (const args of [['--port', 'abc'], ['--port', '70000'], ['--lang', 'en'], ['--nope'], ['--root', '/definitely/not/here'], ['--root', BIN], ['--session', '../../x'], ['--allow-host', 'a/b'], ['--allow-host', 'x y'], ['--port', '-1'], ['stray']]) {
     const r = run(args);
     assert.equal(r.status, 2, args.join(' '));
     assert.match(r.stderr, /Usage: subagent-console/);
@@ -65,7 +64,7 @@ test('port taken by something else -> next free port; SIGINT ends cleanly even w
   const base = fixtureRoot();
   const blocker = net.createServer();
   await new Promise((r) => blocker.listen(47480, '127.0.0.1', r));
-  const s = start(['--port', '47480', '--no-open', '--root', base, '--lang', 'en']);
+  const s = start(['--port', '47480', '--no-open', '--root', base]);
   try {
     const { port } = await s.ready;
     assert.ok(port > 47480 && port <= 47500, 'fell back to ' + port);
@@ -90,7 +89,7 @@ test('second start on the same port finds the first one and exits 0 without star
   const first = start(['--port', '47490', '--no-open', '--root', base]);
   try {
     const { port } = await first.ready;
-    const second = spawnSync(process.execPath, [BIN, '--port', String(port), '--no-open', '--root', base, '--lang', 'en'], { env, encoding: 'utf8' });
+    const second = spawnSync(process.execPath, [BIN, '--port', String(port), '--no-open', '--root', base], { env, encoding: 'utf8' });
     assert.equal(second.status, 0);
     assert.match(second.stdout, /already running/);
     assert.equal(run(['--port', String(port), '--no-open', '--root', base]).stdout.includes('already running'), true);
@@ -113,16 +112,16 @@ test('something else, or another API version, answers on the port: start our own
   }
 });
 
-test('--no-watch, --allow-host, --lang and the text in the window', async () => {
+test('--no-watch, --allow-host and the text in the window', async () => {
   const base = fixtureRoot();
-  const s = start(['--port', '47498', '--no-open', '--root', base, '--no-watch', '--lang', 'sv']);
+  const s = start(['--port', '47498', '--no-open', '--root', base, '--no-watch'], { LC_ALL: 'sv_SE.UTF-8' });
   try {
     const { port } = await s.ready;
     const h = (await getJson(port, '/api/health')).json;
-    assert.deepEqual([h.watch.mode, h.watch.watchers, h.lang, h.mode, h.auth], ['poll', 0, 'sv', 'full', 'none']);
+    assert.deepEqual([h.watch.mode, h.watch.watchers, h.lang, h.mode, h.auth], ['poll', 0, undefined, 'full', 'none']);
     assert.match(s.out(), /Subagent Console for Claude \d/);
-    assert.match(s.out(), /Öppna: http/);
-    assert.match(await getPage(port), /<html[^>]* lang="sv"/);
+    assert.match(s.out(), /Open: http/, 'English, whatever language the computer has');
+    assert.match(await getPage(port), /<html[^>]* lang="en"/);
   } finally { s.child.kill('SIGTERM'); await s.exited; }
   const t = start(['--port', '47499', '--no-open', '--root', base, '--allow-host', 'console.example']);
   try {
@@ -134,42 +133,13 @@ test('--no-watch, --allow-host, --lang and the text in the window', async () => 
 
 const getPage = (port) => new Promise((resolve, reject) => { http.get({ host: '127.0.0.1', port, path: '/', agent: false }, (res) => { let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => resolve(res.statusCode === 200 ? t : 'status ' + res.statusCode)); }).on('error', reject); });
 
-test('the page is Swedish until --lang says otherwise, whatever language the computer has', async () => {
-  const base = fixtureRoot();
-  for (const [args, inPage] of [[[], 'sv'], [['--lang', 'en'], 'en']]) {
-    const s = start(['--port', '47497', '--no-open', '--root', base, ...args], { LC_ALL: 'en_US.UTF-8' });
-    try {
-      const { port } = await s.ready;
-      assert.match(s.out(), /Open: http/, 'the window follows the computer');
-      assert.equal(/<html[^>]* lang="(\w+)"/.exec(await getPage(port))[1], inPage);
-      assert.equal((await getJson(port, '/api/health')).json.lang, inPage);
-    } finally { s.child.kill('SIGTERM'); await s.exited; }
-    const file = path.join(base, 'page.html');
-    assert.equal(run(['--root', base, '--export', file, ...args], { LC_ALL: 'en_US.UTF-8' }).status, 0);
-    assert.equal(/<html[^>]* lang="(\w+)"/.exec(fs.readFileSync(file, 'utf8'))[1], inPage);
-  }
-});
-
-test('language of the computer', () => {
-  const L = (env, platform, locale) => detectLang({ env, platform, locale });
-  assert.equal(L({ LANG: 'sv_SE.UTF-8' }, 'linux', 'en-US'), 'sv');
-  assert.equal(L({ LANG: 'sv_SE.UTF-8', LC_ALL: 'en_US.UTF-8' }, 'linux', 'sv-SE'), 'en');
-  assert.equal(L({ LANG: 'C.UTF-8' }, 'linux', 'sv-SE'), 'sv');
-  assert.equal(L({}, 'darwin', 'sv-SE'), 'sv');
-  assert.equal(L({ LANG: 'en_US.UTF-8' }, 'win32', 'sv-SE'), 'sv', 'Git Bash says English on a Swedish Windows');
-  assert.equal(L({}, 'win32', 'de-DE'), 'en');
-  assert.deepEqual(Object.keys(TEXT.sv), Object.keys(TEXT.en));
-  assert.match(run(['--help'], { LC_ALL: 'sv_SE.UTF-8' }).stdout, /Användning: subagent-console/);
-  assert.match(run(['--help', '--lang', 'en'], { LC_ALL: 'sv_SE.UTF-8' }).stdout, /4477/);
-  assert.match(run(['--port', 'x', '--lang', 'sv']).stderr, /^--port ska vara/);
-});
-
 test('--export writes one self-contained file and redacts by default', () => {
   const base = fixtureRoot();
   const out = path.join(base, 'snap.html');
-  const r = spawnSync(process.execPath, [BIN, '--root', base, '--export', out, '--lang', 'en'], { env, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [BIN, '--root', base, '--export', out], { env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const html = fs.readFileSync(out, 'utf8');
+  if (process.platform !== 'win32') assert.equal(fs.statSync(out).mode & 0o777, 0o600, 'as private as the logs it was made from');
   assert.match(html, /Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/);
   assert.ok(html.includes('password=[redacted]') && !html.includes('hunter2hunter2'), 'secrets are masked in snapshots');
   assert.ok(!/src=|href=/.test(html.split('<body>')[0]), 'no external resource in the head');

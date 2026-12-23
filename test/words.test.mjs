@@ -4,18 +4,26 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const page = JSON.parse(read('app/web/copy.json'));
+const each = (table, fn) => { for (const [group, words] of Object.entries(table)) for (const [key, value] of Object.entries(words)) fn(group, key, value); };
 
 test('the pane and the web page use the same words', () => {
   const src = read('app/hooks/strings.ts');
-  const plain = src.slice(0, src.indexOf('/** Anything but')).replace(/export type.*\n/g, '').replace('const en: Words =', 'const en =').replace(/export /g, '');
-  const pane = new Function(plain + '\nreturn { sv, en };')();
-  const page = JSON.parse(read('app/web/copy.json'));
+  const table = src.slice(src.indexOf('export const words = '), src.indexOf('export type Words')).replace('export const words =', 'return');
+  const pane = new Function(table)();
   let compared = 0;
-  for (const lang of ['sv', 'en']) {
-    for (const [group, words] of Object.entries(pane[lang])) {
-      if (group === 'pane') continue; // what only the pane says
-      for (const [key, value] of Object.entries(words)) { compared++; assert.equal(value, page[lang][group][key], `${lang}.${group}.${key}`); }
-    }
-  }
-  assert.ok(compared > 200, 'compared ' + compared);
+  each(pane, (group, key, value) => {
+    if (group === 'pane') return; // what only the pane says
+    compared++;
+    assert.equal(value, page[group] && page[group][key], `${group}.${key}`);
+  });
+  assert.ok(compared > 100, 'compared ' + compared);
+});
+
+test('one table, in English, with both forms of every count', () => {
+  each(page, (group, key, value) => {
+    assert.equal(typeof value, 'string', `${group}.${key} is one text, not one per language`);
+    assert.doesNotMatch(value, /[åäöÅÄÖ]/, `${group}.${key} is in English`);
+    if (key.endsWith('_one')) assert.ok(page[group][key.replace(/_one$/, '_other')], `${group}.${key} has a form for many`);
+  });
 });

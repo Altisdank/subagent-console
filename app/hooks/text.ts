@@ -1,6 +1,5 @@
 // Text helpers of the pane: cleaning, cutting, sizes and durations.
-import { count, fill } from './strings'
-import type { Words } from './strings'
+import { count, fill, words } from './strings'
 
 const ANSI =
   /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[@-Z\\-_]/g
@@ -58,51 +57,150 @@ export const firstLines = (
   }
 }
 
+const FENCE = /^ {0,3}```/
+/** The line under a Markdown table's head: `| --- | :-: |`. */
+const TABLE_RULE = /^ {0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/
+
+/** The head of the table that `part` ends inside of, to repeat over its rest. */
+const headOfTable = (part: string): string => {
+  const lines = part.split('\n')
+  let from = lines.length
+
+  while (from > 0 && lines[from - 1]?.includes('|')) {
+    from -= 1
+  }
+
+  return TABLE_RULE.test(lines[from + 1] ?? '') ? `${lines[from]}\n${lines[from + 1]}\n` : ''
+}
+
 /**
  * Cuts a long Markdown text into parts of at most `size` characters, at a
  * paragraph or a line where one is near. A code fence cut in two is closed and
- * opened again, so each part draws on its own.
+ * opened again, and a table gets its head again, so each part draws on its own.
  */
 export const splitText = (text: string, size: number): string[] => {
   const parts: string[] = []
   let rest = text
-  let fence = ''
+  let opening = ''
 
   while (rest.length > size) {
     const window = rest.slice(0, size)
     const paragraph = window.lastIndexOf('\n\n')
     const line = window.lastIndexOf('\n')
     const at = paragraph > size / 2 ? paragraph : line > size / 2 ? line : head(rest, size).length
-    const part = fence + rest.slice(0, at)
+    const part = opening + rest.slice(0, at)
     const open = (part.match(/^ {0,3}```.*$/gm) ?? []).length % 2 === 1
 
+    const isInTable = !open && /^\n[^\n]*\|/.test(rest.slice(at, at + size))
+
     parts.push(open ? `${part}\n\`\`\`` : part)
-    fence = open ? '```\n' : ''
+    opening = open ? '```\n' : isInTable ? headOfTable(part) : ''
     rest = rest.slice(at).replace(/^\n+/, '')
   }
-  parts.push(fence + rest)
+  parts.push(opening + rest)
 
   return parts
 }
 
-/** 950, 4,2k, 88k, 1,3M: the comma or the point is the language's. */
-export const compact = (n: number, words: Words): string => {
-  const point = (text: string): string =>
-    words.app.otherLanguage === 'English' ? text.replace('.', ',') : text
+// ---------------------------------------------------------------------------
+// Tables on the terminal. It lays a Markdown table out for the whole window's
+// width, not the pane's: beside the chat every row of it would wrap to pieces.
+// ---------------------------------------------------------------------------
 
-  return n < 1000
+const WIDE =
+  /\p{Emoji_Presentation}|[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]/gu
+
+/** How many cells of the terminal a text takes. */
+const cellsOf = (text: string): number => [...text].length + (text.match(WIDE) ?? []).length
+
+const splitRow = (line: string): string[] =>
+  line
+    .trim()
+    .replace(/^\||(?<!\\)\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map(cell => cell.replace(/\\\|/g, '|').trim())
+
+/** A cell without its Markdown marks: in columns they would show as they are. */
+const unmarked = (cell: string): string =>
+  cell.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, '')
+
+/** One table: in columns where they fit in `width` cells, else row by row. */
+const fittedTable = (table: readonly string[][], width: number): string => {
+  const [names = [], ...body] = table
+  const plain = table.map(row => names.map((_, at) => unmarked(row[at] ?? '')))
+  const widths = names.map((_, at) => Math.max(...plain.map(row => cellsOf(row[at] ?? ''))))
+
+  if (widths.reduce((sum, one) => sum + one + 2, -2) <= width) {
+    const [head = '', ...rows] = plain.map(row =>
+      row
+        .map((cell, at) => cell + ' '.repeat((widths[at] ?? 0) - cellsOf(cell)))
+        .join('  ')
+        .trimEnd(),
+    )
+    const rule = widths.map(one => '─'.repeat(one)).join('  ')
+
+    return ['```', head, rule, ...rows, '```'].join('\n')
+  }
+
+  return body
+    .map(row => {
+      const [title = '', ...others] = names
+        .map((name, at) => ({ name, cell: row[at] ?? '' }))
+        .filter(one => one.cell !== '')
+        .map((one, at) => (at === 0 || one.name === '' ? one.cell : `${one.name}: ${one.cell}`))
+      // Marks inside bold text would not be read as marks.
+      const first = title === '' || /[*`[]/.test(title) ? title : `**${title}**`
+
+      return [`- ${first}`, ...others.map(one => `  - ${one}`)].join('\n')
+    })
+    .join('\n')
+}
+
+/** The Markdown with each table in it written so that it fits in `width` cells. */
+export const fitTables = (text: string, width: number): string => {
+  if (!text.includes('|')) {
+    return text
+  }
+  const lines = text.split('\n')
+  const fitted: string[] = []
+  let isCode = false
+
+  for (let at = 0; at < lines.length; at += 1) {
+    const line = lines[at] ?? ''
+
+    if (FENCE.test(line)) {
+      isCode = !isCode
+    }
+    if (isCode || !line.includes('|') || !TABLE_RULE.test(lines[at + 1] ?? '')) {
+      fitted.push(line)
+      continue
+    }
+    const table = [splitRow(line)]
+
+    for (at += 2; lines[at]?.includes('|'); at += 1) {
+      table.push(splitRow(lines[at] ?? ''))
+    }
+    at -= 1
+    fitted.push('', fittedTable(table, width), '')
+  }
+
+  return fitted.join('\n')
+}
+
+/** 950, 4.2k, 88k, 1.3M. */
+export const compact = (n: number): string =>
+  n < 1000
     ? String(n)
     : n < 999_500
-      ? point(`${(n / 1000).toFixed(n < 9_950 ? 1 : 0)}k`)
-      : point(`${(n / 1_000_000).toFixed(1)}M`)
-}
+      ? `${(n / 1000).toFixed(n < 9_950 ? 1 : 0)}k`
+      : `${(n / 1_000_000).toFixed(1)}M`
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-/** 12 s, 3 min 5 s, 1 tim 4 min, 2 dygn. */
-export const duration = (ms: number, words: Words): string => {
+/** 12 s, 3 min 5 s, 1 h 4 min, 2 days. */
+export const duration = (ms: number): string => {
   const { time } = words
   const seconds = Math.max(0, Math.round(ms / 1000))
   const minutes = Math.floor(seconds / 60)
@@ -119,13 +217,13 @@ export const duration = (ms: number, words: Words): string => {
 }
 
 /** The same without the seconds once it is a minute or more. */
-export const roughly = (ms: number, words: Words): string =>
+export const roughly = (ms: number): string =>
   ms >= MINUTE && ms < HOUR
     ? fill(words.time.minutesOnly, { m: Math.floor(ms / MINUTE) })
-    : duration(ms, words)
+    : duration(ms)
 
-export const ago = (ms: number, words: Words): string =>
-  ms < 10_000 ? words.time.justNow : fill(words.time.ago, { duration: roughly(ms, words) })
+export const ago = (ms: number): string =>
+  ms < 10_000 ? words.time.justNow : fill(words.time.ago, { duration: roughly(ms) })
 
 /** "claude-fable-5-2" as people say it: "Fable 5.2". */
 export const modelName = (id: string): string => {

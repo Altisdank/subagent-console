@@ -4,12 +4,18 @@ import { expect, test } from 'claude-code/testing'
 
 import type { ConsoleRow } from '../types'
 import { addLines, callOf, newStory, pagesOf, sentence } from '../hooks/steps'
-import { wordsFor } from '../hooks/strings'
-import { clean, compact, duration, firstLines, modelName, oneLine, splitText } from '../hooks/text'
+import { count, fill, words } from '../hooks/strings'
+import {
+  clean,
+  compact,
+  duration,
+  firstLines,
+  fitTables,
+  modelName,
+  oneLine,
+  splitText,
+} from '../hooks/text'
 import { answer, attachment, call, prompt, text, thinking } from './world'
-
-const sv = wordsFor('sv')
-const en = wordsFor('en')
 
 const rowsOf = (
   log: readonly (object | string)[],
@@ -28,21 +34,21 @@ const kinds = (rows: readonly ConsoleRow[]): string[] =>
 
 test('a call as a sentence, done and under way', () => {
   for (const [tool, input, done, now] of [
-    ['Read', { file_path: '/a/b/SPEC.md' }, 'Läste SPEC.md', 'Läser SPEC.md…'],
-    ['Read', { file_path: 'C:\\shop\\bild.PNG' }, 'Tittade på bilden bild.PNG', 'Läser bild.PNG…'],
-    ['Bash', { command: 'npm test' }, 'Körde npm test', 'Kör npm test…'],
-    ['Bash', { command: 'x', description: 'Kör testerna' }, 'Körde ett kommando: Kör testerna', 'Kör ett kommando: Kör testerna…'],
-    ['Grep', { pattern: 'eval', path: '/a/src' }, 'Sökte efter ”eval” i src', 'Söker efter ”eval”…'],
-    ['WebFetch', { url: 'https://user:pw@example.com:8080/x' }, 'Hämtade en sida från example.com', 'Hämtar en sida från example.com…'],
-    ['Task', { description: 'Rita ikoner' }, 'Tog hjälp av subagenten Rita ikoner', 'Tar hjälp av subagenten Rita ikoner…'],
-    ['Workflow', { script: 'x' }, 'Startade ett arbetsflöde', 'Startar ett arbetsflöde…'],
-    ['mcp__claude_ai_Google_Drive__read_file', {}, 'Använde read file från Google Drive', 'Använder read file från Google Drive…'],
-    ['SomethingNew', {}, 'Använde verktyget SomethingNew', 'Använder verktyget SomethingNew…'],
+    ['Read', { file_path: '/a/b/SPEC.md' }, 'Read SPEC.md', 'Reading SPEC.md…'],
+    ['Read', { file_path: 'C:\\shop\\photo.PNG' }, 'Looked at the image photo.PNG', 'Reading photo.PNG…'],
+    ['Bash', { command: 'npm test' }, 'Ran npm test', 'Running npm test…'],
+    ['Bash', { command: 'x', description: 'Run the tests' }, 'Ran a command: Run the tests', 'Running a command: Run the tests…'],
+    ['Grep', { pattern: 'eval', path: '/a/src' }, 'Searched for “eval” in src', 'Searching for “eval”…'],
+    ['WebFetch', { url: 'https://user:pw@example.com:8080/x' }, 'Fetched a page from example.com', 'Fetching a page from example.com…'],
+    ['Task', { description: 'Draw icons' }, 'Started the subagent Draw icons', 'Starting the subagent Draw icons…'],
+    ['Workflow', { script: 'x' }, 'Started a workflow', 'Starting a workflow…'],
+    ['mcp__claude_ai_Google_Drive__read_file', {}, 'Used read file from Google Drive', 'Using read file from Google Drive…'],
+    ['SomethingNew', {}, 'Used the tool SomethingNew', 'Using the tool SomethingNew…'],
   ] as const) {
-    expect(sentence(sv, callOf(tool, input), false)).toBe(done)
-    expect(sentence(sv, callOf(tool, input), true)).toBe(now)
+    expect(sentence(callOf(tool, input), false)).toBe(done)
+    expect(sentence(callOf(tool, input), true)).toBe(now)
   }
-  expect(sentence(en, callOf('Read', { file_path: 'a.ts', offset: 5, limit: 10 }), false)).toBe(
+  expect(sentence(callOf('Read', { file_path: 'a.ts', offset: 5, limit: 10 }), false)).toBe(
     'Read a.ts, lines 5–14',
   )
 })
@@ -50,18 +56,18 @@ test('a call as a sentence, done and under way', () => {
 test('input of the wrong shape is no reason to stop', () => {
   for (const input of [{}, { file_path: 7 }, { command: null }, { pattern: [1, 2] }, { url: '' }]) {
     for (const tool of ['Read', 'Bash', 'Grep', 'WebFetch', 'Edit', 'Write', 'Workflow', 'constructor']) {
-      expect(typeof sentence(sv, callOf(tool, input), true)).toBe('string')
+      expect(typeof sentence(callOf(tool, input), true)).toBe('string')
     }
   }
 })
 
 test('thoughts without words in a row are one row, with words their own', () => {
   const rows = rowsOf([
-    prompt(100, 'Gör det.'),
+    prompt(100, 'Do it.'),
     thinking(90, 2000),
     thinking(80, 3000),
     thinking(70, 1000, 'I should look first.'),
-    text(60, 'Klart.', 'end_turn'),
+    text(60, 'All done.', 'end_turn'),
   ])
 
   expect(kinds(rows)).toEqual(['prompt:task', 'thinking', 'thinking', 'report'])
@@ -70,7 +76,7 @@ test('thoughts without words in a row are one row, with words their own', () => 
 })
 
 test('the last text is the report only of an agent that is done', () => {
-  const log = [prompt(100, 'Gör det.'), text(60, 'Jag börjar.')]
+  const log = [prompt(100, 'Do it.'), text(60, 'I begin.')]
 
   expect(kinds(rowsOf(log, [], true))).toEqual(['prompt:task', 'report'])
   expect(kinds(rowsOf(log, [], false))).toEqual(['prompt:task', 'text'])
@@ -78,31 +84,31 @@ test('the last text is the report only of an agent that is done', () => {
 
 test('a report that was refused is a failed step, the next one is the report', () => {
   const rows = rowsOf([
-    prompt(100, 'Gör det.'),
+    prompt(100, 'Do it.'),
     call(90, 'toolu_1', 'StructuredOutput', { done: 1 }),
     answer(89, 'toolu_1', 'done must be a list', true),
-    call(80, 'toolu_2', 'StructuredOutput', { openQuestions: ['Vilken färg?'] }),
+    call(80, 'toolu_2', 'StructuredOutput', { openQuestions: ['Which colour?'] }),
     answer(79, 'toolu_2', 'ok'),
   ])
 
   expect(kinds(rows)).toEqual(['prompt:task', 'tool', 'report'])
   expect(rows[1]).toMatchObject({ isError: true, got: 'done must be a list' })
-  expect(rows[2]).toMatchObject({ text: '**Open questions**\n\n- Vilken färg?' })
+  expect(rows[2]).toMatchObject({ text: '**Open questions**\n\n- Which colour?' })
 })
 
 test('what is said to the agent on the way, and news from others', () => {
   const rows = rowsOf([
-    prompt(100, 'Gör det.'),
-    text(90, 'Jag börjar.'),
-    prompt(80, 'Glöm inte testerna.'),
+    prompt(100, 'Do it.'),
+    text(90, 'I begin.'),
+    prompt(80, 'Do not forget the tests.'),
     prompt(
       70,
-      '<task-notification><task-id>a9</task-id><status>completed</status><summary>Agent "Rita" finished</summary></task-notification>',
+      '<task-notification><task-id>a9</task-id><status>completed</status><summary>Agent "Draw" finished</summary></task-notification>',
     ),
   ])
 
   expect(kinds(rows)).toEqual(['prompt:task', 'text', 'prompt:later', 'note'])
-  expect(rows[3]).toMatchObject({ sort: 'notice', text: 'Agent "Rita" finished' })
+  expect(rows[3]).toMatchObject({ sort: 'notice', text: 'Agent "Draw" finished' })
 })
 
 test('a torn line, a foreign line and injected context', () => {
@@ -116,7 +122,7 @@ test('a torn line, a foreign line and injected context', () => {
     'null',
     JSON.stringify(attachment(5)),
     JSON.stringify({ type: 'data-flow-records', records: [] }),
-    JSON.stringify(prompt(4, 'Hej')),
+    JSON.stringify(prompt(4, 'Hello')),
   ])
   expect(story.steps).toHaveLength(1)
   expect(story.hidden).toBe(1)
@@ -131,8 +137,8 @@ test('an answer with no call in sight is left out, a call with no answer waits',
 })
 
 test('a very long text is drawn in parts, and nothing of it is lost', () => {
-  const long = Array.from({ length: 900 }, (_, n) => `Rad ${n} i rapporten.`).join('\n\n')
-  const rows = rowsOf([prompt(100, 'Gör det.'), call(90, 'toolu_1', 'SubagentHandback', { message: long })])
+  const long = Array.from({ length: 900 }, (_, n) => `Row ${n} of the report.`).join('\n\n')
+  const rows = rowsOf([prompt(100, 'Do it.'), call(90, 'toolu_1', 'SubagentHandback', { message: long })])
   const parts = rows.filter(row => row.kind === 'report')
 
   expect(parts.length).toBeGreaterThan(2)
@@ -141,7 +147,7 @@ test('a very long text is drawn in parts, and nothing of it is lost', () => {
 })
 
 test('a code fence cut in two is closed and opened again', () => {
-  const code = `Så här:\n\n\`\`\`js\n${'const a = 1\n'.repeat(1500)}\`\`\`\n\nKlart.`
+  const code = `Like this:\n\n\`\`\`js\n${'const a = 1\n'.repeat(1500)}\`\`\`\n\nDone.`
 
   for (const part of splitText(code, 6000)) {
     expect((part.match(/^```/gm) ?? []).length % 2).toBe(0)
@@ -151,34 +157,62 @@ test('a code fence cut in two is closed and opened again', () => {
 
 test('cleaning, cutting and counting', () => {
   expect(clean('\u001b[31mröd\u001b[0m\r\nrad\u0000\u0007')).toBe('röd\nrad\ufffd\ufffd')
-  expect(clean('\u001b]0;titel\u0007text')).toBe('text')
+  expect(clean('\u001b]0;title\u0007text')).toBe('text')
   // Marks that turn the text around could make a command read as another.
   expect(clean('rm \u202egnp.exe')).toBe('rm gnp.exe')
   expect(oneLine('  en\n\ttvå   tre ', 20)).toBe('en två tre')
   // Never half of an emoji.
   expect(oneLine(`${'a'.repeat(8)}😀😀`, 10)).toBe(`${'a'.repeat(8)}…`)
   expect(firstLines('1\n2\n3\n4\n', 3, 100)).toEqual({ text: '1\n2\n3', more: 1 })
-  expect(duration(45_000, sv)).toBe('45\u00a0s')
-  expect(duration(125_000, sv)).toBe('2\u00a0min 5\u00a0s')
-  expect(duration(3_900_000, sv)).toBe('1\u00a0tim 5\u00a0min')
-  expect(duration(50 * 3_600_000, sv)).toBe('2\u00a0dygn')
-  expect(compact(4211, sv)).toBe('4,2k')
-  expect(compact(4211, en)).toBe('4.2k')
-  expect(compact(88_473, sv)).toBe('88k')
+  expect(duration(45_000)).toBe('45\u00a0s')
+  expect(duration(125_000)).toBe('2\u00a0min 5\u00a0s')
+  expect(duration(3_900_000)).toBe('1\u00a0h 5\u00a0min')
+  expect(duration(50 * 3_600_000)).toBe('2\u00a0days')
+  expect(compact(4211)).toBe('4.2k')
+  expect(compact(88_473)).toBe('88k')
   expect(modelName('claude-fable-5-2')).toBe('Fable\u00a05.2')
   expect(modelName('something-else')).toBe('something-else')
 })
 
-test('both languages have every text, with the same places to fill', () => {
-  const places = (value: string) => (value.match(/\{\w+\}/g) ?? []).sort()
+test('a table is written to fit the pane: in columns, or row by row', () => {
+  const table = '| File | Status |\n| --- | :-: |\n| `a.ts` | **fixed** |\n| b \\| c | ✅ |'
 
-  for (const [group, texts] of Object.entries(sv)) {
-    const other = en[group as keyof typeof en] as Record<string, string>
-
-    expect(Object.keys(other)).toEqual(Object.keys(texts))
-    for (const [name, words] of Object.entries(texts)) {
-      expect(other[name]).not.toBe('')
-      expect(places(other[name] ?? '')).toEqual(places(words))
-    }
+  // Room for it: columns, with no marks of Markdown left in them.
+  expect(fitTables(`Here:\n${table}\nDone.`, 40)).toBe(
+    'Here:\n\n```\nFile   Status\n─────  ──────\na.ts   fixed\nb | c  ✅\n```\n\nDone.',
+  )
+  // No room: each row an item, every cell with its column's name.
+  expect(fitTables(table, 10)).toBe('\n- `a.ts`\n  - Status: **fixed**\n- **b | c**\n  - Status: ✅\n')
+  // Not a table: a pipe in a text, and a table that a code block shows.
+  for (const text of ['a | b\nc | d', `\`\`\`\n${table}\n\`\`\``]) {
+    expect(fitTables(text, 10)).toBe(text)
   }
+})
+
+test('a table cut in two has its head on both parts', () => {
+  const rows = Array.from({ length: 200 }, (_, n) => `| file-${n}.ts | the finding in file ${n} |`)
+  const parts = splitText(['| File | Finding |', '| --- | --- |', ...rows].join('\n'), 3000)
+
+  expect(parts.length).toBeGreaterThan(2)
+  for (const part of parts) {
+    expect(part.startsWith('| File | Finding |\n| --- | --- |\n| file-')).toBe(true)
+  }
+  expect(parts.join('\n').match(/the finding/g)).toHaveLength(200)
+})
+
+test('a log that repeats a uuid or leaves it out: every step has an id of its own', () => {
+  const rows = rowsOf(
+    ['u1', 'u1', undefined, undefined].map((uuid, n) => ({
+      ...call(100 - n, `toolu_${n}`, 'Bash', { command: `echo ${n}` }),
+      uuid,
+    })),
+  )
+
+  expect(new Set(rows.map(row => row.id)).size).toBe(4)
+})
+
+test('every place in a text is filled, and a count has a form for one', () => {
+  expect(fill('{a} of {b}{c}', { a: 1, b: 'two' })).toBe('1 of two')
+  expect(count(words.block.moreLines_one, words.block.moreLines_other, 1)).toBe('+1 line')
+  expect(count(words.block.moreLines_one, words.block.moreLines_other, 2)).toBe('+2 lines')
 })

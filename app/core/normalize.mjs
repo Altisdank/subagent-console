@@ -322,8 +322,14 @@ const RE_HARNESS = /^\[Workflow harness [^\]]{1,8}(user request|computed task)\]
 const RE_FOLLOW_UP = /^The coordinator sent a message while you were working:\n([\s\S]*?)(?:\n\nAddress this before completing your current task\.\s*)?$/;
 // A cloud session that goes on from an older one starts with a summary, not with something the person said.
 const RE_CONTINUED = /^\[Continuing from a previous session\]\s*\n/;
+// How a command ends that Claude Code itself killed on its way out. No field says so, only this text (2.1.356).
+const KILLED = 'Error: Exit code 137';
+const SHUT_DOWN = 'This command was cut off: it was killed while Claude Code was shutting down';
 const RE_COMMAND = /^\s*<(command-name|command-message|command-args|local-command-stdout|local-command-stderr|local-command-caveat|bash-input|bash-stdout|bash-stderr)>/;
 const RE_AGENT_TAIL = /(?:^|\n)agentId: ([A-Za-z0-9_-]{1,80})/;
+const RE_LAUNCHED_TEXT = /(?:^|\n)\s*Async agent launched/;
+// The call came back at once and the agent goes on by itself: async_launched, remote_launched, teammate_spawned.
+const RE_LAUNCHED = /_(?:launched|spawned)$/;
 
 // Rough size of hidden thinking from the length of its signature, for rows that carry no token count
 // (least squares over 1,701 real blocks, median error 7 %).
@@ -507,7 +513,7 @@ export function normalizeLine(o, ctx) {
             const e = add('tool_result', { callId: b.tool_use_id, ok: b.is_error !== true, ...body(flat.text, LIMITS.result) });
             if (flat.images.length) e.images = flat.images;
             if (o.toolEndsTurn === true) e.endsTurn = true; // the agent is finished
-            if (o.interruptedBySystem === true) e.cut = true; // Claude Code shut down while the tool ran
+            if (o.interruptedBySystem === true || (!e.ok && typeof o.toolUseResult === 'string' && o.toolUseResult.startsWith(KILLED) && o.toolUseResult.includes('\n' + SHUT_DOWN))) e.cut = true; // Claude Code shut down while the tool ran
             if (typeof o.toolDenialKind === 'string') e.denied = o.toolDenialKind;
             const call = c.calls && c.calls.get(b.tool_use_id);
             if (call) { e.tool = call.tool; if (call.ts !== null && base.ts !== null) e.durationMs = Math.max(0, base.ts - call.ts); }
@@ -515,12 +521,13 @@ export function normalizeLine(o, ctx) {
             if (p) e.spill = { size: p[1], name: p[2].trim().split(/[\\/]/).pop() };
             if (tur) {
               if (typeof tur.agentId === 'string') e.agent = { agentId: tur.agentId, status: tur.status || null };
+              else if (call && SPAWN_TOOLS[call.tool] === 'agent' && typeof tur.status === 'string') e.agent = { status: tur.status }; // a teammate has no agentId here
               if (typeof tur.runId === 'string' && tur.taskType === 'local_workflow') e.workflow = { runId: tur.runId, name: tur.workflowName || null, status: tur.status || null };
               if (typeof tur.totalDurationMs === 'number') e.agent = Object.assign(e.agent || {}, { durationMs: tur.totalDurationMs, tokens: tur.totalTokens, toolCalls: tur.totalToolUseCount });
             }
             if (call && SPAWN_TOOLS[call.tool] === 'agent' && !(e.agent && e.agent.agentId)) {
               const t = RE_AGENT_TAIL.exec(flat.text.slice(-3000)); // inside agent files only the text names the new agent
-              if (t) e.agent = Object.assign({ agentId: t[1], status: null }, e.agent);
+              if (t) e.agent = Object.assign({ agentId: t[1], status: RE_LAUNCHED_TEXT.test(flat.text.slice(0, 2000)) ? 'async_launched' : null }, e.agent);
             }
           } else if (b.type === 'text') {
             (texts || (texts = [])).push(typeof b.text === 'string' ? b.text : '');
@@ -830,7 +837,11 @@ export function addWindowsToStats(st, head, tail, len, line) {
     let u = usageFromWindow(tail);
     if (!u && line) { const w = line.lastWindow('"usage":{', 1400); if (w) u = usageFromWindow(w); }
     if (u) seeUsage(st, k.msgId, u);
-  } else onResult(st, ts, k.callId, null, !flag('"is_error":true'), flag('"toolEndsTurn":true'), flag('"interruptedBySystem":true'));
+  } else {
+    const ok = !flag('"is_error":true');
+    const cut = flag('"interruptedBySystem":true') || (!ok && flag('"toolUseResult":"' + KILLED) && flag('\\n' + SHUT_DOWN));
+    onResult(st, ts, k.callId, null, ok, flag('"toolEndsTurn":true'), cut);
+  }
   return k;
 }
 
@@ -907,16 +918,17 @@ export function agentState(a, ctx, now) {
   if (st.done) return over('completed');
   if (!st.reopened) {
     const said = c.wf && c.wf.states.get(a.agentId);
-    const run = c.wf && c.wf.run;
+    let run = c.wf && c.wf.run;
+    if (run && run.endedAt && run.endedAt < lastRow - 5000) run = null; // the run was resumed: what its file says is from last time
     const seen = run && has(run.agents, a.agentId) ? run.agents[a.agentId].state : null;
     if (m.stoppedByUser) return over('stopped');
     if (m.finished || said === 'result') return over('completed');
     if (said === 'failed' || seen === 'error') return over('failed');
     if (seen === 'done') return over('completed');
     if (said === 'superseded') return over('stopped');
-    if (run && (!run.endedAt || run.endedAt >= lastRow - 5000)) return over('stopped'); // the run is over, this agent never ended: it was cut off
+    if (run) return over('stopped'); // the run is over, this agent never ended: it was cut off
     const r = c.result;
-    if (r && r.status !== 'async_launched' && !(r.ts && r.ts < lastRow - 5000)) return over(r.ok ? 'completed' : r.denied ? 'stopped' : 'failed');
+    if (r && !RE_LAUNCHED.test(r.status || '') && !(r.ts && r.ts < lastRow - 5000)) return over(r.ok ? 'completed' : r.denied ? 'stopped' : 'failed');
   }
   return alive ? { status: 'running', phase, quietMs } : over('stalled');
 }
@@ -1037,6 +1049,8 @@ export function phasesFromScript(src) {
  */
 export function workflowSummary(wf, agents, opts, now) {
   const run = wf.run;
+  // A run can be resumed under the same id; its file is then from last time until it ends again.
+  const resumed = Boolean(run && run.endedAt) && agents.some((x) => x.status === 'running' && x.lastActivityAt > run.endedAt + 5000);
   const R = opts && opts.redact ? (x) => (x ? redactText(x) : x) : (x) => x;
   const count = (s) => agents.filter((x) => x.status === s).length;
   const running = count('running');
@@ -1047,13 +1061,13 @@ export function workflowSummary(wf, agents, opts, now) {
   const starts = agents.map((x) => x.startedAt).filter(Boolean);
   const last = agents.reduce((m, x) => Math.max(m, x.lastActivityAt || 0), 0);
   // Without a run file nobody has said that it ended. Between two phases no agent works for a moment.
-  const status = run ? run.status : running || agents.every((x) => x.status === 'completed' || x.status === 'failed') ? 'running' : 'unknown';
+  const status = run && !resumed ? run.status : running || agents.every((x) => x.status === 'completed' || x.status === 'failed') ? 'running' : 'unknown';
   return {
     runId: wf.runId, name: (run && run.name) || wf.name || null, summary: R((run && run.summary) || null), toolUseId: wf.toolUseId || null,
     status: status === 'running' && !running && agents.length && now - last > STATE_TUNING.modelIdleMs ? 'unknown' : status,
     phases: phases.map((p) => ({ title: R(p.title), detail: R(p.detail) })),
     startedAt: (run && run.startedAt) || (starts.length ? Math.min(...starts) : null),
-    endedAt: run ? run.endedAt : null,
+    endedAt: run && !resumed ? run.endedAt : null,
     agents: agents.map((x) => x.id),
     finished: count('completed'), failed: count('failed'), running,
   };

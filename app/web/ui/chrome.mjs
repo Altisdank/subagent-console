@@ -1,8 +1,8 @@
 // The frame around the columns: top bar, banners, the symbol key, and the start and error screens.
 import { h, icon, st, brandMark } from './dom.mjs';
-import { t, tx, getLang, setLang } from './i18n.mjs';
+import { t, tx } from './i18n.mjs';
 import { full, when } from './format.mjs';
-import { S, dirty, dirtyAll, isLive, isPhone, prefs, session } from './store.mjs';
+import { S, dirty, isLive, isPhone, prefs, session } from './store.mjs';
 import { busyCount } from './data.mjs';
 import { sessionTitle } from './agentview.mjs';
 import { projectName } from './picker.mjs';
@@ -21,10 +21,8 @@ export function mountChrome(app, actions) {
   R.proj = h('span', { class: 'session__proj' });
   R.session = h('button', { class: 'session', type: 'button', id: 'session-btn', 'aria-haspopup': 'dialog', on: { click: (e) => { e.stopPropagation(); S.popup = S.popup === 'picker' ? null : 'picker'; dirty('popups', 'roster'); } } }, R.title, R.proj, icon('down'));
   R.live = h('span', { class: 'live', role: 'status' });
-  R.langText = h('span', { class: 'long' });
-  R.lang = h('button', { class: 'btn btn--quiet btn--lang', type: 'button', on: { click: () => { prefs.set('lang', setLang(getLang() === 'sv' ? 'en' : 'sv')); root.lang = getLang(); dirtyAll(); } } }, icon('globe'), R.langText);
-  R.theme = h('button', { class: 'btn btn--quiet btn--icon', type: 'button', id: 'theme', on: { click: () => { root.dataset.theme = theme() === 'dark' ? 'light' : 'dark'; prefs.set('theme', root.dataset.theme); dirty('chrome'); } } });
-  R.bar = h('header', { class: 'topbar' }, R.brand, R.session, h('span', { class: 'topbar__space' }), R.live, h('div', { class: 'topbar__actions' }, R.lang, R.theme));
+  R.theme = h('button', { class: 'btn btn--quiet btn--icon', type: 'button', id: 'theme', on: { click: () => { const look = theme() === 'dark' ? 'light' : 'dark'; root.dataset.look = look; prefs.set('look', look); dirty('chrome'); } } });
+  R.bar = h('header', { class: 'topbar' }, R.brand, R.session, h('span', { class: 'topbar__space' }), R.live, R.theme);
   R.banner = h('div', { class: 'banner', role: 'status', hidden: true });
   R.legend = h('div', { class: 'pop pop--legend', id: 'legend', role: 'dialog', 'aria-labelledby': 'legend-title', hidden: true });
   R.picker = h('div', { class: 'pop pop--picker', id: 'picker', role: 'dialog', 'aria-labelledby': 'picker-title', hidden: true });
@@ -34,10 +32,10 @@ export function mountChrome(app, actions) {
   R.input = h('input', { type: 'file', class: 'sr', webkitdirectory: true, multiple: true, tabindex: -1, 'aria-hidden': 'true', on: { change: (e) => { if (e.target.files.length) act.files([...e.target.files]); e.target.value = ''; } } });
   app.append(R.skip, R.bar, R.banner);
   document.body.append(R.scrim, R.legend, R.picker, R.input);
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => dirty('chrome'));
   return { start: R.start, picker: R.picker };
 }
-export function theme() { return document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
+/** Dark is the look of the page; light only when the person has picked it. */
+export function theme() { return document.documentElement.dataset.look === 'light' ? 'light' : 'dark'; }
 export function closePopup() {
   if (!S.popup) return false;
   const back = document.getElementById(S.popup === 'picker' ? 'session-btn' : 'legend-btn');
@@ -54,9 +52,6 @@ export function drawChrome() {
   R.claude.textContent = t('app.forClaude');
   R.brand.setAttribute('aria-label', t('app.fullName'));
   R.brand.title = t('app.tagline');
-  R.langText.textContent = t('app.otherLanguage');
-  R.lang.setAttribute('aria-label', t('app.otherLanguageLabel'));
-  R.lang.title = t('app.otherLanguageLabel');
   R.theme.replaceChildren(icon(dark ? 'sun' : 'moon'));
   R.theme.title = t(dark ? 'app.themeToLight' : 'app.themeToDark');
   R.theme.setAttribute('aria-label', R.theme.title);

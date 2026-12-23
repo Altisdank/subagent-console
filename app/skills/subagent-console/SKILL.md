@@ -1,12 +1,12 @@
 ---
 name: subagent-console
-description: "Open the Subagent Console - see every Claude Code subagent of this session and read each one's whole workflow live - the prompt it got, its thinking, every tool call with its result, and its final report. Use when the user wants to see, watch, follow, inspect or debug subagents, agents, background agents or workflow agents, or asks why an agent's thinking is not shown, in Swedish or English, for example 'visa subagenter', 'visa mina subagenter', 'öppna subagent-konsolen', 'vad gör agenterna', 'vad håller agenterna på med', 'jag vill se vad subagenterna skriver', 'jag vill se vad de tänker', 'show my subagents', 'open the subagent console', 'what are the agents doing', 'I want to see what they think', 'let me read the agent transcripts'."
+description: "Open the Subagent Console - see every Claude Code subagent of this session and read each one's whole workflow live: the task it got, its thinking, every tool call with its result, and its final report. Use when the user, in any language, wants to see, watch, follow, inspect or debug subagents, agents, background agents or workflow agents, or asks why an agent's thinking is not shown. For example 'show my subagents', 'open the subagent console', 'what are the agents doing', 'I want to see what they think', 'let me read the agent transcripts'."
 allowed-tools: mcp__subagent-console__open_pane, Bash(node "${CLAUDE_PLUGIN_ROOT}/launch.mjs" *), PowerShell(node "${CLAUDE_PLUGIN_ROOT}/launch.mjs" *)
 ---
 
 # Subagent Console
 
-Shows every subagent of a Claude Code session and each one's whole workflow. Answer in the language the person writes in, in plain words and two or three sentences: they may not be a developer. In a plain chat there are no subagent logs to show; say so and stop.
+Shows every subagent of a Claude Code session and each one's whole workflow. Do it right away, without asking first. Answer in the language the person writes in, in plain words and two or three sentences: they may not be a developer. In a plain chat there are no subagent logs to show; say so and stop.
 
 ## Open it
 
@@ -29,22 +29,22 @@ Shows every subagent of a Claude Code session and each one's whole workflow. Ans
    | `file:` | A snapshot: one HTML file with everything up to now, not live. A cloud session gets this. Call `SendUserFile` with that file and `display: "render"`. Do not read the file yourself: it can be several megabytes. Publish it as a private artifact only if they ask for a link, for example for their phone. |
    | `result: error` | Say what the `error:` line says, and offer a way from "If it does not work". |
 
-   One run is enough: after a `url:` do not also make a snapshot. In Swedish, for example: *Subagent-konsolen är öppen i din webbläsare: (länken). Där ser du alla subagenter och kan klicka dig in på var och en. Den uppdateras medan de jobbar.*
+   One run is enough: after a `url:` do not also make a snapshot.
 
 ## Other things they may ask for
 
 | They want | Do this |
 | --- | --- |
+| To see what the agents think | Open it as above: thoughts that were saved show there. Then the next section, in short. |
 | A file to keep or send | `node "${CLAUDE_PLUGIN_ROOT}/launch.mjs" snapshot` |
 | To stop the console, or know if it is running | the same line with `stop` or `status` |
 | Another session than this one | add `--session <session id>` to `open` or `snapshot` |
-| "I want to see what they think" / "jag vill se vad de tänker" | See the next section. |
 
 They can type these themselves: `/subagents` (the pane), `/subagent-console:open`, `/subagent-console:snapshot`, `/subagent-console:stop`.
 
 ## Seeing what they think
 
-By default Claude Code saves only how long an agent thought, not the words, and what was never saved cannot be brought back. A setting turns on summaries from now on. Tell the person:
+By default Claude Code saves only how long an agent thought, not the words, and what was never saved cannot be brought back. A setting saves summaries from now on. Tell the person:
 
 - the summary is written in English by a helper model, not word for word;
 - the first line covers the main conversation and subagents that run in the background; subagents that Claude waits for, and workflow agents, also need the `env` line and a new session;
@@ -61,7 +61,7 @@ Offer to add it, and change the file **only after they have said yes**. Then rea
 
 ## If it does not work
 
-- **`node` is not found.** Offer the pane (`/subagents`, needs no Node.js), or the page `${CLAUDE_PLUGIN_ROOT}/web/standalone.html`, which they open in Chrome or Edge and drag their `.claude` folder onto, or installing Node.js LTS from nodejs.org (on Windows `winget install OpenJS.NodeJS.LTS`) and trying again in a new session.
+- **`node` is not found.** Offer the pane (`/subagents`, needs no Node.js), or the page `${CLAUDE_PLUGIN_ROOT}/web/standalone.html`, which they open in Chrome or Edge, where they choose their `.claude` folder with the button, or installing Node.js LTS from nodejs.org (on Windows `winget install OpenJS.NodeJS.LTS`) and trying again in a new session.
 - **They are asked to allow the command.** It starts a small page on their own computer (127.0.0.1) that reads Claude Code's own log files. Nothing is uploaded. They can allow it.
 - **The path still shows `${CLAUDE_PLUGIN_ROOT}`.** The launcher is `launch.mjs`, two folders above this skill's own folder.
 

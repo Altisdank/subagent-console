@@ -3,9 +3,9 @@ import { reconcile } from './dom.mjs';
 import { t, tn } from './i18n.mjs';
 import { dur } from './format.mjs';
 import { S, agentById, cwd, dirty, isPhone, now } from './store.mjs';
-import { buildItems, layout, reportOf, matches, passes, FILTERS } from './compose.mjs';
+import { buildItems, layout, reportOf, problemOf, matches, passes } from './compose.mjs';
 import { sentence, activitySentence } from './steps.mjs';
-import { blockSig, drawBlock, reportCard } from './blocks.mjs';
+import { blockSig, drawBlock } from './blocks.mjs';
 import { groupOf, isActive, markOf } from './status.mjs';
 import { eventsOf, fillOlder, loadOlder, loadedEvents } from './data.mjs';
 
@@ -14,7 +14,7 @@ const DRAW_MAX = 420; // never more than this at once
 const STEP_BACK = 120;
 const NEAR_END = 90; // px from the bottom that still counts as "at the end"
 
-let ui = null; // { pane, scroll, report, story, list, state }
+let ui = null; // { pane, scroll, flow, list, empty }
 let act = null;
 let shownFor = null; // the open agent the DOM currently shows
 let ownTop = -1; // where we last scrolled to ourselves; any other place is the reader's doing
@@ -30,6 +30,13 @@ function atEnd() { const x = scroller(); return x.scrollHeight - x.scrollTop - x
 function setTop(y) { const x = scroller(); x.scrollTop = y; ownTop = x.scrollTop; }
 export function toEnd() { setTop(scroller().scrollHeight); }
 export function toTop() { setTop(0); }
+/** Put one block at the upper edge. */
+function toBlock(key) {
+  const el = [...ui.list.querySelectorAll('[data-key]')].find((x) => x.dataset.key === key);
+  if (!el) return false;
+  setTop(scroller().scrollTop + el.getBoundingClientRect().top - scroller().getBoundingClientRect().top - (isPhone() ? 56 : 16));
+  return true;
+}
 
 function onScroll() {
   const o = S.open;
@@ -79,6 +86,19 @@ function back(blocks, end, room) { let i = end; let w = 0; while (i > 0 && w + w
 function forth(blocks, start, room) { let i = start; let w = 0; while (i < blocks.length && w + weight(blocks[i]) <= room) w += weight(blocks[i++]); return Math.max(i, Math.min(blocks.length, start + 1)); }
 
 function windowOf(o, blocks) {
+  // a finished agent is read from the beginning, as soon as its whole log is here
+  if (o.fromStart && !o.prev) {
+    o.fromStart = false;
+    const pager = ui.list.querySelector('[data-fk="older"]');
+    const passed = pager && pager.getBoundingClientRect().bottom < scroller().getBoundingClientRect().top;
+    if (!passed && blocks.length) {
+      const at = o.place ? Math.max(0, blocks.findIndex((b) => holds(b, o.place.key) || b.key === o.place.key)) : 0; // or where the reader was before a reload
+      const begin = back(blocks, at + 1, STEP_BACK / 2);
+      const last = forth(blocks, begin, DRAW);
+      o.from = firstKey(blocks[begin]);
+      o.until = last < blocks.length ? lastKey(blocks[last - 1]) : null;
+    }
+  }
   let end = o.until ? blocks.findIndex((b) => holds(b, o.until)) + 1 : blocks.length;
   if (end <= 0) { end = blocks.length; o.until = null; }
   let start = o.from ? blocks.findIndex((b) => holds(b, o.from)) : -1;
@@ -125,12 +145,28 @@ function unfold(key) {
 export function followNow() {
   const o = S.open;
   if (!o) return;
-  o.from = null; o.until = null; o.fresh = 0;
+  o.from = null; o.until = null; o.fresh = 0; o.fromStart = false;
   o.follow = isActive(agentById(o.id));
   dirty('timeline', 'agent');
   o.jump = 'end';
 }
-export function showReport() { const o = S.open; if (!o) return; o.follow = false; o.finished = false; toTop(); dirty('agent'); }
+/** Go to one thing in the story: the final report, or what went wrong. */
+export function goTo(item) {
+  const o = S.open;
+  if (!o || !item) return;
+  o.follow = false; o.finished = false; o.fromStart = false;
+  const i = o.blocks ? o.blocks.findIndex((b) => holds(b, item.key)) : -1;
+  if (i >= 0) {
+    const end = forth(o.blocks, i, STEP_BACK);
+    o.until = end < o.blocks.length ? lastKey(o.blocks[end - 1]) : null;
+    o.from = firstKey(o.blocks[back(o.blocks, i + 1, DRAW)]);
+    const run = o.blocks[i];
+    if (run.k === 'run') { o.unfolded.add(run.key); o.opened.add(item.key); }
+  }
+  o.jump = item.key;
+  dirty('timeline', 'agent');
+}
+export function showReport() { if (S.open) goTo(S.open.report); }
 
 /* ------------------------------------------------------------- composing */
 
@@ -141,14 +177,12 @@ export function compose(o) {
   if (!o.items || o.stamp !== stamp) {
     o.items = buildItems(eventsOf(o), { main: Boolean(a && a.kind === 'main'), active, complete: !o.prev || o.head.length > 0, whole: !o.prev });
     o.report = a && a.kind === 'main' ? null : reportOf(o.items, a && a.status === 'completed');
+    o.problem = a && a.status === 'failed' ? problemOf(o.items) : null;
     o.stamp = stamp;
   }
   const needle = needleNow();
-  const made = layout(o.items, { depth: S.depth, only: S.only, needle, extra: o.hits });
-  // the report stands first when the agent is done; its place in the story keeps a short line
-  if (o.report && !active) made.blocks = made.blocks.map((b) => (b.key === o.report.key ? { ...b, linked: !needle && S.only === 'all' } : b));
-  o.blocks = made.blocks;
-  o.hiddenRows = made.hidden;
+  // in older logs the report is the text the agent ended with: it gets the same card
+  o.blocks = layout(o.items, { show: S.show, only: S.only, needle, extra: o.hits }).map((b) => (o.report && b.key === o.report.key && b.k === 'text' ? { ...b, k: 'report' } : b));
   return o;
 }
 export function needleNow() { const q = S.stepQuery.trim().toLowerCase(); return q.length >= 2 ? q : ''; }
@@ -156,19 +190,13 @@ export function hitCount(o) {
   const needle = needleNow();
   return o.items ? o.items.filter((it) => it.k !== 'system' && passes(it, S.only) && matches(it, needle, o.hits)).length : 0;
 }
-export function filterCounts(o) {
-  const out = {};
-  for (const f of FILTERS) out[f] = o.items ? o.items.filter((it) => it.k !== 'system' && passes(it, f)).length : 0;
-  return out;
-}
-
 function liveBlock(o, a) {
   const last = [...o.items].reverse().find((it) => it.k !== 'system');
   let nodes;
   let since = a.lastActivityAt || (last && last.ts) || now();
   if (a.status === 'stalled') nodes = [t('roster.nowSilent')];
   else if (last && last.k === 'step' && last.open) { nodes = sentence(last, cwd(), true); since = last.ts || since; } else nodes = activitySentence(last && last.k === 'think' ? { kind: 'thinking' } : last && last.k === 'prompt' ? { kind: 'thinking' } : { kind: 'tool_result' }, cwd());
-  return { k: 'live', key: 'live', ts: null, mark: markOf(a), nodes, text: markOf(a) + nodes.map((x) => (typeof x === 'string' ? x : x.textContent)).join(''), since };
+  return { k: 'live', key: 'live', ts: since, mark: markOf(a), nodes, text: markOf(a) + nodes.map((x) => (typeof x === 'string' ? x : x.textContent)).join(''), since };
 }
 
 /* --------------------------------------------------------------- drawing */
@@ -176,8 +204,9 @@ function liveBlock(o, a) {
 export function drawTimeline() {
   const o = S.open;
   if (!ui) return;
-  if (!o || o.state === 'error') { ui.report.replaceChildren(); reconcile(ui.list, [], { key: (b) => b.key, sig: () => '', render: () => null }); shownFor = null; return; }
-  if (o.state !== 'ready') { if (shownFor !== o.id) { ui.report.replaceChildren(); reconcile(ui.list, [], { key: (b) => b.key, sig: () => '', render: () => null }); ui.story.hidden = true; } return; }
+  const clear = () => reconcile(ui.list, [], { key: (b) => b.key, sig: () => '', render: () => null });
+  if (!o || o.state === 'error') { clear(); shownFor = null; return; }
+  if (o.state !== 'ready') { if (shownFor !== o.id) clear(); return; }
   const a = agentById(o.id);
   const first = shownFor !== o.id;
   shownFor = o.id;
@@ -191,7 +220,7 @@ export function drawTimeline() {
   if (!active && !o.ended && a && groupOf(a) !== 'active' && markOf(a) !== 'idle') {
     if (a.status !== 'completed' || o.report) {
       o.ended = true;
-      if (o.follow && o.report) { o.jump = 'top'; } else if (o.report) o.finished = true;
+      if (o.follow && o.report) { goTo(o.report); } else if (o.report) o.finished = true;
       o.follow = false;
       dirty('agent', 'facts');
     }
@@ -200,7 +229,7 @@ export function drawTimeline() {
   const [start, end] = windowOf(o, o.blocks);
   const tail = active && end === o.blocks.length;
   const rows = [];
-  if (!narrowed) for (const b of o.blocks.slice(0, start)) if (b.k === 'prompt' && (b.role === 'task' || b.role === 'before')) rows.push(b);
+  if (!narrowed) for (const b of o.blocks.slice(0, start)) if (b.k === 'system' || (b.k === 'prompt' && (b.role === 'task' || b.role === 'before'))) rows.push(b);
   if (start > rows.length || o.prev) rows.push({ k: 'older', key: 'older', busy: o.older && !narrowed, n: 0 });
   else if (o.dropped) rows.push({ k: 'dropped', key: 'dropped', n: o.dropped });
   rows.push(...o.blocks.slice(start, end));
@@ -209,18 +238,17 @@ export function drawTimeline() {
     if (active) rows.push(liveBlock(o, a));
     else if (['completed', 'failed', 'killed'].includes(markOf(a)) && a.endedAt) rows.push({ k: 'end', key: 'end', ts: a.endedAt, mark: markOf(a) });
   }
-  if (!narrowed && o.hiddenRows && S.depth !== 'all') rows.push({ k: 'hidden', key: 'hidden', n: o.hiddenRows });
 
   const lastRun = tail ? [...rows].reverse().find((b) => b.k === 'run') : null;
   reconcile(ui.list, rows, { key: (b) => b.key, sig: (b) => blockSig(b, b === lastRun), render: (b) => drawBlock(b, act, b === lastRun) });
-
-  const top = o.report && !active && !narrowed ? [o.report] : [];
-  reconcile(ui.report, top, { key: () => 'report', sig: () => o.report.key + S.depth + document.documentElement.lang + (o.wide.has('report') ? 'w' : '') + (o.full.get(o.report.ev.id) ? 'f' : ''), render: reportCard });
-  ui.story.hidden = !top.length;
   ui.list.classList.toggle('tl--narrowed', narrowed);
   ui.empty.hidden = !(narrowed && !o.blocks.length && !o.older);
 
-  if (o.jump === 'top') { o.jump = null; toTop(); } else if (o.jump === 'end' || o.follow) { o.jump = null; toEnd(); } else if (o.place) { if (goToPlace(o.place)) o.place = null; else o.place = null; } else goToPlace(place);
+  const jump = o.jump;
+  o.jump = null;
+  if (jump === 'top') toTop();
+  else if (jump && jump !== 'end' && toBlock(jump)) { /* there */ } else if (jump === 'end' || o.follow) toEnd();
+  else if (o.place) { if (goToPlace(o.place) || !o.prev) o.place = null; } else goToPlace(place);
   if (S.stepQuery || highlighted) highlight(needleNow());
   tickTimeline();
 }

@@ -1,7 +1,7 @@
 // What a person does with the console, in a real browser against the real server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { workspace, openPage, openAgent, title, showAll, roster, row, steps, step, openStep, isOpen, agentPane, words, loose, assertQuiet, until, T, skip, devices } from './harness.mjs';
+import { workspace, openPage, openAgent, title, showAll, roster, row, steps, step, openStep, isOpen, agentPane, expandAll, loose, assertQuiet, until, T, skip, devices } from './harness.mjs';
 
 const w = workspace();
 test.after(() => w.close());
@@ -25,7 +25,7 @@ journey('the newest conversation opens by itself and lists every subagent with i
   await showAll(page);
   const list = await text(roster(page));
   for (const key of M.sessions.current.agents) {
-    const words = name(key).replace(/^Granska: /, ''); // under the heading "Granska" the row only says the rest
+    const words = name(key).replace(/^Review: /, ''); // under the heading "Review" the row only says the rest
     assert.ok((await text(row(page, A[key]))).includes(words), 'not in the list: ' + key);
   }
   const has = async (key, word) => assert.ok((await text(row(page, A[key]))).match(loose(word)) || (await row(page, A[key]).getAttribute('aria-label') || '').match(loose(word)), `${key} should say "${word}": ${await text(row(page, A[key]))}`);
@@ -35,7 +35,7 @@ journey('the newest conversation opens by itself and lists every subagent with i
   await has('failed', T('status.failed'));
   await has('stalled', T('status.quietFor'));
   assert.ok(!list.includes('Summarise the conversation'), 'internal agents are not in the list');
-  assert.ok(list.includes('granska lagret') || list.includes('granska-lagret'), 'the workflow run has its name');
+  assert.ok(list.includes('review stock') || list.includes('review-stock'), 'the workflow run has its name');
 });
 
 journey('internal subagents can be shown on request', async (page) => {
@@ -47,12 +47,12 @@ journey('internal subagents can be shown on request', async (page) => {
 journey('open one subagent: task, steps and report', async (page) => {
   await openAgent(page, A.report);
   assert.match(new URL(page.url()).hash, /^#\S+/, 'the address remembers the open agent');
-  const all = await until(async () => { const t = await text(steps(page)); return t.includes('Listan har 42 rader') && t; }, 'the report');
+  const all = await until(async () => { const t = await text(steps(page)); return t.includes('The list has 42 rows') && t; }, 'the report');
   const at = (x) => all.toLowerCase().indexOf(x.toLowerCase());
-  for (const x of [T('block.promptTitle'), A.report.prompt, 'Två rader saknar pris. Jag kontrollerar dem.']) assert.ok(at(x) >= 0, 'missing: ' + x);
-  assert.ok(at(A.report.prompt) < at('Två rader saknar pris'), 'the task comes before the work');
+  for (const x of [T('block.promptTitle'), A.report.prompt, 'Two rows have no price. I will check them.']) assert.ok(at(x) >= 0, 'missing: ' + x);
+  assert.ok(at(A.report.prompt) < at('Two rows have no price'), 'the task comes before the work');
   assert.ok(all.toLowerCase().includes(T('block.reportTitle').toLowerCase()));
-  assert.ok(all.includes('lager.csv'), 'steps name the file');
+  assert.ok(all.includes('stock.csv'), 'steps name the file');
   assert.match(await text(agentPane(page)), loose(T('status.completed')));
 });
 
@@ -62,14 +62,59 @@ journey('open a step: what was sent and what came back, failures marked', async 
   await failed.waitFor();
   assert.match(await text(failed), loose(T('block.toolFailed')));
   await openStep(page, /Count rows without a price/);
-  await steps(page).getByText('grep -c ";;" lager.csv').first().waitFor();
+  await steps(page).getByText('grep -c ";;" stock.csv').first().waitFor();
   await steps(page).getByText('No such file or directory').first().waitFor();
   await failed.click();
   assert.equal(await isOpen(failed), false);
-  const other = step(page, /lager\.csv/);
+  const other = step(page, /stock\.csv/);
   await other.focus();
   await page.keyboard.press('Enter'); // the keyboard opens steps too
   assert.equal(await isOpen(other), true);
+});
+
+journey('one press to what an agent concluded, or to what stopped it', async (page) => {
+  const inView = (loc) => loc.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 40; });
+  await openAgent(page, A.report);
+  await steps(page).getByText(A.report.prompt).waitFor(); // it opens at the task
+  await agentPane(page).getByRole('button', { name: T('agent.jumpToReport'), exact: true }).click();
+  await until(() => inView(steps(page).getByRole('heading', { name: T('block.reportTitle'), exact: true })), 'the final report on screen');
+  await openAgent(page, A.failed);
+  await agentPane(page).getByRole('button', { name: T('agent.jumpToError'), exact: true }).click();
+  await until(() => inView(steps(page).getByText('API Error: 529 Overloaded.', { exact: false }).first()), 'the error on screen');
+  assert.equal(await agentPane(page).getByRole('button', { name: T('agent.jumpToReport') }).count(), 0, 'no report to go to');
+}, { size: { width: 1280, height: 560 } });
+
+journey('what to show: tools, thoughts and system info can be put away, and stay away', async (page) => {
+  await openAgent(page, A['thinking-text']);
+  const chip = (key) => agentPane(page).getByRole('button', { name: T('agent.' + key), exact: true });
+  const thought = steps(page).getByText('Sorting by shelf would match how people walk through the store.');
+  await thought.waitFor();
+  await chip('showThoughts').click();
+  await until(async () => (await thought.count()) === 0, 'the thoughts to go');
+  await openAgent(page, A.report);
+  await step(page, /stock\.csv/).waitFor();
+  await chip('showTools').click();
+  await until(async () => (await step(page, /stock\.csv/).count()) === 0, 'the tools to go');
+  await page.reload();
+  await title(page, A.report).waitFor();
+  assert.equal(await chip('showTools').getAttribute('aria-pressed'), 'false', 'remembered');
+  await chip('showTools').click();
+  await step(page, /stock\.csv/).waitFor();
+  await expandAll(page);
+  await steps(page).getByText('grep -c ";;" stock.csv').first().waitFor();
+  await agentPane(page).getByRole('button', { name: T('agent.collapseAll'), exact: true }).click();
+  await until(async () => !(await isOpen(step(page, /Count rows without a price/))), 'the steps to fold');
+});
+
+journey('only the steps that failed, from the facts', async (page) => {
+  await openAgent(page, A.report);
+  await step(page, /Count rows without a price/).waitFor();
+  const facts = page.getByLabel(T('a11y.facts'));
+  await facts.getByRole('button', { name: T('facts.errorsShow'), exact: true }).click();
+  await until(async () => !(await text(steps(page))).includes('Two rows have no price'), 'the rest to go');
+  await step(page, /Count rows without a price/).waitFor();
+  await agentPane(page).getByRole('button', { name: T('agent.onlyErrors'), exact: true }).click();
+  await steps(page).getByText('Two rows have no price. I will check them.').waitFor();
 });
 
 journey('thinking: the words when the log has them, else how long and one explanation', async (page) => {
@@ -77,7 +122,7 @@ journey('thinking: the words when the log has them, else how long and one explan
   await steps(page).getByText('Sorting by shelf would match how people walk through the store.').waitFor();
   assert.ok(!(await text(agentPane(page))).includes('showThinkingSummaries'), 'nothing to explain when the words are there');
   await openAgent(page, A.report);
-  const pane = await until(async () => { const t = await text(agentPane(page)); return t.includes('Listan har 42 rader') && t; }, 'the report');
+  const pane = await until(async () => { const t = await text(agentPane(page)); return t.includes('The list has 42 rows') && t; }, 'the report');
   assert.match(pane, loose(T('block.thinkingBannerAll').split('.')[0]));
   const why = agentPane(page).getByRole('button', { name: T('block.thinkingWhy') });
   if (await why.count()) await why.first().click();
@@ -110,16 +155,16 @@ journey('stopped, failed and silent agents say so and show no made-up report', a
 
 journey('workflow agents: the task is the computed one, a structured answer is readable', async (page) => {
   await openAgent(page, A['wf-schema']);
-  await until(async () => (await text(steps(page))).includes('Granska antalet i listan.'), 'the task');
-  assert.match(await text(steps(page)), /fel\W*2\b/i);
+  await until(async () => (await text(steps(page))).includes('Review the amounts in the list.'), 'the task');
+  assert.match(await text(steps(page)), /mistakes\W*2\b/i);
 });
 
 journey('a result that was saved to its own file, and a picture', async (page, p) => {
   await openAgent(page, A.spilled);
   await openStep(page, /cat server\.log/);
   await steps(page).getByRole('button', { name: loose(T('block.toolShowWhole')) }).first().click();
-  await until(async () => (await steps(page).textContent()).includes('slutet av loggen'), 'the whole result');
-  await openStep(page, /skarmbild\.png/);
+  await until(async () => (await steps(page).textContent()).includes('end of the log'), 'the whole result');
+  await openStep(page, /screenshot\.png/);
   const img = steps(page).locator('img').first();
   await img.waitFor();
   assert.match(await img.getAttribute('src'), /^data:image\/png;base64,/);
@@ -132,18 +177,18 @@ journey('search: among the subagents and inside one', async (page) => {
   const find = page.getByPlaceholder(T('agent.searchAgentsPlaceholder'));
   await find.fill('äppelmust');
   await until(async () => (await row(page, A.report).count()) === 0, 'the list to narrow');
-  assert.ok(await row(page, A.swedish).count());
-  await find.fill('finns inte alls');
-  await until(async () => /Hittade inget/.test(await text(roster(page))) || (await text(roster(page))).includes(T('roster.clearSearch')), 'a word about no hits');
+  assert.ok(await row(page, A.unicode).count());
+  await find.fill('not there at all');
+  await until(async () => (await text(roster(page))).includes(T('empty.searchNoHit', { query: 'not there at all' })), 'a word about no hits');
   await find.fill('');
   await openAgent(page, A.report);
   const inside = page.getByPlaceholder(T('agent.searchPlaceholder'));
   await inside.waitFor(); // appears together with the steps
-  await inside.fill('LAGER.CSV:19');
+  await inside.fill('STOCK.CSV:19');
   await until(async () => loose(T('agent.searchHits_one', { n: 1 })).test(await text(agentPane(page))), '1 hit');
-  assert.ok(!(await text(steps(page))).includes('Två rader saknar pris'), 'other steps are out of the way');
-  await inside.fill('zzz-inget');
-  await until(async () => (await text(agentPane(page))).includes(T('empty.searchNoHit', { query: 'zzz-inget' })), 'a word about no hits');
+  assert.ok(!(await text(steps(page))).includes('Two rows have no price'), 'other steps are out of the way');
+  await inside.fill('zzz-nothing');
+  await until(async () => (await text(agentPane(page))).includes(T('empty.searchNoHit', { query: 'zzz-nothing' })), 'a word about no hits');
 });
 
 journey('filters narrow the list', async (page) => {
@@ -162,21 +207,15 @@ journey('filters narrow the list', async (page) => {
   await row(page, A.running).waitFor();
 });
 
-journey('language: English everywhere, and it is remembered', async (page) => {
+journey('English everywhere: no raw keys, no empty places, whatever the browser prefers', async (page) => {
   await openAgent(page, A.report);
-  const E = words('en');
-  await page.getByRole('button', { name: T('app.otherLanguageLabel') }).or(page.getByRole('button', { name: T('app.otherLanguage'), exact: true })).first().click();
-  await roster(page, E).waitFor();
   assert.equal(await page.getAttribute('html', 'lang'), 'en');
   const body = await text(page.locator('body'));
-  assert.ok(body.toLowerCase().includes(E('block.reportTitle').toLowerCase()));
-  for (const sv of ['app.live', 'block.promptTitle', 'block.reportNote', 'facts.started', 'roster.sectionActive', 'agent.depthMedium']) if (T(sv) !== E(sv)) assert.ok(!body.includes(T(sv)), 'Swedish left on the page: ' + T(sv));
-  assert.doesNotMatch(body, /\{\w+\}|\b(app|agent|block|roster|status|tool|facts)\.[a-z]+[A-Za-z_]*\b/, 'no raw placeholders or keys');
-  await page.reload();
-  await roster(page, E).waitFor();
-});
+  assert.doesNotMatch(body, /\{\w+\}|\b(app|agent|block|roster|status|tool|cmd|facts)\.[a-z]+[A-Za-z_]*\b/, 'no raw placeholders or keys');
+  assert.equal(await page.getByRole('button', { name: /svenska|language/i }).count(), 0);
+}, { locale: 'sv-SE' });
 
-journey('theme: switches, is remembered, and both are readable', async (page) => {
+journey('theme: dark from the start, light only when picked, remembered, and both are readable', async (page) => {
   await openAgent(page, A.report);
   const look = () => page.evaluate(() => {
     const px = (c) => { const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
@@ -185,30 +224,30 @@ journey('theme: switches, is remembered, and both are readable', async (page) =>
     return { bg, contrast: (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05) };
   });
   const dark = await look();
-  assert.ok(dark.bg < 0.1, 'follows the computer: dark');
+  assert.ok(dark.bg < 0.1, 'dark, also on a computer set to light');
   await page.getByRole('button', { name: T('app.themeToLight') }).click();
   const light = await until(async () => { const l = await look(); return l.bg > 0.6 && l; }, 'the light theme');
   assert.ok(dark.contrast >= 7 && light.contrast >= 7, `contrast ${dark.contrast} / ${light.contrast}`);
   await page.reload();
   await row(page, A.report).waitFor();
   assert.ok((await look()).bg > 0.6, 'remembered');
-});
+}, { colorScheme: 'light' });
 
 journey('other conversations: Windows, old layouts and one without subagents', async (page) => {
   await row(page, A.report).waitFor();
   const pick = async (key) => {
-    await page.getByRole('button', { name: T('conversation.pick') }).or(page.getByRole('button', { name: /^(Gå igenom|Kolla att|Vad betyder|Hitta felet|Jämför två)/ })).first().click();
+    await page.getByRole('button', { name: T('conversation.pick') }).or(page.getByRole('button', { name: /^(Go through|Check that|What does|Find the mistake|Compare two)/ })).first().click();
     await page.getByRole('dialog').or(page.getByRole('listbox')).or(page.getByRole('menu')).first().locator('button, a, [role="option"], [role="menuitem"]').filter({ hasText: M.sessions[key].title }).first().click();
   };
   await pick('windows');
   await openAgent(page, A.windows);
-  await steps(page).getByText('Två filer: lager.csv och kvitton.txt.').waitFor();
+  await steps(page).getByText('Two files: stock.csv and receipts.txt.').waitFor();
   await pick('flat');
-  await until(async () => (await text(roster(page))).includes('Varför går det inte') || (await text(roster(page))).includes('Sök efter felet'), 'the agent of the flat layout');
+  await until(async () => (await text(roster(page))).includes('Why is it impossible') || (await text(roster(page))).includes('Search for the mistake'), 'the agent of the flat layout');
   assert.ok(!(await text(roster(page))).includes('Warmup'), 'warm-up agents stay hidden');
   await pick('inline');
-  await until(async () => /Beskriv det första|Undersök det första/.test(await text(roster(page))), 'the agents stored inside the conversation');
-  assert.match(await text(roster(page)), /Beskriv det andra|Undersök det andra/);
+  await until(async () => /Describe the first|Look into the first one/.test(await text(roster(page))), 'the agents stored inside the conversation');
+  assert.match(await text(roster(page)), /Describe the second|Look into the second one/);
   await pick('empty').catch(async () => { await page.getByRole('button', { name: loose(T('conversation.withoutAgents')) }).first().click(); await pick('empty'); });
   await until(async () => (await text(page.locator('body'))).includes(T('empty.noSubagentsTitle')), 'a friendly empty page');
 });
@@ -233,7 +272,7 @@ journey('phone: list, into one subagent, and back again', async (page) => {
   await row(page, A.report).tap();
   await title(page, A.report).waitFor();
   assert.equal(await roster(page).isVisible(), false, 'the subagent has the screen to itself');
-  await until(async () => (await text(steps(page))).includes('Listan har 42 rader'), 'the report');
+  await until(async () => (await text(steps(page))).includes('The list has 42 rows'), 'the report');
   await fits('agent');
   for (const b of await agentPane(page).getByRole('button').all()) { if (!(await b.isVisible())) continue; const box = await b.boundingBox(); assert.ok(box.height >= 24, 'too small to tap: ' + await b.innerText()); }
   await page.getByRole('button', { name: T('app.backToAll') }).or(page.getByRole('link', { name: T('app.backToAll') })).or(page.getByRole('button', { name: T('app.back') })).first().tap();

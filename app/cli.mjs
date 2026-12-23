@@ -11,16 +11,13 @@ import { resolveRoots } from './server/roots.mjs';
 import { Index } from './server/index.mjs';
 import { createApp, listenWithFallback, staticTable, APP, API_VERSION, DEFAULT_PORT } from './server/http.mjs';
 import { openBrowser, canOpenBrowser } from './server/open-browser.mjs';
-import { detectLang, TEXT } from './server/text.mjs';
+import { TEXT as T } from './server/text.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const { version } = JSON.parse(fs.readFileSync(path.join(HERE, '.claude-plugin', 'plugin.json'), 'utf8'));
 const say = (s) => process.stdout.write(s + '\n');
 const complain = (s) => process.stderr.write(s + '\n');
 
-// The language has to be known before the options are checked: a mistake is explained in it too.
-const wished = process.argv.join('\n').match(/\n--lang[=\n](sv|en)(?:\n|$)/);
-let T = TEXT[wished ? wished[1] : detectLang()];
 function fail(msg) { complain(msg + '\n\n' + T.help(version, DEFAULT_PORT)); process.exit(2); }
 
 let args;
@@ -32,23 +29,20 @@ try {
     options: {
       port: { type: 'string' }, 'no-open': { type: 'boolean' }, lan: { type: 'boolean' },
       root: { type: 'string', multiple: true }, export: { type: 'string' }, session: { type: 'string' },
-      lang: { type: 'string' }, redact: { type: 'boolean' }, 'no-redact': { type: 'boolean' }, token: { type: 'boolean' },
+      redact: { type: 'boolean' }, 'no-redact': { type: 'boolean' }, token: { type: 'boolean' },
       'allow-host': { type: 'string', multiple: true }, 'no-watch': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   }).values;
 } catch (e) { fail(T.badOption(e.message)); }
-const pageLang = args.lang || 'sv'; // the text in this window follows the computer, the page only what was asked for
-args = { port: String(DEFAULT_PORT), lang: detectLang(), root: [], 'allow-host': [], ...args };
-if (args.lang !== 'sv' && args.lang !== 'en') fail(T.badLang);
-T = TEXT[args.lang];
+args = { port: String(DEFAULT_PORT), root: [], 'allow-host': [], ...args };
 if (args.help) { say(T.help(version, DEFAULT_PORT).trimEnd()); process.exit(0); }
 if (args.version) { say(version); process.exit(0); }
 const port = /^\d{1,5}$/.test(args.port) ? Number(args.port) : -1;
 if (port < 0 || port > 65535) fail(T.badPort);
 if (args.session !== undefined && !/^[A-Za-z0-9_-]{1,80}$/.test(args.session)) fail(T.badSession);
 for (const h of args['allow-host']) if (!/^[A-Za-z0-9]([A-Za-z0-9.-]{0,250}[A-Za-z0-9])?(:\d{1,5})?$/.test(h)) fail(T.badHost(h));
-for (const r of args.root) if (!fs.existsSync(r)) fail(T.noFolder(r));
+for (const r of args.root) if (!fs.statSync(r, { throwIfNoEntry: false })?.isDirectory()) fail(T.noFolder(r));
 
 const roots = resolveRoots({ extra: args.root.map((r) => path.resolve(r)) });
 if (!roots.length) { complain(T.none); process.exit(1); }
@@ -60,7 +54,7 @@ if (args.export !== undefined) {
   index.readRegistry();
   try {
     if (![...index.sessions.keys()].some((id) => !args.session || id === args.session)) { complain(T.noSession); process.exit(1); }
-    const out = await exportSnapshot(index, { file: path.resolve(args.export), session: args.session || null, lang: pageLang, coreFile: path.join(HERE, 'core', 'normalize.mjs'), version });
+    const out = await exportSnapshot(index, { file: path.resolve(args.export), session: args.session || null, version });
     say(T.wrote(out.file, Math.round(out.bytes / 1024), out.agents, out.events));
     if (out.limits) say(T.shortened);
   } catch (e) { complain(T.exportFailed(e.message)); process.exit(1); }
@@ -98,7 +92,7 @@ if (!guarded && port !== 0 && (await probe(port))) {
 
 const index = new Index({ roots, redact: Boolean(args.redact), watch: !args['no-watch'] });
 const app = createApp({
-  index, version, lang: pageLang, lan: Boolean(args.lan), extraHosts: args['allow-host'],
+  index, version, lan: Boolean(args.lan), extraHosts: args['allow-host'],
   token: args.token ? crypto.randomBytes(18).toString('base64url') : undefined,
   staticFiles: staticTable({ web: path.join(HERE, 'web'), core: path.join(HERE, 'core') }),
   log: process.env.SUBAGENT_CONSOLE_DEBUG ? (what, e) => complain(`${what}: ${e && e.stack ? e.stack : e}`) : undefined,

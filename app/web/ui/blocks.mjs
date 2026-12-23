@@ -1,7 +1,7 @@
 // Draws one block of the timeline. Text from the log only ever becomes text nodes.
 import { h, icon, st, copyText } from './dom.mjs';
-import { t, tn, tx, num, locale, getLang } from './i18n.mjs';
-import { clean, dur, durFine, full, hms, size, firstLine } from './format.mjs';
+import { t, tn, tx, num, LOCALE } from './i18n.mjs';
+import { clean, dur, durFine, full, hms, size, firstLine, plain } from './format.mjs';
 import { inline, md } from './markdown.mjs';
 import { S, dirty, cwd, session, agentById } from './store.mjs';
 import { kindOf, stepIcon, sentence, resultLabel, diffOf, inputText } from './steps.mjs';
@@ -76,9 +76,10 @@ function toggleWide(key, ev, btn) {
 function foldable(b, text, moreKey, limit) {
   const gone = notInCopy(b.ev);
   const long = text.length > limit || text.split('\n').length > limit / 55 || (b.ev.truncated && !gone);
-  const all = S.depth === 'all' || S.open.wide.has(b.key);
+  const flat = S.open.expand;
+  const all = flat || S.open.wide.has(b.key);
   const body = h('div', { class: 'prose' + (long && !all ? ' prose--cut' : '') }, prose(text), gone ? h('p', { class: 'io__more' }, t('block.toolNotInCopy')) : null);
-  if (!long || S.depth === 'all') { if (b.ev.truncated && !gone && !S.open.full.get(b.ev.id) && S.depth === 'all') return [body, moreButton()]; return body; }
+  if (!long || flat) { if (b.ev.truncated && !gone && !S.open.full.get(b.ev.id) && flat) return [body, moreButton()]; return body; }
   function moreButton() {
     return h('button', { class: 'linkbtn more', type: 'button', 'aria-expanded': all, data: { fk: 'more' + b.key }, on: { click: (e) => toggleWide(b.key, b.ev, e.currentTarget) } }, t(all ? 'app.showLess' : moreKey));
   }
@@ -244,7 +245,7 @@ function detail(step) {
 
 /* --------------------------------------------------------------- a step */
 
-export function isOpen(key) { const o = S.open; return S.depth === 'all' ? !o.closed.has(key) : o.opened.has(key); }
+export function isOpen(key) { const o = S.open; return o.expand ? !o.closed.has(key) : o.opened.has(key); }
 
 export function childAgent(step) {
   const s = session();
@@ -253,10 +254,22 @@ export function childAgent(step) {
   return s.agents.find((a) => (step.callId && a.toolUseId === step.callId) || (id && a.agentId === id)) || null;
 }
 
+/** "Done in 2 min 34 s", or how the subagent is doing right now. */
+function childWord(a) {
+  const ms = markOf(a) === 'completed' && a.startedAt && a.endedAt ? a.endedAt - a.startedAt : 0;
+  return ms ? t('block.doneIn', { duration: dur(ms) }) : wordOf(a);
+}
+
 function stepRow(step, act) {
   const bad = failed(step);
   const child = kindOf(step.tool) === 'Agent' ? childAgent(step) : null;
-  const label = resultLabel(step, child ? { word: wordOf(child) } : null);
+  const label = resultLabel(step, child ? { word: childWord(child) } : null);
+  // a started subagent is a door, not a drawer: its task and its answer are on its own page
+  if (child && !bad && !step.input.resume) {
+    return h('div', { class: 'tool toolwrap toolwrap--link', data: { key: step.key } },
+      h('div', { class: 'tool__sum tool__sum--link' }, icon(stepIcon(step)), h('span', { class: 'tool__what' }, sentence(step, cwd(), step.open)), h('span', { class: 'tool__res' }, label)),
+      h('button', { class: 'btn btn--small', type: 'button', data: { fk: 'o' + step.key }, 'aria-label': t('agent.openAgent') + ' ' + clean(child.description), on: { click: () => act.go(child.id) } }, t('agent.openAgent')));
+  }
   const took = step.result && step.result.durationMs ? t('block.stepTime', { time: hms(step.ts), duration: durFine(step.result.durationMs) }) : step.ts ? hms(step.ts) : '';
   const box = h('details', { class: 'tool' + (bad ? ' tool--failed' : step.open ? ' tool--running' : ''), data: { key: step.key } },
     h('summary', { class: 'tool__sum', title: took, data: { fk: 's' + step.key } }, icon(stepIcon(step)),
@@ -273,8 +286,7 @@ function stepRow(step, act) {
   });
   const extra = [];
   if (step.result && step.result.images && !bad) extra.push(h('div', { class: 'tool__pics' }, thumbs(step.result)));
-  if (!child) return extra.length ? h('div', { class: 'toolwrap' }, box, extra) : box;
-  return h('div', { class: 'toolwrap toolwrap--link' }, box, h('button', { class: 'btn btn--small', type: 'button', data: { fk: 'o' + step.key }, 'aria-label': t('agent.openAgent') + ' ' + child.description, on: { click: () => act.go(child.id) } }, t('agent.openAgent')));
+  return extra.length ? h('div', { class: 'toolwrap' }, box, extra) : box;
 }
 
 export function runSentence(steps, from, to) {
@@ -286,7 +298,7 @@ export function runSentence(steps, from, to) {
     g.add(file || x.key);
   }
   const parts = Object.entries(groups).map(([k, g]) => [k, g.size]).sort((a, b) => b[1] - a[1]).map(([k, n]) => tn('tool.sum' + k, n));
-  let list = new Intl.ListFormat(locale(), { style: 'long', type: 'conjunction' }).format(parts);
+  let list = new Intl.ListFormat(LOCALE, { style: 'long', type: 'conjunction' }).format(parts);
   list = list.charAt(0).toUpperCase() + list.slice(1) + '.';
   const bad = steps.filter(failed).length;
   const d = from && to ? to - from : 0;
@@ -324,38 +336,34 @@ function answer(it) {
   return v && typeof v === 'object' ? structured(v, 0) : prose(text);
 }
 
-export function reportCard(it) {
-  const text = wholeText(it.ev);
-  const long = text.length > 2600 || text.split('\n').length > 44;
-  const all = S.depth === 'all' || S.open.wide.has('report');
-  return h('section', { class: 'card report', data: { key: 'report' }, 'aria-label': t('block.reportTitle') },
-    h('header', { class: 'card__head' }, h('span', { class: 'card__icon' }, icon('flag')), h('h3', null, t('block.reportTitle')), h('span', { class: 'card__note' }, t('block.reportNote')), copyButton(() => wholeText(it.ev))),
-    h('div', { class: 'card__body' },
-      h('div', { class: 'prose' + (long && !all ? ' prose--cut prose--cutlong' : '') }, answer(it)),
-      long && S.depth !== 'all' ? h('button', { class: 'btn more', type: 'button', 'aria-expanded': all, data: { fk: 'morereport' }, on: { click: (e) => toggleWide('report', it.ev, e.currentTarget) } }, t(all ? 'app.showLess' : 'block.reportShowAll')) : null));
+function reportCard(it) {
+  if (it.ev.truncated && !notInCopy(it.ev)) fetchWhole(it.ev); // the one text nobody should have to ask twice for
+  return h('section', { class: 'card report', 'aria-label': t('block.reportTitle') },
+    h('header', { class: 'card__head' }, h('h3', null, t('block.reportTitle')), h('span', { class: 'card__note' }, t('block.reportNote')), copyButton(() => wholeText(it.ev))),
+    h('div', { class: 'card__body' }, h('div', { class: 'prose' }, answer(it)), notInCopy(it.ev) ? h('p', { class: 'io__more' }, t('block.toolNotInCopy')) : null));
 }
 
 /* -------------------------------------------------------------- blocks */
 
 export function blockSig(b, tail) {
   const o = S.open;
-  const base = getLang() + S.depth[0] + (o.wide.has(b.key) ? 'w' : '') + (b.pre || 0) + '|' + (b.ts || '');
+  const base = (S.open.expand ? 'x' : '') + (S.show.tools ? '' : 's') + (o.wide.has(b.key) ? 'w' : '') + (b.pre || 0) + '|' + (b.ts || '');
   switch (b.k) {
     case 'run': return base + (o.unfolded.has(b.key) ? 'u' : '') + (tail && b.steps.length > FOLD_AT ? 't' : '') + b.thought + b.steps.map((x) => {
       const child = kindOf(x.tool) === 'Agent' ? childAgent(x) : null;
       const w = ['w:', 'r:', 'd:'].map((p) => (o.wide.has(p + x.key) ? '1' : '')).join('.');
       return x.key + (x.result ? (x.result.ok === false ? 'x' : 'k') + (o.full.get(x.result.id) ? 'f' : '') : x.open ? '…' : '-') + w + (child ? child.id + markOf(child) + (markOf(child) === 'quiet' ? wordOf(child) : '') : '');
     }).join(',');
-    case 'system': return base + b.events.length;
+    case 'system': return base + b.events.length + Boolean(o.prev);
     case 'live': return base + b.text;
     case 'end': return base + b.mark;
     case 'older': case 'newer': return base + b.busy + b.n;
-    case 'hidden': case 'dropped': case 'unread': return base + b.n;
-    default: return base + (b.ev && o.full.get(b.ev.id) ? 'f' : '') + (b.role || '') + (b.linked ? 'l' : '');
+    case 'dropped': case 'unread': return base + b.n;
+    default: return base + (b.ev && o.full.get(b.ev.id) ? 'f' : '') + (b.role || '');
   }
 }
 
-/** act: { opened(), go(agentId), unfold(key), older(), newer(), depth(name), top() } */
+/** act: { opened(), go(agentId), unfold(key), older(), newer() } */
 export function drawBlock(b, act, tail) {
   const o = S.open;
   switch (b.k) {
@@ -363,8 +371,8 @@ export function drawBlock(b, act, tail) {
       const total = b.events.reduce((n, e) => n + (e.bytes || e.chars || 0), 0);
       const names = new Map();
       for (const e of b.events) { const k = e.name || e.subtype || 'system'; const g = names.get(k) || { n: 0, bytes: 0, text: '' }; g.n++; g.bytes += e.bytes || e.chars || 0; if (!g.text && e.text) g.text = e.text; names.set(k, g); }
-      const only = b.events.length === 1;
-      return wrap('system', b, icon('layers'), h('details', { class: 'fold' }, h('summary', null, chevron(), h('span', null, only ? t('block.systemInline', { size: size(total) }) : t('block.systemMany', { n: num(b.events.length), size: size(total) }))),
+      const say = o.prev ? t('block.systemPartial') : b.events.length === 1 ? t('block.systemInline', { size: size(total) }) : t('block.systemMany', { n: num(b.events.length), size: size(total) });
+      return wrap('system', b, icon('layers'), h('details', { class: 'fold' }, h('summary', null, chevron(), h('span', null, say)),
         h('p', { class: 'fold__note' }, t('block.systemNote')),
         h('ul', { class: 'fold__list' }, [...names].map(([name, g]) => h('li', null, h('div', null, h('span', null, name.replace(/_/g, ' ') + (g.n > 1 ? ' (' + num(g.n) + ')' : '')), g.text ? h('p', { class: 'fold__text' }, clean(g.text)) : null), h('span', { class: 'num' }, size(g.bytes)))))));
     }
@@ -372,9 +380,11 @@ export function drawBlock(b, act, tail) {
       const from = b.ev.agentId ? (session().agents || []).find((x) => x.agentId === b.ev.agentId) : null;
       const name = clean((from && from.description) || b.ev.name || '');
       const title = b.sort === 'compact_summary' ? t('block.compactTitle') : b.sort === 'task_notification' || !name ? t('block.noticeTitle') : t(b.sort === 'agent_report' ? 'block.mailReport' : 'block.mailMessage', { name });
-      return wrap('mail', b, icon(b.sort === 'compact_summary' ? 'layers' : 'say'), h('details', { class: 'fold fold--mail' }, h('summary', null, chevron(), h('span', null, title + ' '), h('span', { class: 'fold__peek' }, firstLine(b.text.replace(/^[#\s*]+/, ''), 90))), h('div', { class: 'prose' }, prose(wholeText(b.ev)))));
+      return wrap('mail', b, icon(b.sort === 'compact_summary' ? 'layers' : 'say'), h('details', { class: 'fold fold--mail' }, h('summary', null, chevron(), h('span', null, title + ' '), h('span', { class: 'fold__peek' }, firstLine(plain(b.text), 90))), h('div', { class: 'prose' }, prose(wholeText(b.ev)))));
     }
     case 'prompt': {
+      // what the person wrote themselves is known to them: one line, so that the task stands first
+      if (b.role === 'before') return wrap('mail', b, icon('say'), h('details', { class: 'fold fold--mail' }, h('summary', null, chevron(), h('span', null, t('block.userPrompt') + ' '), h('span', { class: 'fold__peek' }, firstLine(plain(b.text), 90))), h('div', { class: 'prose' }, prose(wholeText(b.ev)))));
       const a = agentById(o.id);
       const parent = a && a.parentId && !/\.main$/.test(a.parentId) ? agentById(a.parentId) : null;
       const title = b.role === 'task' ? t('block.promptTitle') : b.role === 'later' ? t('block.followUpTitle') : t('block.userPrompt');
@@ -390,15 +400,13 @@ export function drawBlock(b, act, tail) {
       return wrap('think', b, icon('dots'), h('div', { class: 'think' }, h('p', { class: 'think__head' }, head, b.state === 'summary' || b.state === 'highlights' ? h('span', { class: 'think__sort' }, t('block.thinkingSummary')) : null), h('div', { class: 'think__body' }, foldable(b, wholeText(b.ev), 'app.showMore', 1100))));
     }
     case 'text':
-      if (b.linked) return wrap('report', b, icon('flag'), h('p', { class: 'handin' }, t('tool.SubagentHandback'), ' ', h('button', { class: 'linkbtn', type: 'button', on: { click: act.top } }, t('agent.jumpToReport'))));
       return wrap('text', b, icon('say'), h('div', { 'aria-label': t('block.textLabel'), role: 'group' }, foldable(b, wholeText(b.ev), 'app.showMore', 1800)));
     case 'report':
-      if (b.linked) return wrap('report', b, icon('flag'), h('p', { class: 'handin' }, t('tool.SubagentHandback'), ' ', h('button', { class: 'linkbtn', type: 'button', on: { click: act.top } }, t('agent.jumpToReport'))));
       return wrap('report', b, icon('flag'), reportCard(b));
     case 'run': {
       const key = b.key;
-      const flat = S.depth === 'all';
-      const short = S.depth === 'short';
+      const flat = o.expand;
+      const short = !S.show.tools;
       const canFold = !flat && (short || b.steps.length > FOLD_AT);
       const open = !canFold || o.unfolded.has(key);
       const shown = open ? b.steps : short ? [] : visibleSteps(b, tail);
@@ -425,8 +433,6 @@ export function drawBlock(b, act, tail) {
       return h('li', { class: 'pager' }, h('button', { class: 'btn', type: 'button', disabled: b.busy, data: { fk: b.k }, on: { click: b.k === 'older' ? act.older : act.newer } }, b.busy ? t('loading.older') : t(b.k === 'older' ? 'agent.olderSteps' : 'agent.newerSteps')));
     case 'unread': return h('li', { class: 'hiddenline', data: { key: b.key } }, tn('block.unread', b.n));
     case 'dropped': return h('li', { class: 'hiddenline' }, tn('block.dropped', b.n));
-    case 'hidden':
-      return h('li', { class: 'hiddenline' }, h('span', null, tn('block.systemHidden', b.n) + '. '), h('button', { class: 'linkbtn', type: 'button', on: { click: () => act.depth('all') } }, t('block.systemShow')));
     default: return h('li');
   }
 }

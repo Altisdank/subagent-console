@@ -1,13 +1,11 @@
-// All visible words come from copy.json: { sv: {...}, en: {...} } with the same keys.
-const S = { copy: { sv: {}, en: {} }, lang: 'sv' };
+// All visible words come from copy.json: { group: { key: text } }.
+let copy = {};
 
-export function setCopy(copy) { S.copy = copy; }
-export function setLang(lang) { S.lang = S.copy[lang] ? lang : 'sv'; return S.lang; }
-export function getLang() { return S.lang; }
-export function locale() { return S.lang === 'sv' ? 'sv-SE' : 'en-GB'; }
+export const LOCALE = 'en-GB';
+export function setCopy(table) { copy = table; }
 
 export function has(key) { return typeof lookup(key) === 'string'; }
-function lookup(key) { return key.split('.').reduce((o, k) => (o === null || o === undefined ? o : o[k]), S.copy[S.lang]); }
+function lookup(key) { return key.split('.').reduce((o, k) => (o === null || o === undefined ? o : o[k]), copy); }
 
 export function t(key, vars) {
   const str = lookup(key);
@@ -15,8 +13,8 @@ export function t(key, vars) {
   return str.replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m));
 }
 
-const nf = {};
-export function num(n) { return (nf[S.lang] || (nf[S.lang] = new Intl.NumberFormat(locale()))).format(n); }
+const nf = new Intl.NumberFormat(LOCALE);
+export function num(n) { return nf.format(n); }
 
 export function tn(key, n, vars) { return t(key + (n === 1 ? '_one' : '_other'), { n: num(n), ...vars }); }
 

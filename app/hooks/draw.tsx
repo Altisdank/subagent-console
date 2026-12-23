@@ -20,9 +20,8 @@ import type {
   ConsoleStatus,
 } from '../types'
 import { sentence } from './steps'
-import { count, fill } from './strings'
-import type { Words } from './strings'
-import { ago, compact, duration, modelName, oneLine, roughly } from './text'
+import { count, fill, words } from './strings'
+import { ago, compact, duration, fitTables, modelName, oneLine, roughly } from './text'
 
 export type Table = Pick<
   Elements['terminal'],
@@ -33,6 +32,12 @@ export type Press = (press: UiPressArgument) => Promise<void>
 
 /** The scrolling Box's right padding: where the terminal's scrollbar shows. */
 export const GUTTER = 3
+
+/** What a box around a text takes of the width: its border and its padding. */
+const FRAME = 4
+
+const scrolling = (isScrolling: boolean) =>
+  isScrolling ? { overflowY: 'scroll' as const } : {}
 
 /** Up to a minute of silence is "Jobbar"; past it, "Tyst i 3 min". */
 const QUIET_MS = 60_000
@@ -130,21 +135,21 @@ const colorOf = (agent: ConsoleAgent, now: number): ThemeKey =>
   isQuiet(agent, now) ? 'warning' : COLOR[agent.status]
 
 /** Never "klar" for silence: it says how long nothing has been written. */
-export const statusText = (words: Words, agent: ConsoleAgent, now: number): string => {
+export const statusText = (agent: ConsoleAgent, now: number): string => {
   const { status } = words
 
   if (isLost(agent, now)) {
     return status.noResult
   }
   if (agent.status === 'stalled' || isQuiet(agent, now)) {
-    return fill(status.quietFor, { duration: roughly(quietOf(agent, now), words) })
+    return fill(status.quietFor, { duration: roughly(quietOf(agent, now)) })
   }
 
   return agent.status === 'stopped' ? status.killed : status[agent.status]
 }
 
 /** What it is doing right now, or '' once it has ended. */
-export const activityText = (words: Words, agent: ConsoleAgent): string => {
+export const activityText = (agent: ConsoleAgent): string => {
   switch (agent.status) {
     case 'pending':
       return words.roster.nowPending
@@ -155,28 +160,28 @@ export const activityText = (words: Words, agent: ConsoleAgent): string => {
         ? words.roster.nowWaitingAgent
         : agent.doing === undefined
           ? words.roster.nowWaiting
-          : sentence(words, agent.doing, true)
+          : sentence(agent.doing, true)
     case 'stalled':
       return words.roster.nowSilent
     case 'running':
       return agent.doing !== undefined
-        ? sentence(words, agent.doing, true)
+        ? sentence(agent.doing, true)
         : (agent.label ?? words.toolNow.thinkingNext)
     default:
       return ''
   }
 }
 
-const took = (words: Words, agent: ConsoleAgent, now: number): string => {
+const took = (agent: ConsoleAgent, now: number): string => {
   if (agent.startedAt === undefined || agent.status === 'pending') {
     return ''
   }
   const ms = (agent.endedAt ?? (isLost(agent, now) ? agent.lastAt : now)) - agent.startedAt
 
-  return ms < 1000 ? '' : duration(ms, words)
+  return ms < 1000 ? '' : duration(ms)
 }
 
-export const summaryText = (words: Words, agents: readonly ConsoleAgent[]): string => {
+export const summaryText = (agents: readonly ConsoleAgent[]): string => {
   const total = agents.length
   const of = (status: ConsoleStatus) => agents.filter(agent => agent.status === status).length
   const running = of('running') + of('waiting')
@@ -206,7 +211,7 @@ export const summaryText = (words: Words, agents: readonly ConsoleAgent[]): stri
 
 type Section = { title: string; agents: ConsoleAgent[] }
 
-const sectionsOf = (words: Words, agents: readonly ConsoleAgent[], now: number): Section[] => {
+const sectionsOf = (agents: readonly ConsoleAgent[], now: number): Section[] => {
   const { roster } = words
   const titleOf = (agent: ConsoleAgent): string =>
     agent.status === 'completed'
@@ -228,7 +233,7 @@ const sectionsOf = (words: Words, agents: readonly ConsoleAgent[], now: number):
 }
 
 /** Each workflow run in one line: its name and how far it has come. */
-const flowLines = (words: Words, agents: readonly ConsoleAgent[]): string[] => {
+const flowLines = (agents: readonly ConsoleAgent[]): string[] => {
   const runs = new Map<string, { name: string; done: number; total: number; lastAt: number }>()
 
   for (const agent of agents) {
@@ -254,7 +259,6 @@ const flowLines = (words: Words, agents: readonly ConsoleAgent[]): string[] => {
 
 /** As many details as the width leaves room for, in this order. */
 const detailsOf = (
-  words: Words,
   agent: ConsoleAgent,
   now: number,
   room: number,
@@ -263,10 +267,10 @@ const detailsOf = (
 ): string => {
   const isOver = agent.endedAt !== undefined
   const wanted = [
-    isOver && isUnderHeading ? '' : statusText(words, agent, now),
-    isOver ? ago(now - agent.lastAt, words) : took(words, agent, now),
-    agent.tokens > 0 ? fill(words.pane.tokens, { n: compact(agent.tokens, words) }) : '',
-    isOver ? took(words, agent, now) : '',
+    isOver && isUnderHeading ? '' : statusText(agent, now),
+    isOver ? ago(now - agent.lastAt) : took(agent, now),
+    agent.tokens > 0 ? fill(words.pane.tokens, { n: compact(agent.tokens) }) : '',
+    isOver ? took(agent, now) : '',
     agent.type,
   ].filter(part => part !== '')
   const kept: string[] = []
@@ -287,13 +291,11 @@ const detailsOf = (
 
 export type ListPresses = {
   open: (agent: ConsoleAgent) => Press
-  language: Press
   whole: (isWhole: boolean) => Press
 }
 
 export const listScreen = (
   table: Table,
-  words: Words,
   marks: Marks,
   seen: {
     agents: readonly ConsoleAgent[]
@@ -303,6 +305,8 @@ export const listScreen = (
     isWhole: boolean
     /** The pane has the keyboard, on the terminal: the key hints help. */
     isKeyed: boolean
+    /** The title stays put while the rows scroll; else the whole tree scrolls. */
+    isHeaderFixed: boolean
     mainAgentId: string | undefined
   },
   press: ListPresses,
@@ -318,8 +322,8 @@ export const listScreen = (
     // The terminal writes `1: ` before a row with a hotkey, then the mark.
     const lead = 5
     const name = oneLine(agent.name, Math.max(12, columns - lead))
-    const dim = detailsOf(words, agent, now, columns - lead - name.length, true)
-    const activity = activityText(words, agent)
+    const dim = detailsOf(agent, now, columns - lead - name.length, true)
+    const activity = activityText(agent)
 
     index += 1
 
@@ -351,28 +355,19 @@ export const listScreen = (
     )
   }
 
-  const sections = sectionsOf(words, agents, now)
-  const flows = flowLines(words, agents)
+  const sections = sectionsOf(agents, now)
+  const flows = flowLines(agents)
 
   return (
     <Box flexDirection="column">
-      <Box justifyContent="space-between" columnGap={1}>
-        <Text weight="semibold">{words.roster.title}</Text>
-        <Button
-          key="language"
-          plain
-          dimColor
-          label={words.app.otherLanguage}
-          onPress={press.language}
-        />
-      </Box>
-      {agents.length > 0 && <Text dimColor>{summaryText(words, agents)}</Text>}
+      <Text weight="semibold">{words.roster.title}</Text>
+      {agents.length > 0 && <Text dimColor>{summaryText(agents)}</Text>}
       {flows.map(line => (
         <Text dimColor wrap="truncate-end">
           {line}
         </Text>
       ))}
-      <Box overflowY="scroll" flexDirection="column" paddingRight={GUTTER}>
+      <Box {...scrolling(seen.isHeaderFixed)} flexDirection="column" paddingRight={GUTTER}>
         {agents.length === 0 && (
           <Box flexDirection="column" paddingTop={1}>
             <Text>{words.empty.noSubagentsTitle}</Text>
@@ -417,14 +412,14 @@ export const listScreen = (
 }
 
 /** The desktop app's small seat: a glance, no controls. */
-export const glance = (table: Table, words: Words, agents: readonly ConsoleAgent[]) => {
+export const glance = (table: Table, agents: readonly ConsoleAgent[]) => {
   const { Box, Text } = table
 
   return (
     <Box flexDirection="column">
       <Text weight="semibold">{words.roster.title}</Text>
       <Text dimColor>
-        {agents.length === 0 ? words.empty.noSubagentsTitle : summaryText(words, agents)}
+        {agents.length === 0 ? words.empty.noSubagentsTitle : summaryText(agents)}
       </Text>
     </Box>
   )
@@ -432,7 +427,6 @@ export const glance = (table: Table, words: Words, agents: readonly ConsoleAgent
 
 /** The list where nothing can draw a pane: a few lines of text. */
 export const listAsText = (
-  words: Words,
   agents: readonly ConsoleAgent[],
   now: number,
 ): string => {
@@ -440,16 +434,16 @@ export const listAsText = (
     return `${words.empty.noSubagentsTitle}. ${words.empty.noConversationsBody}`
   }
   const lines = agents.slice(0, LIST_ROWS).map(agent => {
-    const activity = activityText(words, agent)
+    const activity = activityText(agent)
 
-    return `- ${agent.name}: ${detailsOf(words, agent, now, 80, false)}${activity === '' ? '' : ` (${activity})`}`
+    return `- ${agent.name}: ${detailsOf(agent, now, 80, false)}${activity === '' ? '' : ` (${activity})`}`
   })
 
   if (agents.length > LIST_ROWS) {
     lines.push(`- ${fill(words.pane.more, { n: agents.length - LIST_ROWS })}`)
   }
 
-  return [summaryText(words, agents), '', ...lines].join('\n')
+  return [summaryText(agents), '', ...lines].join('\n')
 }
 
 // ---------------------------------------------------------------------------
@@ -479,18 +473,18 @@ const SILENT = new Set([
   'TodoWrite',
 ])
 
-const cutNote = (table: Table, words: Words, cut: number | undefined) =>
+const cutNote = (table: Table, cut: number | undefined) =>
   cut !== undefined &&
   cut > 0 && <table.Text dimColor>{fill(words.pane.clipped, { n: cut })}</table.Text>
 
 /** A Markdown text, and under it how much of it was left out. */
-const prose = (table: Table, words: Words, row: { text: string; cut?: number }, isDim = false) => {
+const prose = (table: Table, row: { text: string; cut?: number }, isDim = false) => {
   const { Box, Markdown } = table
 
   return (
     <Box flexDirection="column">
       <Markdown text={row.text} {...(isDim ? { dimColor: true } : {})} />
-      {cutNote(table, words, row.cut)}
+      {cutNote(table, row.cut)}
     </Box>
   )
 }
@@ -524,18 +518,17 @@ const titled = (
 const stepColor = (row: Extract<ConsoleRow, { kind: 'tool' }>): ThemeKey =>
   row.isError ? 'error' : row.isRunning ? 'claude' : row.got === undefined ? 'warning' : 'success'
 
-const sentTitle = ({ block }: Words, say: string, sent: ConsoleSent): string =>
+const sentTitle = (say: string, sent: ConsoleSent): string =>
   sent.isDiff === true
-    ? block.changedTitle
+    ? words.block.changedTitle
     : sent.language !== undefined
-      ? block.toolCommand
+      ? words.block.toolCommand
       : say === 'Write'
-        ? block.savedTitle
-        : block.toolSent
+        ? words.block.savedTitle
+        : words.block.toolSent
 
 const toolRow = (
   table: Table,
-  words: Words,
   marks: Marks,
   row: Extract<ConsoleRow, { kind: 'tool' }>,
   press: DetailPresses,
@@ -558,11 +551,11 @@ const toolRow = (
         <Text color={stepColor(row)}>
           {marks.step}
         </Text>{' '}
-        {sentence(words, row.call, row.isRunning)}
+        {sentence(row.call, row.isRunning)}
         <Text dimColor>
           {row.isError ? ` · ${block.toolFailed}` : ''}
           {row.durationMs !== undefined && row.durationMs >= 1000
-            ? ` · ${duration(row.durationMs, words)}`
+            ? ` · ${duration(row.durationMs)}`
             : ''}{' '}
           {row.isOpen ? marks.open : marks.closed}
         </Text>
@@ -570,14 +563,14 @@ const toolRow = (
       <Box flexDirection="column" paddingLeft={2}>
         {row.isOpen && sent !== undefined && sent.text !== '' && (
           <Box flexDirection="column">
-            <Text dimColor>{sentTitle(words, row.call.say, sent)}</Text>
+            <Text dimColor>{sentTitle(row.call.say, sent)}</Text>
             <Code
               source={sent.text}
               {...(sent.language === undefined ? {} : { language: sent.language })}
               {...(sent.path === undefined ? {} : { path: sent.path })}
               {...(sent.isDiff === true ? { format: 'diff' as const } : {})}
             />
-            {cutNote(table, words, sent.cut)}
+            {cutNote(table, sent.cut)}
           </Box>
         )}
         {row.isOpen && !row.isRunning && <Text dimColor>{block.toolGotBack}</Text>}
@@ -606,7 +599,6 @@ const toolRow = (
 
 const rowView = (
   table: Table,
-  words: Words,
   marks: Marks,
   row: ConsoleRow,
   press: DetailPresses,
@@ -617,7 +609,7 @@ const rowView = (
   switch (row.kind) {
     case 'prompt':
       return row.isPart ? (
-        prose(table, words, row)
+        prose(table, row)
       ) : (
         titled(
           table,
@@ -628,7 +620,7 @@ const rowView = (
               : block.promptTitle,
           'suggestion',
           <Box flexDirection="column">
-            {prose(table, words, row)}
+            {prose(table, row)}
             {(row.isFolded || row.isOpen) && (
               <Button
                 key={`step:${row.id}`}
@@ -650,24 +642,24 @@ const rowView = (
       )
     case 'thinking':
       return row.isPart ? (
-        prose(table, words, row, true)
+        prose(table, row, true)
       ) : (
         <Box flexDirection="column">
           <Text dimColor italic>
             {marks.thought}{' '}
             {row.durationMs >= 1000
-              ? fill(block.thinkingFor, { duration: duration(row.durationMs, words) })
+              ? fill(block.thinkingFor, { duration: duration(row.durationMs) })
               : block.thinkingBrief}
           </Text>
-          {row.text !== '' && <Box paddingLeft={2}>{prose(table, words, row, true)}</Box>}
+          {row.text !== '' && <Box paddingLeft={2}>{prose(table, row, true)}</Box>}
         </Box>
       )
     case 'text':
-      return prose(table, words, row)
+      return prose(table, row)
     case 'report':
       return row.isPart
-        ? prose(table, words, row)
-        : titled(table, block.reportTitle, 'success', prose(table, words, row), 'report')
+        ? prose(table, row)
+        : titled(table, block.reportTitle, 'success', prose(table, row), 'report')
     case 'error':
       return row.isStop ? (
         <Text color="warning">
@@ -677,7 +669,7 @@ const rowView = (
         titled(table, block.errorTitle, 'error', <Text>{row.text}</Text>)
       )
     case 'tool':
-      return toolRow(table, words, marks, row, press)
+      return toolRow(table, marks, row, press)
   }
 }
 
@@ -686,10 +678,15 @@ const SETTINGS = `{
   "env": { "CLAUDE_CODE_FORWARD_SUBAGENT_TEXT": "1" }
 }`
 
+/** A row whose Markdown may hold tables, with each of them fitted to the pane. */
+const fitted = (row: ConsoleRow, columns: number | undefined): ConsoleRow =>
+  columns === undefined || row.kind === 'tool' || row.kind === 'error'
+    ? row
+    : { ...row, text: fitTables(row.text, Math.max(20, columns - GUTTER - FRAME)) }
+
 /** Said once a page: why the thoughts are not here, and how to get them. */
 const thinkingNote = (
   table: Table,
-  words: Words,
   isSome: boolean,
   isExplained: boolean,
   settingsFolder: string,
@@ -723,7 +720,7 @@ const thinkingNote = (
   )
 }
 
-export const goneScreen = (table: Table, words: Words, back: Press) => {
+export const goneScreen = (table: Table, back: Press) => {
   const { Box, Text, Button } = table
 
   return (
@@ -736,7 +733,6 @@ export const goneScreen = (table: Table, words: Words, back: Press) => {
 
 export const detailScreen = (
   table: Table,
-  words: Words,
   marks: Marks,
   seen: {
     agent: ConsoleAgent
@@ -747,8 +743,10 @@ export const detailScreen = (
     isKeyed: boolean
     /** Where the person's own settings are, as their computer writes it. */
     settingsFolder: string
-    /** On the terminal the header stays put; elsewhere it scrolls away. */
+    /** The header stays put while the steps scroll; else the whole tree scrolls. */
     isHeaderFixed: boolean
+    /** The pane's width, where tables have to be fitted to it by hand. */
+    tableColumns: number | undefined
   },
   press: DetailPresses,
 ) => {
@@ -757,7 +755,7 @@ export const detailScreen = (
   const { block } = words
   const ready = page.state === 'ready' && page.agentId === agent.id ? page : undefined
   const isUnreadable = page.state === 'unreadable' && page.agentId === agent.id
-  const activity = activityText(words, agent)
+  const activity = activityText(agent)
   const isLast = ready !== undefined && ready.page === ready.pages - 1
   const reportPage = ready?.reportPage
   const from = [
@@ -790,9 +788,15 @@ export const detailScreen = (
       </Box>
     )
 
-  const rightNow = activity !== '' && (
-    <Progress label={activity} valueText={took(words, agent, now) || '…'} />
-  )
+  // Something moves on the screen only while something moves in the log.
+  const rightNow =
+    activity !== '' &&
+    (agent.status === 'running' || agent.status === 'waiting' ? (
+      // The time of this step, not of the whole work, which the line above says.
+      <Progress label={activity} valueText={duration(Math.max(0, now - agent.lastAt))} />
+    ) : (
+      <Text dimColor>{activity}</Text>
+    ))
 
   return (
     <Box flexDirection="column">
@@ -821,12 +825,12 @@ export const detailScreen = (
         </Text>
         <Text dimColor>
           {[
-            statusText(words, agent, now),
-            took(words, agent, now),
+            statusText(agent, now),
+            took(agent, now),
             ready === undefined || ready.steps === 0
               ? ''
               : count(words.facts.stepsValue_one, words.facts.stepsValue_other, ready.steps),
-            agent.tokens > 0 ? fill(words.pane.tokens, { n: compact(agent.tokens, words) }) : '',
+            agent.tokens > 0 ? fill(words.pane.tokens, { n: compact(agent.tokens) }) : '',
             agent.type,
             agent.model === undefined ? '' : modelName(agent.model),
           ]
@@ -862,9 +866,14 @@ export const detailScreen = (
           </Text>
         )}
       </Box>
-      {/* The body: the one Box that scrolls on the terminal. Elsewhere the
-          whole tree scrolls, so the pager is written again at its foot. */}
-      <Box overflowY="scroll" flexDirection="column" gap={1} paddingRight={GUTTER}>
+      {/* The body: the one Box that scrolls where the header stays put. Else
+          the whole tree scrolls, so the pager is written again at its foot. */}
+      <Box
+        {...scrolling(seen.isHeaderFixed)}
+        flexDirection="column"
+        gap={1}
+        paddingRight={GUTTER}
+      >
         {!agent.hasLog && <Text dimColor>{words.statusHelp.noLog}</Text>}
         {isUnreadable && (
           <Box flexDirection="column">
@@ -879,7 +888,6 @@ export const detailScreen = (
         {(ready?.thinking === 'none' || ready?.thinking === 'some') &&
           thinkingNote(
             table,
-            words,
             ready.thinking === 'some',
             seen.isExplained,
             seen.settingsFolder,
@@ -888,7 +896,7 @@ export const detailScreen = (
         {ready !== undefined && ready.rows.length === 0 && (
           <Text dimColor>{words.empty.notStartedBody}</Text>
         )}
-        {ready?.rows.map(row => rowView(table, words, marks, row, press))}
+        {ready?.rows.map(row => rowView(table, marks, fitted(row, seen.tableColumns), press))}
         {isLast && activity !== '' && !seen.isHeaderFixed && (
           <Text>
             <Text weight="semibold">{block.liveTitle}:</Text> {activity}

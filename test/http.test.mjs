@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { createApp, listenWithFallback, staticTable, CSP } from '../app/server/http.mjs';
 
 const SID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const LINKED = 'aaaaaaaa-bbbb-4ccc-8ddd-ffffffffffff'; // its folder is a link to somewhere else
 let n = 0;
 const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 const ts = () => new Date(1750000000000 + n * 1000).toISOString();
@@ -47,6 +48,10 @@ function fixture() {
   fs.writeFileSync(path.join(sdir, 'subagents', 'agent-a1.meta.json'), J({ agentType: 'general-purpose', description: 'Count crates', toolUseId: 'toolu_parent', spawnDepth: 1, requestShape: 'foreground', model: 'claude-test' }));
   fs.writeFileSync(path.join(sdir, 'tool-results', 'toolu_spill.txt'), 'spilled invented output');
   fs.symlinkSync(path.join(root, '-work-invented', SID + '.jsonl'), path.join(sdir, 'tool-results', 'link.txt'));
+  fs.writeFileSync(path.join(root, '-work-invented', LINKED + '.jsonl'), J({ parentUuid: null, isSidechain: false, type: 'user', message: { role: 'user', content: 'Another invented session' }, uuid: uuid(), timestamp: '2020-01-01T00:00:00.000Z' }) + '\n');
+  fs.mkdirSync(path.join(base, 'elsewhere', 'tool-results'), { recursive: true });
+  fs.writeFileSync(path.join(base, 'elsewhere', 'tool-results', 'x.txt'), 'OUTSIDE-THE-ROOT');
+  fs.symlinkSync(path.join(base, 'elsewhere'), path.join(root, '-work-invented', LINKED));
   fs.writeFileSync(path.join(base, 'secret.txt'), 'OUTSIDE-THE-ROOT');
   return { base, root, file, rows };
 }
@@ -129,6 +134,7 @@ test('guard: Host allow-list (DNS rebinding), cross-origin, methods, no CORS', a
       assert.equal(r.headers['x-content-type-options'], 'nosniff');
       assert.equal(r.headers['cache-control'], 'no-store');
       assert.equal(r.headers['x-frame-options'], 'DENY');
+      assert.equal(r.headers['x-dns-prefetch-control'], 'off');
       assert.equal(r.headers['access-control-allow-origin'], undefined, 'never any CORS header');
     }
   } finally { await s.close(); }
@@ -141,7 +147,7 @@ test('ids, not paths: traversal attempts get nothing', async () => {
       '/../../../../etc/passwd', '/..%2f..%2f..%2fetc%2fpasswd', '/%2e%2e/%2e%2e/etc/passwd', '//etc/passwd', '/core/../../package.json', '/web/app.js', '/server/http.js',
       '/api/agents/..%2f..%2fsecret.txt/events', '/api/agents/' + SID + '.a1%2f..%2f..%2f..%2fsecret/events', '/api/agents/' + SID + '.' + '.'.repeat(3) + '/events',
       '/api/sessions/..%2f..%2f/events', '/api/sessions/' + SID + '/tool-results/..%2f..%2f..%2f..%2fsecret.txt', '/api/sessions/' + SID + '/tool-results/%2e%2e%2fsubagents%2fagent-a1.jsonl',
-      '/api/sessions/' + SID + '/tool-results/link.txt', '/api/sessions/' + SID + '/tool-results/..', '/api/sessions/' + SID + '/tool-results/toolu_spill.txt%00.jsonl',
+      '/api/sessions/' + SID + '/tool-results/link.txt', '/api/sessions/' + LINKED + '/tool-results/x.txt', '/api/sessions/' + SID + '/tool-results/..', '/api/sessions/' + SID + '/tool-results/toolu_spill.txt%00.jsonl',
       '/api/agents/' + AID + '/rows/1', '/api/agents/' + AID + '/rows/99999999999',
     ];
     for (const p of tries) {
@@ -166,7 +172,8 @@ test('token mode: 401 without, cookie hand-off, bearer, minimal health', async (
     assert.equal(r.status, 302);
     assert.equal(r.headers.location, '/');
     const cookie = String(r.headers['set-cookie']);
-    assert.match(cookie, /HttpOnly/); assert.match(cookie, /SameSite=Strict/);
+    assert.match(cookie, /HttpOnly/);
+    assert.match(cookie, /SameSite=Lax/, 'Strict would be left out of the redirect when the link is pressed in a mail or chat page');
     const c = cookie.split(';')[0];
     assert.equal((await get(s.port, '/api/tree', { Cookie: c })).status, 200);
     assert.equal((await get(s.port, '/api/tree', { Authorization: 'Bearer test-token-0123456789' })).status, 200);
@@ -285,13 +292,31 @@ test('search: case-insensitive, non-ASCII, quotes; injected context is not searc
   } finally { await s.close(); }
 });
 
+test('search: one row that cannot be read does not spoil it, and it stops in time inside one large file', async () => {
+  const deep = '['.repeat(30_000) + 'needle'.replace(/.*/, '"needle"') + ']'.repeat(30_000); // parses, but is too deep to write out again
+  const s = await boot({ before: (fx) => fs.appendFileSync(fx.file, call('toolu_deep', 'Odd', { a: '@' }).replace('"@"', deep) + '\n' + result('toolu_deep', 'a needle after it') + '\n') });
+  const clock = performance.now;
+  try {
+    const r = await get(s.port, '/api/search?q=needle');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json.hits.map((h) => h.kind), ['tool_result']);
+    // 20 MB without a hit, on a disk so slow that every look at the clock costs two seconds
+    fs.appendFileSync(s.file, (result('toolu_fill', 'x'.repeat(100_000)) + '\n').repeat(200));
+    let now = clock.call(performance);
+    performance.now = () => (now += 2000);
+    const slow = (await get(s.port, '/api/search?q=nowhere-to-be-found')).json;
+    assert.equal(slow.truncated, true);
+    assert.ok(slow.scannedBytes < 18e6, 'read ' + slow.scannedBytes);
+  } finally { performance.now = clock; await s.close(); }
+});
+
 test('health says who answers: app, mode, version, folders and counts', async () => {
   const s = await boot();
   try {
     const h = (await get(s.port, '/api/health')).json;
     assert.deepEqual([h.app, h.mode, h.version, h.apiVersion, h.readOnly, h.pid], ['subagent-console', 'full', 'test', 1, true, process.pid]);
     assert.deepEqual(h.roots, [{ id: 'r0', label: 'fixture', why: null }]);
-    assert.deepEqual([h.counts.projects, h.counts.sessions, h.counts.agents], [1, 1, 2]);
+    assert.deepEqual([h.counts.projects, h.counts.sessions, h.counts.agents], [1, 2, 3]);
   } finally { await s.close(); }
 });
 

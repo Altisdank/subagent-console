@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CORPUS_FILE, payloadOf } from '../fixtures/gen-fixtures.mjs';
-import { workspace, fileUrl, openPage, openAgent, agentPane, roster, steps, readAll, showAll, assertQuiet, until, T, skip } from './harness.mjs';
+import { workspace, fileUrl, openPage, openAgent, expandAll, roster, steps, readAll, showAll, assertQuiet, until, skip } from './harness.mjs';
 
 const w = workspace();
 test.after(() => w.close());
@@ -57,8 +57,7 @@ test('every payload is shown as text and does nothing', { skip }, async () => {
   await showAll(page);
   await check();
   await openAgent(page, M.agents.xss);
-  const all = agentPane(page);
-  await all.getByRole('button', { name: T('agent.depthAll'), exact: true }).or(all.getByRole('radio', { name: T('agent.depthAll'), exact: true })).first().click();
+  await expandAll(page);
   const shown = flat(await readAll(page, { at: async () => { await poke(page); await check(); } }));
   assert.deepEqual([...problems], []);
   const missing = entries.filter((e) => ['html-script', 'html-event', 'spoof', 'url'].includes(e.category) && !shown.includes(flat(payloadOf(e)).slice(0, 80))).map((e) => e.id);
@@ -93,7 +92,7 @@ test('huge rows: 1 MB on one line, 500 levels deep, 20,000 keys', { skip }, asyn
   const { page, seen, close } = await openPage(browser, srv.url);
   const t0 = Date.now();
   await openAgent(page, M.agents.sizes);
-  await steps(page).getByText('Klart.', { exact: true }).first().waitFor();
+  await steps(page).getByText('Done.', { exact: true }).first().waitFor();
   assert.ok(Date.now() - t0 < 4000, `opened in ${Date.now() - t0} ms`);
   for (const b of await steps(page).locator('details:not([open]) > summary, button[aria-expanded="false"]').all()) await b.click({ timeout: 3000 }).catch(() => {});
   const t1 = Date.now();
@@ -105,7 +104,7 @@ test('huge rows: 1 MB on one line, 500 levels deep, 20,000 keys', { skip }, asyn
 });
 
 test('the same payloads in a saved copy opened from disk', { skip }, async () => {
-  const file = await w.exportCopy(fx, ['--session', M.sessions.abuse.id, '--lang', 'sv']);
+  const file = await w.exportCopy(fx, ['--session', M.sessions.abuse.id]);
   const { page, seen, close } = await openPage(browser, fileUrl(file));
   await until(() => roster(page).locator('button, a').count(), 'the list');
   const problems = new Set(await page.evaluate(inspect));

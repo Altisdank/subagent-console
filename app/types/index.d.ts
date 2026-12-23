@@ -163,8 +163,6 @@ declare module 'claude-code' {
       page: StateFamily<Shaped<ConsolePage>>
       /** One value per surface: where that surface is. */
       view: StateFamily<Shaped<ConsoleView>>
-      /** The language of the pane's own words. */
-      language: 'sv' | 'en'
     }
   }
 }

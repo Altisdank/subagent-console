@@ -15,7 +15,7 @@ const CLI = path.join(ROOT, 'app', 'cli.mjs');
 
 let playwright = null;
 let why = '';
-try { playwright = createRequire(import.meta.url)('playwright'); } catch (e) { why = 'Playwright is not available: ' + String(e.message).split('\n')[0]; }
+try { playwright = createRequire(import.meta.url)('playwright'); } catch (e) { why = 'Playwright is not available: ' + String(e.message).spliT('\n')[0]; }
 if (!playwright && process.env.SC_REQUIRE_E2E === '1') throw new Error(why);
 export const skip = playwright ? false : why;
 export const devices = playwright ? playwright.devices : {};
@@ -70,14 +70,11 @@ export const fileUrl = (file) => pathToFileURL(file).href;
 
 const COPY = JSON.parse(fs.readFileSync(path.join(ROOT, 'app', 'web', 'copy.json'), 'utf8'));
 /** The page's own words, so a test never repeats a label that may be reworded. */
-export function words(lang = 'sv') {
-  return (key, vars = {}) => {
-    const s = key.split('.').reduce((o, k) => o && o[k], COPY[lang]);
-    if (typeof s !== 'string') throw new Error('copy.json has no ' + lang + ':' + key);
-    return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
-  };
+export function T(key, vars = {}) {
+  const s = key.split('.').reduce((o, k) => o && o[k], COPY);
+  if (typeof s !== 'string') throw new Error('copy.json has no ' + key);
+  return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
-export const T = words('sv');
 export const loose = (s) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{\w+\\\}/g, '.+?').replace(/\s/g, '\\s'));
 
 /* -------------------------------------------------------------------- page */
@@ -87,7 +84,7 @@ export const loose = (s) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').
  * and requests to any other place than the console itself.
  */
 export async function openPage(browser, url, { size = { width: 1440, height: 900 }, hash = '', go = true, ...ctx } = {}) {
-  const context = await browser.newContext({ viewport: size, locale: 'sv-SE', timezoneId: 'Europe/Stockholm', colorScheme: 'dark', ...ctx });
+  const context = await browser.newContext({ viewport: size, locale: 'en-GB', timezoneId: 'Europe/Stockholm', colorScheme: 'dark', ...ctx });
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   const seen = { errors: [], outside: [], xss: [], dialogs: [], popups: [], csp: [] };
@@ -117,26 +114,28 @@ export function assertQuiet(assert, seen) {
 
 /* ------------------------------------------------- finding things by role */
 
-export const roster = (page, t = T) => page.getByRole('navigation', { name: t('a11y.roster') });
+export const roster = (page) => page.getByRole('navigation', { name: T('a11y.roster') });
 export const steps = (page) => page.locator('#steps'); // the "skip to steps" target
 export const agentPane = (page) => page.getByRole('main');
 /** The row of one agent in the list: by manifest entry, or by name for an agent without a known id. */
-export const row = (page, a, t = T) => (a.id ? roster(page, t).locator(`[data-agent="${a.id}"]`) : roster(page, t).locator('[data-agent]').filter({ hasText: a.description || a })).first();
-export async function showAll(page, t = T) {
-  const more = roster(page, t).getByRole('button', { name: new RegExp([t('roster.showAllAgents'), t('roster.showMore_other')].map((s) => '^' + s.replace('{n}', '\\d+') + '$').join('|')) });
+export const row = (page, a) => (a.id ? roster(page).locator(`[data-agent="${a.id}"]`) : roster(page).locator('[data-agent]').filter({ hasText: a.description || a })).first();
+export async function showAll(page) {
+  const more = roster(page).getByRole('button', { name: new RegExp([T('roster.showAllAgents'), T('roster.showMore_other')].map((s) => '^' + s.replace('{n}', '\\d+') + '$').join('|')) });
   for (let i = 0; i < 20 && (await more.count()); i++) { await more.first().click(); await wait(80); } // the list is redrawn in the next frame
 }
 export const title = (page, a) => agentPane(page).getByRole('heading', { name: a.description || a, exact: true }).first();
-export async function openAgent(page, a, t = T) {
-  await roster(page, t).locator('[data-agent]').first().waitFor();
-  if (!(await row(page, a, t).count())) await showAll(page, t);
-  await row(page, a, t).click();
+export async function openAgent(page, a) {
+  await roster(page).locator('[data-agent]').first().waitFor();
+  if (!(await row(page, a).count())) await showAll(page);
+  await row(page, a).click();
   await title(page, a).waitFor();
 }
 /** One step of the open agent: the thing to press, and whether it is open (a <details> or a button). */
-export const step = (page, words, t = T) => steps(page, t).locator('summary, button[aria-expanded]').filter({ hasText: words }).first();
+export const step = (page, words) => steps(page).locator('summary, button[aria-expanded]').filter({ hasText: words }).first();
 export const isOpen = (s) => s.evaluate((e) => (e.localName === 'summary' ? e.parentElement.open : e.getAttribute('aria-expanded') === 'true'));
-export async function openStep(page, words, t = T) { const s = step(page, words, t); await s.waitFor(); if (!(await isOpen(s))) await s.click(); return s; }
+export async function openStep(page, words) { const s = step(page, words); await s.waitFor(); if (!(await isOpen(s))) await s.click(); return s; }
+/** Unfold everything of the open agent. */
+export const expandAll = (page) => agentPane(page).getByRole('button', { name: T('agent.expandAll'), exact: true }).click();
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Poll until `fn` returns something truthy. */
 export async function until(fn, what, ms = 6000) {
@@ -145,8 +144,8 @@ export async function until(fn, what, ms = 6000) {
 }
 
 /** The element that scrolls the steps (the pane itself or the whole page). */
-export function scroller(page, t = T) {
-  return steps(page, t).evaluateHandle((el) => { for (let e = el; e; e = e.parentElement) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) return e; } return document.scrollingElement; });
+export function scroller(page) {
+  return steps(page).evaluateHandle((el) => { for (let e = el; e; e = e.parentElement) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) return e; } return document.scrollingElement; });
 }
 export const place = (box) => box.evaluate((e) => ({ top: Math.round(e.scrollTop), fromEnd: Math.round(e.scrollHeight - e.clientHeight - e.scrollTop), height: e.clientHeight }));
 

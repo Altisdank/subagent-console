@@ -54,8 +54,7 @@ export function drawPicker() {
   const open = S.popup === 'picker';
   if (box.hidden === !open && !open) return;
   if (!open) { box.hidden = true; box.replaceChildren(); listEl = null; return; }
-  if (listEl && box.dataset.lang === document.documentElement.lang) { const y = listEl.scrollTop; fill(); listEl.scrollTop = y; return; }
-  box.dataset.lang = document.documentElement.lang;
+  if (listEl) { const y = listEl.scrollTop; fill(); listEl.scrollTop = y; return; }
   query = '';
   listEl = h('div', { class: 'pick__list' });
   const input = h('input', { type: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: t('conversation.search'), 'aria-label': t('conversation.search'), on: { input: (e) => { query = e.target.value; fill(); } } });

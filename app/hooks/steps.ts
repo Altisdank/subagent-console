@@ -13,8 +13,7 @@ import type {
   ToolResultEvent,
 } from '../core/normalize.mjs'
 import type { ConsoleCall, ConsoleNote, ConsoleRole, ConsoleRow, ConsoleSent } from '../types'
-import { fill } from './strings'
-import type { Words } from './strings'
+import { fill, words } from './strings'
 import { clean, firstLines, head, oneLine, splitText } from './text'
 
 // Memory bounds of one opened agent. What is cut is counted, never silent.
@@ -268,11 +267,11 @@ export const callOf = (tool: string, input: Record<string, unknown>): ConsoleCal
   }
 }
 
-/** The step as a sentence: "Läste SPEC.md", or "Läser SPEC.md…" while it runs. */
-export const sentence = (words: Words, call: ConsoleCall, isRunning: boolean): string => {
+/** The step as a sentence: "Read SPEC.md", or "Reading SPEC.md…" while it runs. */
+export const sentence = (call: ConsoleCall, isRunning: boolean): string => {
   const past: Record<string, string | undefined> = words.tool
   const now: Record<string, string | undefined> = words.toolNow
-  // Some calls have one wording while they run: a range of a file is "Läser".
+  // Some calls have one wording while they run: a range of a file is "Reading".
   const running = now[call.say] ?? now[RUNNING_AS[call.say] ?? '']
   const text = (isRunning ? running : undefined) ?? past[call.say] ?? words.tool.other
   const said = fill(text, call.args)
@@ -364,12 +363,12 @@ const listItem = (value: unknown): string => {
 
 /** `keyFacts` and `open_questions` as a heading: "Key facts", "Open questions". */
 const heading = (name: string): string => {
-  const words = clean(name)
+  const title = clean(name)
     .replace(/([a-z\d])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
     .toLowerCase()
 
-  return `**${words.charAt(0).toUpperCase()}${words.slice(1)}**`
+  return `**${title.charAt(0).toUpperCase()}${title.slice(1)}**`
 }
 
 /** A workflow agent hands back an object: its fields as headings and lists. */
@@ -391,6 +390,12 @@ const structuredText = (value: unknown): string => {
 // Events to steps.
 // ---------------------------------------------------------------------------
 
+/**
+ * A step's own id, by its place: steps are only ever added. Not the log's
+ * `uuid`, which a copied or hand-made log may repeat or leave out, and two
+ * Buttons of one `key` are one Button.
+ */
+const nextId = ({ steps }: Story): string => `s${steps.length}`
 
 const addAnswer = (story: Story, event: ToolResultEvent): void => {
   const text = clean(head(event.text, TOOL_CHARS))
@@ -440,40 +445,40 @@ const addAnswer = (story: Story, event: ToolResultEvent): void => {
 
 const addThought = (story: Story, event: ThinkingEvent): void => {
   const { steps } = story
-  const words = kept(event.text)
+  const said = kept(event.text)
   const last = steps[steps.length - 1]
   const durationMs = event.durationMs ?? 0
 
   if (event.state === 'update') {
     // A short word to the person on how it goes: said, not thought.
-    steps.push({ kind: 'text', id: event.id, ...words })
+    steps.push({ kind: 'text', id: nextId(story), ...said })
 
     return
   }
-  if (words.text === '') {
+  if (said.text === '') {
     story.thoughtsWithout += 1
   } else {
     story.thoughtsWithText += 1
   }
   // Thoughts in a row with no words to show are one row.
-  if (words.text === '' && last?.kind === 'thinking' && last.text === '') {
+  if (said.text === '' && last?.kind === 'thinking' && last.text === '') {
     last.durationMs += durationMs
   } else {
-    steps.push({ kind: 'thinking', id: event.id, ...words, durationMs })
+    steps.push({ kind: 'thinking', id: nextId(story), ...said, durationMs })
   }
 }
 
 const addText = (story: Story, event: TextEvent): void => {
-  const words = kept(event.text)
+  const said = kept(event.text)
 
-  if (words.text !== '') {
-    story.steps.push({ kind: 'text', id: event.id, ...words })
+  if (said.text !== '') {
+    story.steps.push({ kind: 'text', id: nextId(story), ...said })
   }
 }
 
 const addNews = (story: Story, event: SystemEvent): void => {
   const sort = NOTES[event.subtype]
-  const own = { id: event.id, ...kept(event.text) }
+  const own = { id: nextId(story), ...kept(event.text) }
 
   if (isNews(event)) {
     story.steps.push(
@@ -486,7 +491,7 @@ const addNews = (story: Story, event: SystemEvent): void => {
 
 const addEvent = (story: Story, event: AgentEvent): void => {
   const { steps } = story
-  const { id } = event
+  const id = nextId(story)
 
   switch (event.kind) {
     case 'prompt': {

@@ -354,11 +354,10 @@ const attr = (tag, name) => { const m = new RegExp('\\s' + name + '\\s*=\\s*(?:"
  * One self-contained page made from web/index.html.
  *   blocks       { id: value }  -> <script type="application/json" id="…"> elements the app reads
  *   title        text of <title>;  description: <meta name="claude:search">, always right after it
- *   lang         value of <html lang>
  *   csp          false leaves the policy out: claude.ai puts its own policy (and scripts) on an artifact
  *   connect      connect-src of the policy: 'none' for a saved copy
  */
-export function buildPage({ webDir = WEB_DIR, root = APP_DIR, blocks = {}, title = 'Subagent Console for Claude', description = '', lang = 'sv', csp = true, connect = "'none'" } = {}) {
+export function buildPage({ webDir = WEB_DIR, root = APP_DIR, blocks = {}, title = 'Subagent Console for Claude', description = '', csp = true, connect = "'none'" } = {}) {
   const local = (ref) => path.join(webDir, ref.replace(/^\.?\//, '').replace(/[?#].*$/, ''));
   let html = fs.readFileSync(path.join(webDir, 'index.html'), 'utf8').replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->\n?/g, '');
   let css = '';
@@ -390,6 +389,7 @@ export function buildPage({ webDir = WEB_DIR, root = APP_DIR, blocks = {}, title
   const head = [
     '<meta charset="utf-8">',
     csp ? `<meta http-equiv="Content-Security-Policy" content="${policy}">` : '',
+    '<meta http-equiv="x-dns-prefetch-control" content="off">', // no name lookups for links until one is pressed
     `<title>${escapeHtml(title)}</title>`,
     description ? `<meta name="claude:search" content="${escapeHtml(description)}">` : '',
   ].filter(Boolean).join('\n') + '\n';
@@ -397,7 +397,6 @@ export function buildPage({ webDir = WEB_DIR, root = APP_DIR, blocks = {}, title
   // Function replacements: the inserted text may contain "$&", which a string replacement would expand.
   html = html.replace(/<head\b[^>]*>\n?/i, (m) => m.trimEnd() + '\n' + head);
   html = html.replace(/<\/head>/i, (m) => icon + '<style>' + style + '</style>\n' + m);
-  html = html.replace(/<html\b[^>]*>/i, (m) => (/\slang\s*=/.test(m) ? m.replace(/\slang\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/, ` lang="${escapeHtml(lang)}"`) : m.replace('>', ` lang="${escapeHtml(lang)}">`)));
   html = html.replace(/<\/body>/i, (m) => data + '<script>' + script + '</script>\n' + m);
   if (html.includes('\ufffd')) throw new Error('the page contains U+FFFD (a source file is not valid UTF-8, or has that character in it)');
   return { html, bytes: Buffer.byteLength(html), files };

@@ -1,7 +1,7 @@
 // The engine beneath the pane, for its tests: a session folder in memory and an
 // answer for each `$` call the pane makes. All content is invented.
 import { mock } from 'claude-code/testing'
-import type { AgentInfo, On, PaneOpenArgs, UiPane } from 'claude-code'
+import type { AgentInfo, On, PaneOpenArgs, RenderSurface, UiPane } from 'claude-code'
 
 export const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 export const NOW = 1_800_000_000_000
@@ -98,47 +98,47 @@ const lines = (rows: readonly Row[]): string => rows.map(row => `${JSON.stringif
 const DONE_ROWS = [
   prompt(
     840,
-    `Kartlägg loggformatet och **rapportera** radtyperna.\n\n${Array.from({ length: 12 }, (_, n) => `- punkt ${n + 1} i uppdraget`).join('\n')}`,
+    `Map the log format and **report** the row types.\n\n${Array.from({ length: 12 }, (_, n) => `- point ${n + 1} of the task`).join('\n')}`,
   ),
   attachment(839),
   attachment(839),
   thinking(836, 4200),
-  text(835, 'Jag listar mappen först.'),
+  text(835, 'I list the folder first.'),
   call(834, 'toolu_01', 'Bash', { command: 'ls subagents | head', description: 'List the folder' }),
   // A real answer holds escape sequences and CRLF: one of them drawn as it is
   // would refuse the whole tree.
-  answer(832, 'toolu_01', '\u001b[32magent-one.jsonl\u001b[0m\r\nagent-one.meta.json\r\nrad 3\r\nrad 4\r\nrad 5\r\n'),
+  answer(832, 'toolu_01', '\u001b[32magent-one.jsonl\u001b[0m\r\nagent-one.meta.json\r\nrow 3\r\nrow 4\r\nrow 5\r\n'),
   call(830, 'toolu_02', 'Read', { file_path: 'C:\\Users\\kim\\shop\\README.md', offset: 10, limit: 20 }),
-  answer(829, 'toolu_02', 'rad 10 i filen\nrad 11 i filen'),
+  answer(829, 'toolu_02', 'row 10 of the file\nrow 11 of the file'),
   call(828, 'toolu_03', 'Bash', { command: 'npm audit' }),
   answer(827, 'toolu_03', 'npm error code ENOLOCK', true),
   call(826, 'toolu_04', 'Edit', { file_path: '/home/kim/shop/a.ts', old_string: 'let a = 1', new_string: 'const a = 1' }),
   answer(825, 'toolu_04', 'The file was updated.'),
   ...Array.from({ length: 10 }, (_, n) =>
-    text(800 - n, `Steg ${n + 1}. ${'Filen har rader av flera slag. '.repeat(170)}`),
+    text(800 - n, `Step ${n + 1}. ${'The file has rows of many kinds. '.repeat(160)}`),
   ),
-  call(610, 'toolu_05', 'SubagentHandback', { message: 'Radtyper: `user`, `assistant`, `attachment`.' }),
+  call(610, 'toolu_05', 'SubagentHandback', { message: 'Row types: `user`, `assistant`, `attachment`.' }),
   answer(609, 'toolu_05', 'Delivered.'),
 ]
 
 const LIVE_ROWS = [
-  prompt(95, 'Hitta skills som kan hjälpa till.'),
+  prompt(95, 'Find skills that can help.'),
   thinking(90, 1800, 'The skills folder is the place to start.'),
   call(40, 'toolu_11', 'Bash', { command: 'npm test' }),
 ]
 
 const STOPPED_ROWS = [
-  prompt(400, 'Granska servern.'),
+  prompt(400, 'Review the server.'),
   call(395, 'toolu_21', 'Grep', { pattern: 'eval', path: '/home/kim/shop/src' }),
   { ...prompt(390, ''), message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user]' }] } },
 ]
 
 const FLOW_ROWS = [
-  prompt(300, '[Workflow harness — user request] The harness relays the request below. This request wins:\n  Bygg klart bokningssidan.'),
-  prompt(299, '[Workflow harness — computed task] Computed by a script. The computed task text follows:\n  Du bygger kalendern.\n  Rapportera vad du gjorde.'),
-  call(290, 'toolu_31', 'Agent', { description: 'Rita ikoner', prompt: 'Rita.', subagent_type: 'general-purpose' }),
-  answer(280, 'toolu_31', 'klart'),
-  call(200, 'toolu_32', 'StructuredOutput', { done: ['Kalendern ritas', 'Testerna går'], notDone: [] }),
+  prompt(300, '[Workflow harness — user request] The harness relays the request below. This request wins:\n  Finish the booking page.'),
+  prompt(299, '[Workflow harness — computed task] Computed by a script. The computed task text follows:\n  You build the calendar.\n  Report what you did.'),
+  call(290, 'toolu_31', 'Agent', { description: 'Draw icons', prompt: 'Draw.', subagent_type: 'general-purpose' }),
+  answer(280, 'toolu_31', 'done'),
+  call(200, 'toolu_32', 'StructuredOutput', { done: ['The calendar is drawn', 'The tests pass'], notDone: [] }),
   answer(199, 'toolu_32', 'ok'),
 ]
 
@@ -155,21 +155,21 @@ export const sessionFiles = (): Map<string, File> => {
   }
   const run = `${SUBAGENTS}/workflows/wf_demo-1`
 
-  agent(SUBAGENTS, DONE, DONE_ROWS, { agentType: 'general-purpose', description: 'Kartlägg loggformatet', finished: true }, 609)
-  agent(SUBAGENTS, LIVE, LIVE_ROWS, { agentType: 'Explore', description: 'Sök efter skills', parentAgentId: DONE, toolUseId: 'toolu_31' }, 40)
-  agent(SUBAGENTS, STOPPED, STOPPED_ROWS, { agentType: 'general-purpose', description: 'Granska servern', stoppedByUser: true }, 390)
+  agent(SUBAGENTS, DONE, DONE_ROWS, { agentType: 'general-purpose', description: 'Map the log format', finished: true }, 609)
+  agent(SUBAGENTS, LIVE, LIVE_ROWS, { agentType: 'Explore', description: 'Search for skills', parentAgentId: DONE, toolUseId: 'toolu_31' }, 40)
+  agent(SUBAGENTS, STOPPED, STOPPED_ROWS, { agentType: 'general-purpose', description: 'Review the server', stoppedByUser: true }, 390)
   agent(SUBAGENTS, WARMUP, [prompt(900, 'Warmup'), text(899, 'Ready.', 'end_turn')], { agentType: 'Explore' }, 899)
-  agent(run, FLOW, FLOW_ROWS, { agentType: 'general-purpose', description: 'bygg:kalender', workflowPhase: 'Bygg', inWorkflowRun: true }, 199)
+  agent(run, FLOW, FLOW_ROWS, { agentType: 'general-purpose', description: 'build:calendar', workflowPhase: 'Build', inWorkflowRun: true }, 199)
   put(
     `${run}/journal.jsonl`,
     lines([
       { type: 'launched' },
-      { type: 'started', key: 'k', agentId: FLOW, label: 'bygg:kalender', phase: 'Bygg' },
-      { type: 'result', key: 'k', agentId: FLOW, result: 'klart' },
+      { type: 'started', key: 'k', agentId: FLOW, label: 'build:calendar', phase: 'Build' },
+      { type: 'result', key: 'k', agentId: FLOW, result: 'done' },
     ]),
     198,
   )
-  put(`${FOLDER}/${SESSION}/workflows/scripts/bokning-wf_demo-1.js`, '//', 301)
+  put(`${FOLDER}/${SESSION}/workflows/scripts/booking-wf_demo-1.js`, '//', 301)
 
   return files
 }
@@ -182,12 +182,12 @@ export const append = (files: Map<string, File>, id: string, rows: readonly Row[
 
 export const listed = (id: string, more: Partial<AgentInfo> = {}): AgentInfo => ({
   id,
-  description: 'Sök efter skills',
+  description: 'Search for skills',
   type: 'Explore',
   status: 'running',
   kind: 'local_agent',
   taskStatus: 'running',
-  label: 'Sök efter skills',
+  label: 'Search for skills',
   startTime: NOW - 95_000,
   cwd: '/home/kim/shop',
   tokenCount: 12_408,
@@ -201,7 +201,7 @@ export const PANE = {
   component: 'Pane',
   requestId: 'console',
   props: {
-    title: 'Subagenter',
+    title: 'Subagents',
     isFocused: false,
     bodyColumns: 60,
     placement: 'dock',
@@ -228,9 +228,9 @@ export const world = (
     agents?: AgentInfo[]
     open?: { isPlaced: false; reason: string }
     view?: { deny?: string }
-    store?: Record<string, unknown>
     transcriptPath?: string
     platform?: 'windows' | 'linux'
+    surfaces?: readonly RenderSurface[]
   } = {},
 ) => {
   const files = answers.files ?? sessionFiles()
@@ -252,7 +252,6 @@ export const world = (
     paths: new Set<string>(),
     looks: 0,
     panes: [] as UiPane[],
-    kept: undefined as unknown,
   }
   const fileAt = (path: string): File => {
     const file = files.get(path)
@@ -265,16 +264,11 @@ export const world = (
     return file
   }
 
-  on('store.get', () => ({ value: answers.store?.language }))
-  on('store.set', (_, e) => {
-    seen.kept = e.value
-
-    return { value: undefined }
-  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.info', () => ({
     value: { transcriptPath: seen.transcriptPath, platform: answers.platform ?? 'linux' },
   }))
+  on('session.surfaces', () => ({ value: answers.surfaces ?? ['terminal'] }))
   on('agent.list', () => {
     seen.looks += 1
 

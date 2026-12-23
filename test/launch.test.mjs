@@ -134,7 +134,7 @@ test('open starts a console that outlives the launcher, reuses it, and stop ends
   assert.equal(fs.existsSync(box.stateFile), false);
 });
 
-test('a console from another version, settings folder or language is replaced, on the same port', async () => {
+test('a console from another version or settings folder is replaced, on the same port', async () => {
   const box = await sandbox();
   const manifest = path.join(box.app, '.claude-plugin', 'plugin.json');
   const setVersion = (version) => fs.writeFileSync(manifest, JSON.stringify({ version }));
@@ -150,7 +150,6 @@ test('a console from another version, settings folder or language is replaced, o
   };
   setVersion('1.0.1');
   replaced([]);
-  replaced(['--lang', 'en']);
   replaced([], { CLAUDE_CONFIG_DIR: path.join(box.dir, 'other') });
 });
 
@@ -161,6 +160,19 @@ test('a stale state file does not count as a running console', async () => {
   // A living process with that id that is not the console must never be stopped.
   fs.writeFileSync(box.stateFile, JSON.stringify({ app: 'subagent-console', pid: process.pid, port: box.port }));
   assert.equal(run(box, ['stop']).fields.result, 'not-running');
+});
+
+test('stop never ends another program that has got the old process number, whatever holds the port now', async () => {
+  const box = await sandbox();
+  const victim = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  // the PowerShell mini server gives no process number
+  const mini = await foreignServer(box.port, { app: 'subagent-console', mode: 'mini', version: '1.0.0' });
+  try {
+    fs.writeFileSync(box.stateFile, JSON.stringify({ app: 'subagent-console', pid: victim.pid, port: box.port }));
+    assert.equal(run(box, ['stop']).fields.result, 'running-elsewhere');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.deepEqual([victim.exitCode, victim.signalCode, mini.child.exitCode], [null, null, null]);
+  } finally { victim.kill(); await mini.end(); }
 });
 
 // Answers from a child process: the launcher runs synchronously, so this process cannot.
@@ -253,26 +265,6 @@ test('a session id that is not a plain id is dropped, never passed on', async ()
 });
 
 /* --------------------------------------------------------------------- options */
-
-test('the language is --lang, else the plugin\'s own setting, else that setting\'s default', async () => {
-  const box = await sandbox();
-  const out = path.join(box.dir, 'snap.html');
-  const lang = (...args) => {
-    run(box, ['snapshot', '--out', out, ...args]);
-    const sent = readJson(out);
-    return sent.includes('--lang') ? sent[sent.indexOf('--lang') + 1] : null;
-  };
-  const settings = (text) => fs.writeFileSync(path.join(box.dir, 'claude', 'settings.json'), text);
-  assert.equal(lang(), null);
-  settings(JSON.stringify({ pluginConfigs: { 'other@x': { options: { language: 'sv' } }, 'subagent-console@subagent-console': { options: { language: 'en' } } } }));
-  assert.equal(lang(), 'en');
-  assert.equal(lang('--lang', 'sv'), 'sv');
-  settings('{ not json');
-  assert.equal(lang(), null);
-  fs.mkdirSync(path.join(box.app, '.claude-plugin'));
-  fs.copyFileSync(path.join(APP, '.claude-plugin', 'plugin.json'), path.join(box.app, '.claude-plugin', 'plugin.json'));
-  assert.equal(lang(), 'sv');
-});
 
 test('an unknown verb or option is an error report, and help is plain text', async () => {
   const box = await sandbox();
