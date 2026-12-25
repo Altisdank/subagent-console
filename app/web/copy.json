@@ -503,16 +503,15 @@
     "list": "Looking through folders…",
     "wait": "Waiting…"
   },
-  "office": {
+  "terrarium": {
     "list": "List",
     "title": "Terrarium",
     "look": "How to show the subagents",
-    "floor": "Tank {n} of {total}",
-    "floorUp": "Next tank",
-    "floorDown": "Previous tank",
+    "tank": "Tank {n} of {total}",
+    "tankNext": "Next tank",
+    "tankBefore": "Previous tank",
     "staff": "Everyone here",
     "assignment": "Assignment",
-    "jobAtDesk": "{job}, desk {n}",
     "log": "Work log, newest first",
     "logNone": "Nothing in the log yet.",
     "allSteps": "Read every step",

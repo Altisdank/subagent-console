@@ -455,85 +455,86 @@ summary.tool__sum:hover { background: var(--surface-2); }
 .facts__actions .btn { height: var(--control-h); padding: 0 var(--sp-4); border-color: var(--line); color: var(--text); font-weight: var(--fw-strong); }
 .facts__actions .btn:hover { background: none; border-color: var(--line-strong); }
 
-/* ---------- the office: the same subagents as people at desks ---------- */
+/* ---------- the terrarium: the same subagents as small animals at work ---------- */
 .modes { display: flex; gap: var(--sp-2); }
-.office { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 372px; }
-.office__main { min-height: 0; overflow-y: auto; padding: var(--sp-5) var(--sp-6) var(--sp-7); }
-.office__main > * + * { margin-top: var(--sp-5); }
-.office__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); }
-.office h1, .office h2 { font-size: var(--fs-lg); line-height: var(--lh-tight); font-weight: var(--fw-strong); }
-.office h3 { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); }
-.office__sum { color: var(--text-2); }
-.office__lift { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
-.office__lift .btn:disabled { opacity: 0.35; }
-/* it is always evening in the terrarium, also when the page is light */
-.office__stage { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-3); background: radial-gradient(ellipse at 50% 45%, #33301f, #15130f 72%); }
-.office__room { position: relative; width: 100%; max-width: 1180px; margin: 0 auto; }
-.office__scene { display: block; width: 100%; height: auto; }
-.desk:not(.is-empty) { cursor: pointer; }
-.tag { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 7px; border-radius: var(--r-2); background: #1b151d; color: #f1e9da; box-shadow: 0 0 0 1px #f1e9da2e, 0 4px 10px #0005; font-size: var(--fs-sm); line-height: 1.2; white-space: nowrap; }
-.tag b, .tag small { display: block; font-weight: var(--fw-strong); }
-.tag small { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: #cdbfb4; }
-.tag:hover { box-shadow: 0 0 0 2px #ffe0ae99; }
-.tag[aria-pressed="true"] { background: #ffe6bf; color: #1b151d; z-index: 1; }
-.tag[aria-pressed="true"] small { color: #54443c; }
-.tag[aria-pressed="true"] .st { background: #1b151d; border-radius: 50%; box-shadow: 0 0 0 3px #1b151d; margin: 0 3px; }
-.desk__code rect { animation: code 2.6s steps(1) infinite; }
-.desk__code rect:nth-child(2n) { animation-delay: -0.9s; }
-.desk__code rect:nth-child(3n) { animation-delay: -1.7s; }
-.desk__steam { animation: steam 3s ease-in-out infinite; }
-.is-running .person__arm { animation: typing 0.42s steps(2) infinite; }
-.is-running .person__head { animation: nod 3.4s steps(2) infinite; }
-.desk:nth-child(2n) .person__arm { animation-duration: 0.5s; }
-.desk:nth-child(3n) .person__head { animation-duration: 4.3s; }
-.desk.is-wasRunning * { animation: none; }
-@keyframes code { 0%, 70% { opacity: 1; } 71%, 88% { opacity: 0.15; } }
-@keyframes steam { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
-@keyframes typing { 50% { transform: translate(1px, 2.4px); } }
-@keyframes nod { 50% { transform: translateY(1.6px); } }
-.desk__heat { animation: heat 4s ease-in-out infinite; }
+.terrarium { flex: 1; min-height: 0; overflow-y: auto; }
+.terra__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); max-width: 1640px; margin: 0 auto; padding: var(--sp-4) var(--sp-6) var(--sp-7); }
+.terra__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); }
+.terra__name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-4); }
+.terrarium h1, .terrarium h2 { font-size: var(--fs-lg); line-height: var(--lh-tight); font-weight: var(--fw-strong); }
+.terrarium h3 { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); }
+.terra__dim { color: var(--text-2); }
+.terra__tanks { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+.terra__tanks .btn:disabled { opacity: 0.35; }
+/* as wide as fits while the notes below it can be seen; it is always evening in there, also when the page is light */
+.tank { overflow-x: auto; border-radius: var(--r-3); }
+.tank__inner { position: relative; width: min(100%, max(900px, (100vh - 356px) * 2.333)); margin: 0 auto; }
+.tank__scene { display: block; width: 100%; height: auto; border-radius: var(--r-3); }
+.seat { cursor: pointer; }
+/* signs of wood: they hang from a branch, or stand in the ground */
+.sign { position: absolute; left: var(--x); top: var(--y); transform: translateX(-50%) rotate(var(--tilt)); display: flex; align-items: center; gap: 7px; padding: 3px 11px 4px 6px; border-radius: 5px; background: #c89a62; color: #2a190d; box-shadow: inset 0 0 0 1.5px #8a5f3a, inset 0 -5px 0 #b3854f, 0 4px 8px #0006; font-size: var(--fs-sm); line-height: 1.15; white-space: nowrap; text-align: left; }
+.sign::before { content: ""; position: absolute; left: 16px; right: 16px; bottom: 100%; height: 9px; border: solid #3b2a1c; border-width: 0 2px; }
+.sign--stake::before { left: 50%; right: auto; top: 100%; bottom: auto; width: 8px; height: 13px; margin-left: -4px; border: 0; background: #8a5f3a; }
+.sign b, .sign small { display: block; font-weight: var(--fw-strong); }
+.sign small { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: #46301d; }
+.sign__st { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #1b1512; }
+.sign:hover { background: #d9ab72; }
+.sign[aria-pressed="true"] { background: #ffe6bf; box-shadow: inset 0 0 0 1.5px #c89a62, inset 0 -5px 0 #f3cf98, 0 0 0 3px #ffe6bf55; z-index: 1; }
+.code rect { animation: code 2.6s steps(1) infinite; }
+.code rect:nth-child(2n) { animation-delay: -0.9s; }
+.code rect:nth-child(3n) { animation-delay: -1.7s; }
+.is-busy .critter__arm { animation: typing 0.42s steps(2) infinite; }
+.is-busy .critter__head { animation: nod 3.4s ease-in-out infinite; }
+.seat:nth-child(2n) .critter__arm { animation-duration: 0.5s; }
+.seat:nth-child(3n) .critter__head { animation-duration: 4.3s; }
+.is-running .glow { animation: glow 4s ease-in-out infinite; }
+.seat.is-wasRunning * { animation: none; }
+.fireflies g { animation: firefly 5s ease-in-out infinite; }
+.fireflies g:nth-child(2n) { animation-delay: -2.2s; animation-duration: 6.5s; }
+.fireflies g:nth-child(3n) { animation-delay: -3.7s; }
+.fall path { animation: fall 1.4s linear infinite; }
 .glass { pointer-events: none; }
-.snake path { stroke-dashoffset: -190; animation: slither 60s linear infinite; }
-@keyframes heat { 50% { opacity: 0.72; } }
-/* it hurries where the desks hide it */
-@keyframes slither { 0% { stroke-dashoffset: 0; } 78% { stroke-dashoffset: -560; } 100% { stroke-dashoffset: -1000; } }
-@media (prefers-reduced-motion: reduce) { .desk *, .snake path { animation: none !important; } }
-.face { width: 40px; height: 40px; flex: none; border-radius: var(--r-2); }
+.snake path { stroke-dashoffset: -260; animation: slither 70s linear infinite; }
+@keyframes code { 0%, 70% { opacity: 1; } 71%, 88% { opacity: 0.15; } }
+@keyframes typing { 50% { transform: translate(1px, 3px); } }
+@keyframes nod { 50% { transform: translateY(2px); } }
+@keyframes glow { 50% { opacity: 0.7; } }
+@keyframes firefly { 0%, 100% { opacity: 0; transform: translate(0, 0); } 50% { opacity: 1; transform: translate(14px, -18px); } }
+@keyframes fall { to { stroke-dashoffset: -56; } }
+@keyframes slither { from { stroke-dashoffset: -110; } to { stroke-dashoffset: -1110; } }
+@media (prefers-reduced-motion: reduce) { .tank * { animation: none !important; } }
+.face { width: 40px; height: 40px; flex: none; border-radius: 50%; }
 
-.office__staff { display: grid; gap: var(--sp-3); }
-.staff { border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface-1); overflow: hidden; }
-.staff li + li { border-top: 1px solid var(--line); }
-.staff__btn { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 1px var(--sp-4); align-items: center; width: 100%; padding: var(--sp-3) var(--sp-4); }
+/* field notes about the one you chose */
+.notes { display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); gap: var(--sp-6); padding: var(--sp-5); border: 1px solid var(--brass-line); border-radius: var(--r-3); background: var(--surface-1); overflow-wrap: anywhere; }
+.who { display: grid; gap: var(--sp-2); align-content: start; }
+.who__top { display: flex; gap: var(--sp-4); align-items: center; margin-bottom: var(--sp-3); }
+.who__top .face { width: 64px; height: 64px; }
+.who__top p { font-size: var(--fs-sm); color: var(--text-2); }
+.staff__state, .who__state { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
+.who__facts { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); margin-top: var(--sp-2); font-variant-numeric: tabular-nums; }
+.who__facts dt { font-size: var(--fs-xs); color: var(--text-3); }
+.log { display: flex; gap: var(--sp-3); margin-top: var(--sp-3); padding-bottom: var(--sp-3); overflow-x: auto; }
+.log li { flex: 0 0 216px; padding: var(--sp-3) var(--sp-4) var(--sp-4); border-top: 3px solid var(--st-killed); border-radius: var(--r-2); background: var(--surface-2); font-size: var(--fs-sm); }
+.log .is-now { border-color: var(--st-running-fill); }
+.log .is-report { border-color: var(--st-completed); }
+.log .is-bad { border-color: var(--st-failed); }
+.log .is-bad b { color: var(--danger-text); }
+.log time { display: block; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.log p { color: var(--text-2); }
+.log li:first-child p { color: var(--text); }
+.log code { font-size: 0.94em; }
+
+.terra__staff { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); }
+.staff { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: var(--sp-3); }
+.staff__btn { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 1px var(--sp-4); align-items: center; width: 100%; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface-1); }
 .staff__btn:hover, .staff__btn[aria-current] { background: var(--surface-2); }
-.staff__btn[aria-current] { box-shadow: inset 2px 0 0 var(--solid); }
-.staff__btn:focus-visible { outline-offset: -2px; }
+.staff__btn[aria-current] { border-color: var(--solid); }
 .staff__btn .face { grid-row: 1 / 3; }
 .staff__who b { font-weight: var(--fw-strong); margin-right: var(--sp-2); }
 .staff__who span { font-size: var(--fs-sm); color: var(--text-2); }
 .staff__task { grid-column: 2; font-size: var(--fs-sm); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .staff__state { grid-column: 3; grid-row: 1 / 3; }
-.staff__state, .who__state { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
-
-.office__side { min-height: 0; overflow-y: auto; padding: var(--sp-6) var(--sp-5) var(--sp-7); display: grid; gap: var(--sp-6); align-content: start; background: var(--surface-1); border-left: 1px solid var(--brass-line); overflow-wrap: anywhere; }
-.who { display: grid; gap: var(--sp-3); }
-.who__top { display: flex; gap: var(--sp-5); align-items: center; margin-bottom: var(--sp-4); }
-.who__top > div { display: grid; gap: 3px; }
-.who__top .face { width: 76px; height: 76px; border-radius: var(--r-3); }
-.who__top p { font-size: var(--fs-sm); color: var(--text-2); }
-.who__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: var(--sp-4); margin-top: var(--sp-3); padding: var(--sp-4) 0; border: solid var(--line); border-width: 1px 0; font-variant-numeric: tabular-nums; }
-.who__facts dt { font-size: var(--fs-xs); color: var(--text-3); }
-.log { position: relative; margin: var(--sp-4) 0 var(--sp-5); display: grid; gap: var(--sp-5); }
-.log::before { content: ""; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 1px; background: var(--line); }
-.log li { position: relative; padding-left: var(--sp-6); font-size: var(--fs-sm); }
-.log li::before { content: ""; position: absolute; left: 0; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--st-killed); box-shadow: 0 0 0 3px var(--surface-1); }
-.log .is-now::before { background: var(--st-running-fill); }
-.log .is-report::before { background: var(--st-completed); }
-.log .is-bad::before { background: var(--st-failed); }
-.log .is-bad b { color: var(--danger-text); }
-.log time { float: right; margin-left: var(--sp-4); font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
-.log p { color: var(--text-2); }
-.log li:first-child p { color: var(--text); }
-.log code { font-size: 0.94em; }
 .log .tool__cmd { display: none; }
 
 /* ---------- empty, loading, error states ---------- */
@@ -622,8 +623,7 @@ body.is-dropping .drop__idle { display: none; }
 @media (max-width: 1179px) {
   .panes { grid-template-columns: 330px minmax(0, 1fr); }
   .facts, .brand__for { display: none; }
-  .office { grid-template-columns: minmax(0, 1fr) 320px; }
-  .office__main { padding-inline: var(--sp-5); }
+  .terra__main { padding-inline: var(--sp-5); }
   .inlinefacts { display: block; margin-bottom: var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface-1); }
   .inlinefacts > summary { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--tool-h); padding: 0 var(--sp-4); cursor: pointer; list-style: none; font-weight: var(--fw-strong); }
   .inlinefacts > summary::-webkit-details-marker { display: none; }
@@ -634,13 +634,10 @@ body.is-dropping .drop__idle { display: none; }
   .pop--picker { left: 214px; width: min(560px, calc(100vw - 230px)); }
 }
 
-/* ---------- tablet: the office in one column, since the room needs its width for the name tags ---------- */
+/* ---------- tablet: the tank keeps its size and scrolls sideways, since the signs need the room ---------- */
 @media (max-width: 999px) {
-  .office { display: block; overflow-y: auto; }
-  .office__main, .office__side { overflow: visible; }
-  .office__main { padding: var(--sp-5); }
-  .office__side { border-left: 0; border-top: 1px solid var(--brass-line); }
-  .office__room { width: max(100%, 700px); }
+  .tank__inner { width: 1000px; }
+  .notes { grid-template-columns: minmax(0, 1fr); }
   .session__proj { display: none; }
 }
 /* ---------- phone: one column, drill down, everything at least 44px to the finger ---------- */
@@ -662,7 +659,8 @@ body.is-dropping .drop__idle { display: none; }
   .topbar { gap: var(--sp-2); padding: 0 var(--sp-3); }
   .brand__name, .topbar__space, .session__proj, .live span { display: none; }
   .modes .chip { padding: 0 9px; }
-  .office__main { padding-inline: var(--pad-x); }
+  .terra__main { padding-inline: var(--pad-x); }
+  .notes { padding: var(--sp-4); }
   .session { flex: 1 1 auto; }
   .session__title { flex: 1; text-align: left; }
   .live { padding: 0 var(--sp-2); }

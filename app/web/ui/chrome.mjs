@@ -20,7 +20,7 @@ export function mountChrome(app, actions) {
   R.title = h('span', { class: 'session__title' });
   R.proj = h('span', { class: 'session__proj' });
   R.session = h('button', { class: 'session', type: 'button', id: 'session-btn', 'aria-haspopup': 'dialog', on: { click: (e) => { e.stopPropagation(); S.popup = S.popup === 'picker' ? null : 'picker'; dirty('popups', 'roster'); } } }, R.title, R.proj, icon('down'));
-  R.modes = h('div', { class: 'modes', role: 'group' }, ['list', 'office'].map((m) => h('button', { class: 'chip', type: 'button', data: { mode: m }, on: { click: () => act.mode(m) } })));
+  R.modes = h('div', { class: 'modes', role: 'group' }, ['list', 'terrarium'].map((m) => h('button', { class: 'chip', type: 'button', data: { mode: m }, on: { click: () => act.mode(m) } })));
   R.live = h('span', { class: 'live', role: 'status' });
   R.theme = h('button', { class: 'btn btn--quiet btn--icon', type: 'button', id: 'theme', on: { click: () => { const look = theme() === 'dark' ? 'light' : 'dark'; root.dataset.look = look; prefs.set('look', look); dirty('chrome'); } } });
   R.bar = h('header', { class: 'topbar' }, R.brand, R.session, h('span', { class: 'topbar__space' }), R.modes, R.live, R.theme);
@@ -63,8 +63,8 @@ export function drawChrome() {
   R.session.hidden = !ready;
   R.live.hidden = !ready;
   R.modes.hidden = !ready;
-  R.modes.setAttribute('aria-label', t('office.look'));
-  for (const b of R.modes.children) { b.textContent = t(b.dataset.mode === 'list' ? 'office.list' : 'office.title'); b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)); }
+  R.modes.setAttribute('aria-label', t('terrarium.look'));
+  for (const b of R.modes.children) { b.textContent = t(b.dataset.mode === 'list' ? 'terrarium.list' : 'terrarium.title'); b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)); }
   R.banner.hidden = true;
   if (!ready) return;
   R.title.textContent = sessionTitle(s);

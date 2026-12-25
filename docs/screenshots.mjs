@@ -130,7 +130,7 @@ try {
   save('overview.png', await shoot(DESKTOP, done));
   save('at-work.png', await shoot(DESKTOP, atWork));
   save('final-report.png', await shoot(DESKTOP, done, T('agent.jumpToReport')));
-  save('terrarium.png', await shoot(DESKTOP, atWork, T('office.title')));
+  save('terrarium.png', await shoot(DESKTOP, atWork, T('terrarium.title')));
 
   const pair = [await shoot(PHONE), await shoot(PHONE, atWork)].map((png) => `<img src="data:image/png;base64,${png.toString('base64')}">`);
   const frame = await browser.newPage({ viewport: { width: 860, height: 892 }, deviceScaleFactor: 2 });
