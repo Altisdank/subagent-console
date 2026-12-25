@@ -1,6 +1,6 @@
 {
   "name": "subagent-console",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Subagent Console for Claude: see every Claude Code subagent of a session and read each one's whole workflow - the prompt it got, what it thinks and writes, every tool call with its result, and its final report. Live while the agents run, and afterwards. Read-only; nothing leaves your computer. An independent tool, not affiliated with Anthropic.",
   "author": {
     "name": "Altisdank",

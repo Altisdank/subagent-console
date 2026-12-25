@@ -204,7 +204,9 @@ const bubbles = (who: number): string =>
  * One pod as an SVG document, with the robot (core.ts) in front of it if given.
  * `isPlain` leaves out what only blurs the picture when it is drawn small.
  */
-export const podSvg = (kind: PodKind, who: number, { isPlain = false, robot = '' } = {}): string => {
+export const podSvg = (kind: PodKind, who: number, { isPlain = false, robot = '', isHall = false } = {}): string => {
+  // In the hall the pods hang on one pipe, side by side: a little wider, and black behind.
+  const half = isHall ? 114 : 108
   const pose = POSE[kind]
   const isWired = !isPlain && (kind === 'on' || kind === 'dim' || kind === 'red')
   const halo = { on: '255,132,40', red: '255,50,30', open: '110,200,185', dim: '0,0,0', off: '0,0,0' }[kind]
@@ -242,8 +244,8 @@ export const podSvg = (kind: PodKind, who: number, { isPlain = false, robot = ''
   }[kind]
 
   return (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-108 -148 216 266" width="216" height="266"><defs>' +
-    linear('hall', [0, -148], [0, 118], '#0b1116', '#101619', '#060809') +
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + -half + ' -148 ' + half * 2 + ' 266" width="' + half * 2 + '" height="266"><defs>' +
+    linear('hall', [0, -148], [0, 118], ...(isHall ? ['#020403', '#020403'] : ['#0b1116', '#101619', '#060809'])) +
     radial('halo', [0, 0], 150, [`rgba(${halo},.5)`, `rgba(${halo},.2)`, `rgba(${halo},0)`]) +
     linear('pipe', [0, -146], [0, -124], '#0a0c0e', '#3d464b', '#15191c', '#050607') +
     linear('steel', [-34, 0], [34, 0], '#0c0f10', '#5c6970', '#2a3135', '#0a0c0d') +
@@ -256,9 +258,9 @@ export const podSvg = (kind: PodKind, who: number, { isPlain = false, robot = ''
     radial('round', [2, -5], 25, ['rgba(255,235,205,.28)', 'rgba(60,24,10,.05)', 'rgba(26,8,3,.75)'], [0, 0.45, 1]) +
     radial('lamp', [0, -96], 24, [LAMP[kind], 'rgba(0,0,0,0)']) +
     `<clipPath id="glass"><path d="${egg()}"/></clipPath><clipPath id="body">${kind === 'off' ? '' : shapes(pose, '#000', '#000', '#000').replaceAll(' fill="#000"', '')}</clipPath></defs>` +
-    '<rect x="-108" y="-148" width="216" height="266" rx="12" fill="url(#hall)"/>' +
-    '<rect x="-108" y="-148" width="216" height="266" rx="12" fill="url(#halo)"/>' +
-    '<path d="M-108 -144H108V-126H-108Z" fill="url(#pipe)"/><path d="M-80 -148v26M-28 -148v26M28 -148v26M80 -148v26" stroke="#39434a" stroke-width="9"/>' +
+    `<rect x="${-half}" y="-148" width="${half * 2}" height="266" rx="${isHall ? 0 : 12}" fill="url(#hall)"/>` +
+    `<rect x="${-half}" y="-148" width="${half * 2}" height="266" rx="${isHall ? 0 : 12}" fill="url(#halo)"/>` +
+    `<path d="M${-half} -144H${half}V-126H${-half}Z" fill="url(#pipe)"/>` + '<path d="M-80 -148v26M-28 -148v26M28 -148v26M80 -148v26" stroke="#39434a" stroke-width="9"/>' +
     '<path d="M-20 -128H20V-100H-20Z" fill="url(#steel)"/>' +
     `<path d="${egg(1.13)}" fill="url(#shell)" stroke="rgba(170,196,206,.4)" stroke-width="1.2"/><path d="${egg(1.045)}" fill="#050607"/>${ribs}` +
     `<g clip-path="url(#glass)"><path d="${egg()}" fill="url(#fluid)">${

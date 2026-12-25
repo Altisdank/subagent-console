@@ -6,6 +6,7 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { joined, sessionFolder } from '../hooks/files'
+import { labelSvg } from '../hooks/hall'
 import { fill, words } from '../hooks/strings'
 import {
   DONE,
@@ -53,6 +54,9 @@ const pressText = async (ui: Mounted, text: string | RegExp) => {
   }
   await ui.press({ key })
 }
+
+/** The surfaces that get the black screen with green letters. */
+const isDark = (surface: string): boolean => surface === 'terminal' || surface === 'desktop'
 
 /** How many subagents the list draws. */
 const rows = async (ui: Mounted) =>
@@ -133,7 +137,7 @@ test('a low pane scrolls as one: a header that stays would leave no room', async
   expect(await scrolling('desktop', 40)).toEqual([0, 0])
 })
 
-test('on the terminal a table is fitted to the pane, an app lays out its own', async ($, on) => {
+test('a table is fitted to the pane where its letters are drawn one by one', async ($, on) => {
   const seen = world(on)
   await opened($)
   append(
@@ -152,8 +156,8 @@ test('on the terminal a table is fitted to the pane, an app lays out its own', a
     }
     const drawn = shown(await ui.drawn())
 
-    expect(drawn.includes('- **a.ts**\n  - Finding: long')).toBe(surface === 'terminal')
-    expect(drawn.includes('| a.ts | long')).toBe(surface !== 'terminal')
+    expect(/• \n?a\.ts\n+  • Finding: long/.test(drawn)).toBe(isDark(surface))
+    expect(drawn.includes('| a.ts | long')).toBe(!isDark(surface))
     await ui.press({ key: 'back' })
     await ui.unmount()
   }
@@ -186,7 +190,7 @@ test('the list shows every subagent of the files, on every surface', async ($, o
     // Claude Code's own warm-up is not work of the person's.
     expect(await ui.find({ key: `open:${WARMUP}` })).toBeUndefined()
     // Those at work come first, and the first nine rows have a digit.
-    expect((await ui.find({ key: `open:${LIVE}` }))?.props.hotkey).toBe('1')
+    expect((await ui.find({ key: `open:${LIVE}` }))?.props.hotkey).toBe(surface === 'desktop' ? undefined : '1')
     await ui.unmount()
   }
 })
@@ -279,7 +283,7 @@ test('long texts are folded, and one press unfolds them', async ($, on) => {
 
     // An edit shows what went away and what came instead.
     await pressText(ui, /Changed a\.ts/)
-    expect((await ui.find({ type: 'Code', text: /const a = 1/ }))?.text).toContain('-let a = 1')
+    expect(shown(await ui.drawn())).toContain('-let a = 1')
     expect(shown(await ui.drawn())).toContain('What changed')
 
     // And one more press folds it again.
@@ -316,7 +320,7 @@ test('a long workflow is paged, and no page reaches the cut', async ($, on) => {
       }
     }
     // The last page ends in the final report and has no Next.
-    expect(await ui.find({ type: 'Markdown', text: /Row types/ })).toBeDefined()
+    expect(await ui.find({ type: isDark(surface) ? 'Text' : 'Markdown', text: /Row types/ })).toBeDefined()
     expect(await ui.find({ key: 'newer:top' })).toBeUndefined()
     expect(shown(await ui.drawn())).toContain('2 system lines hidden')
     await ui.press({ key: 'older:bottom' })
@@ -326,7 +330,7 @@ test('a long workflow is paged, and no page reaches the cut', async ($, on) => {
     await ui.press({ key: 'back' })
     await ui.press({ key: `open:${DONE}` })
     await ui.press({ key: 'jump' })
-    expect(await ui.find({ type: 'Markdown', text: /Row types/ })).toBeDefined()
+    expect(await ui.find({ type: isDark(surface) ? 'Text' : 'Markdown', text: /Row types/ })).toBeDefined()
     await ui.press({ key: 'back' })
     await ui.unmount()
   }
@@ -442,7 +446,7 @@ test('silence is never called done', async ($, on) => {
   await opened($)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const row = async () => (await ui.find({ key: `open:${LIVE}` }))?.text ?? ''
-  const isMoving = async () => JSON.stringify(await ui.drawn()).includes('"Progress"')
+  const isMoving = async () => shown(await ui.drawn()).includes('>> ')
 
   expect(await row()).toContain('Working')
   await ui.press({ key: `open:${LIVE}` })
@@ -480,11 +484,9 @@ test('where thoughts were not saved, one note says how to get them', async ($, o
 
     await ui.press({ key: `open:${DONE}` })
     expect(await ui.findAll({ text: /The thoughts are missing here/, type: 'Text' })).toHaveLength(1)
-    expect(await ui.find({ type: 'Code', text: /showThinkingSummaries/ })).toBeUndefined()
+    expect(shown(await ui.drawn())).not.toContain('showThinkingSummaries')
     await ui.press({ key: 'explain' })
-    expect((await ui.find({ type: 'Code', text: /showThinkingSummaries/ }))?.text).toContain(
-      'CLAUDE_CODE_FORWARD_SUBAGENT_TEXT',
-    )
+    expect(shown(await ui.drawn())).toContain('CLAUDE_CODE_FORWARD_SUBAGENT_TEXT')
     await ui.press({ key: 'back' })
 
     // Where they were saved there is nothing to explain.
@@ -509,8 +511,10 @@ test('a workflow agent shows its task without the frame, its report as a list', 
     expect(drawn).toContain('What you asked for\nFinish the booking page.')
     expect(drawn).toContain('You build the calendar.\nReport what you did.')
     expect(drawn).not.toContain('Workflow harness')
-    expect(drawn).toContain('**Not done**')
-    expect(drawn).toContain('- The calendar is drawn\n- The tests pass')
+    expect(drawn).toContain(isDark(surface) ? 'Not done' : '**Not done**')
+    expect(drawn).toContain(
+      isDark(surface) ? '• The calendar is drawn\n• The tests pass' : '- The calendar is drawn\n- The tests pass',
+    )
     // The subagent it started is one press away.
     await pressText(ui, 'Open ›')
     expect(shown(await ui.drawn())).toContain('Search for skills')
@@ -708,7 +712,9 @@ test('a session with many subagents: thirty rows, then all of them', async ($, o
     expect(await rows(ui)).toBe(64)
     await ui.press({ key: 'look' })
     expect(await rows(ui)).toBe(64)
-    expect(await ui.findAll({ type: surface === 'terminal' ? 'Raster' : 'Svg' })).toHaveLength(65)
+    if (surface !== 'desktop') {
+      expect(await ui.findAll({ type: surface === 'terminal' ? 'Raster' : 'Svg' })).toHaveLength(65)
+    }
     await ui.press({ key: 'look' })
     // One from far down, and back to where it was opened.
     await ui.press({ key: 'open:b59' })
@@ -720,11 +726,48 @@ test('a session with many subagents: thirty rows, then all of them', async ($, o
   }
 })
 
+test('the hall of the desktop app: rows that end alike, the latest done in front', async ($, on) => {
+  world(on)
+  await opened($)
+
+  for (const bodyColumns of [40, 90, 165, 400]) {
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, bodyColumns } })
+
+    await ui.press({ key: 'look' })
+    const svgs = await ui.findAll({ type: 'Svg' })
+    const core = svgs.find(one => one.props.alt === words.pane.core)
+    const pods = svgs.filter(one => String(one.props.source).includes('id="glass"'))
+    const width = (one: (typeof svgs)[number]) => Number(one.props.width)
+
+    expect(await rows(ui)).toBe(4)
+    expect(pods).toHaveLength(4)
+    // Light runs in the hose of the one at work, who hangs first, and one pod has the robot.
+    expect(String(core?.props.source)).toContain('animateMotion')
+    expect(pods.filter(one => String(one.props.source).includes('url(#hull)'))).toHaveLength(1)
+    expect(width(pods[0]!)).toBeGreaterThanOrEqual(width(pods[3]!))
+    // Every row, with its empty places, is as wide as Claude's picture, and fits.
+    const hanging = svgs.filter(one => Number(one.props.height) > 60 && one !== core)
+    const total = hanging.reduce((sum, one) => sum + width(one), 0) / width(core!)
+
+    expect(Math.abs(total - Math.round(total))).toBeLessThan(0.001)
+    expect(width(core!)).toBeLessThan(Math.max(281, bodyColumns * 7.45))
+    // A name is written into a picture: only as text.
+    expect(svgs.some(one => String(one.props.source).includes('Search for'))).toBe(true)
+    await ui.press({ key: `open:${LIVE}` })
+    expect(await ui.find({ key: 'back' })).toBeDefined()
+    await ui.press({ key: 'back' })
+    await ui.press({ key: 'look' })
+    expect(await rows(ui)).toBe(4)
+    await ui.unmount()
+  }
+  expect(labelSvg('on', '<script>&"', 'x', 240)).toContain('&#60;script&#62;&#38;&#34;')
+})
+
 test('the pods: everybody as a picture, one press from their work, and back', async ($, on) => {
   world(on)
   await opened($)
 
-  for (const surface of SURFACES) {
+  for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
     const type = surface === 'terminal' ? 'Raster' : 'Svg'
 

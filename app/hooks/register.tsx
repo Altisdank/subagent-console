@@ -9,7 +9,9 @@
 //   steps.ts    one log as the steps of a page
 //   draw.tsx    the two screens
 //   pods.ts     the picture of one agent's pod; core.ts Claude above them and the
-//               robot; podcells.ts the same for a terminal
+//               robot; podcells.ts the same for a terminal; hall.ts how they hang
+//               in the desktop app
+//   crt.tsx     the black screen with green letters
 //   register.tsx (this file)  the command, the tool, the clock and the presses
 //
 // It only reads. It hooks nothing of Claude's own work: no model request, no
@@ -23,6 +25,8 @@ import type { PodPictures, Press } from './draw'
 import { readNewLines, tailOf } from './files'
 import type { Tail } from './files'
 import { CORE_HEIGHT, ROBOT, coreSvg, coreWidth } from './core'
+import { BLACK, crt } from './crt'
+import { hallFor, labelHeight, labelSvg, railSvg, tallOf, titleSvg } from './hall'
 import { CORE_ROWS, POD_COLUMNS, POD_ROWS, coreCells, coreColumns, podCells } from './podcells'
 import { POD_HEIGHT, POD_WIDTH, personOf, podSvg } from './pods'
 import { isActive, lookAgain, newRoster, pathOf } from './roster'
@@ -40,6 +44,8 @@ const STORIES = 6
 const DOCK_COLUMNS = 110
 /** With fewer rows than this a header that stays put would leave no room to read. */
 const ROOMY_ROWS = 18
+/** Black round the screen of the desktop app, in cells. */
+const EDGE = 2
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
 // ---------------------------------------------------------------------------
@@ -332,9 +338,50 @@ function podsOf($: EngineInterface, e: RenderInput<'Pane'>): PodPictures {
       ),
     }
   }
-  const { Svg } = $.ui.resolve(e)
+  const { Box, Svg } = $.ui.resolve(e)
+  const hall = hallFor(e.props.bodyColumns - EDGE * 2)
 
   return {
+    ...(e.surface !== 'desktop'
+      ? {}
+      : {
+          hall: {
+            ...hall,
+            hang: (agent, kind, under, isHeld, width) => {
+              const who = personOf(agent.id)
+
+              return (
+                <Box flexDirection="column">
+                  <Svg
+                    source={once(`hall${kind}${who}${isHeld}`, () =>
+                      podSvg(kind, who, { robot: isHeld ? ROBOT : '', isHall: true }),
+                    )}
+                    alt=""
+                    width={width}
+                    height={tallOf(width)}
+                  />
+                  <Svg
+                    source={labelSvg(kind, agent.name, under, width)}
+                    alt={`${agent.name}. ${under}`}
+                    width={width}
+                    height={labelHeight(width)}
+                  />
+                </Box>
+              )
+            },
+            rail: width => (
+              <Svg source={once(`rail${width}`, () => railSvg(width))} alt="" width={width} height={tallOf(width)} />
+            ),
+            over: (hoses, isBusy) => (
+              <Svg
+                source={once(`hall${hoses.join()}${isBusy}`, () => coreSvg(hoses, isBusy, true))}
+                alt={words.pane.core}
+                width={hall.width}
+                height={hall.coreHeight}
+              />
+            ),
+          },
+        }),
     pod: (kind, agentId, alt, isHeld) => {
       const who = personOf(agentId)
 
@@ -358,8 +405,41 @@ function podsOf($: EngineInterface, e: RenderInput<'Pane'>): PodPictures {
   }
 }
 
+/** The pane is black on the two surfaces where every color in it is ours to set. */
 async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeader: boolean) {
-  const table = $.ui.resolve(e)
+  const { Box } = $.ui.resolve(e)
+  const isDark = e.surface === 'desktop' || e.surface === 'terminal'
+  const screen = await screenOf($, e, canHoldHeader)
+
+  return isDark && e.props.placement !== 'widget' ? (
+    <Box
+      flexDirection="column"
+      backgroundColor={BLACK}
+      {...(e.surface === 'desktop' ? { padding: EDGE, minHeight: e.props.scroll.bodyRows } : {})}
+    >
+      {screen}
+    </Box>
+  ) : (
+    screen
+  )
+}
+
+function titleOf($: EngineInterface, e: RenderInput<'Pane'>) {
+  if (e.surface !== 'desktop') {
+    return undefined
+  }
+  const { Svg } = $.ui.resolve(e)
+  const title = words.roster.title.toUpperCase()
+
+  return <Svg source={once('title', () => titleSvg(title))} alt={words.roster.title} width={190} height={24} />
+}
+
+async function screenOf($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeader: boolean) {
+  const isDark = e.surface === 'desktop' || e.surface === 'terminal'
+  const table =
+    isDark && e.props.placement !== 'widget'
+      ? crt($.ui.resolve(e), e.surface === 'desktop')
+      : $.ui.resolve(e)
   const agents = await read($, agentsHere)
   const isTerminal = e.surface === 'terminal'
   const isKeyed = isTerminal && e.props.isFocused
@@ -401,7 +481,7 @@ async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeade
         columns: e.props.bodyColumns,
         isWhole: view.isWhole,
         pod: view.isPods ? podsOf($, e) : undefined,
-        isCard: e.surface === 'desktop',
+        title: titleOf($, e),
         isKeyed,
         isHeaderFixed,
         mainAgentId: e.props.view.agentId,
@@ -439,7 +519,8 @@ async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeade
       isKeyed,
       settingsFolder: isWindows ? '%USERPROFILE%\\.claude' : '~/.claude',
       isHeaderFixed,
-      tableColumns: isTerminal ? e.props.bodyColumns : undefined,
+      // The app's letters are a little wider than its cells.
+      tableColumns: isTerminal ? e.props.bodyColumns : isDark ? Math.floor(e.props.bodyColumns * 0.82) : undefined,
     },
     {
       back,
