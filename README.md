@@ -45,11 +45,14 @@ It shows the Claude Code sessions that run on this computer, not cloud sessions.
 
 - **All subagents of a conversation in one list:** who is working, who is done, who failed and who has gone quiet. Subagents started by other subagents, and those in workflows, are there too.
 - **One subagent from start to finish:** the task it was given, what it wrote, every command and file change with the result, and the report it handed back.
+- **The office:** press **Office** at the top to see the same subagents as people at desks. Everyone gets a name, and a job that fits the task, such as Tester or Scout. Click somebody to read what they are doing.
 - **Every conversation, in one menu.** Click the name at the top to switch between them. Earlier ones are there for as long as Claude Code keeps the logs.
 
 | At work | Done |
 | --- | --- |
 | ![A subagent at work: what it wrote, what it thought and the file it is writing now](docs/images/at-work.png) | ![The final report a subagent handed back](docs/images/final-report.png) |
+
+![The office: every subagent at a desk of its own, with a name, a job and how it is going](docs/images/office.png)
 
 ## Get started
 

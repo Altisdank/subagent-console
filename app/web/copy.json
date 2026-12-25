@@ -502,5 +502,31 @@
     "remove": "Deleting files…",
     "list": "Looking through folders…",
     "wait": "Waiting…"
+  },
+  "office": {
+    "list": "List",
+    "title": "Office",
+    "look": "How to show the subagents",
+    "floor": "Floor {n} of {total}",
+    "floorUp": "Next floor",
+    "floorDown": "Previous floor",
+    "staff": "Everyone here",
+    "assignment": "Assignment",
+    "jobAtDesk": "{job}, desk {n}",
+    "log": "Work log, newest first",
+    "logNone": "Nothing in the log yet.",
+    "allSteps": "Read every step",
+    "pick": "Pick somebody to see what they are working on.",
+    "job_lead": "Team lead",
+    "job_tester": "Tester",
+    "job_lookout": "Lookout",
+    "job_reviewer": "Reviewer",
+    "job_designer": "Designer",
+    "job_writer": "Writer",
+    "job_scout": "Scout",
+    "job_researcher": "Researcher",
+    "job_fixer": "Fixer",
+    "job_builder": "Builder",
+    "job_helper": "Helper"
   }
 }

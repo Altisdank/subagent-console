@@ -10,6 +10,7 @@ import { mountRoster, drawRoster, tickRoster, moveFocus, focusSelected, rosterSc
 import { mountAgent, drawAgent, tickAgent, focusSearch, clearSearch, toggleFailed } from './ui/agentview.mjs';
 import { drawTimeline, readPlace, tickTimeline, toTop } from './ui/timeline.mjs';
 import { mountFacts, drawFacts, tickFacts } from './ui/facts.mjs';
+import { mountOffice, drawOffice, tickOffice } from './ui/office.mjs';
 import { mountPicker, drawPicker } from './ui/picker.mjs';
 import { mountChrome, drawChrome, drawPopups, drawScreens, tickChrome, closePopup } from './ui/chrome.mjs';
 import { readRoute, writeRoute } from './ui/route.mjs';
@@ -19,6 +20,7 @@ const el = {};
 /* ------------------------------------------------------------- navigation */
 
 function setView(view) { S.view = view; document.body.dataset.view = view; }
+function setMode(mode) { S.mode = mode; prefs.set('mode', mode === 'office' ? mode : null); dirtyAll(); }
 
 function go(agentId, opts) {
   const o = opts || {};
@@ -174,7 +176,7 @@ function keys(e) {
     if (isPhone() && S.view === 'agent') back(); else if (!isPhone()) focusSelected();
     return;
   }
-  if (S.phase !== 'ready') return;
+  if (S.phase !== 'ready' || S.mode === 'office') return;
   const inRoster = el.roster.contains(at);
   if (typing) {
     if (at.id === 'agent-search' && e.key === 'ArrowDown') { e.preventDefault(); moveFocus(1); }
@@ -196,24 +198,28 @@ function build() {
   document.body.replaceChildren(...[...document.body.children].filter((x) => x.tagName === 'SCRIPT'));
   el.app = h('div', { class: 'app' });
   document.body.prepend(el.app);
-  const parts = mountChrome(el.app, { home: () => { if (isPhone()) { if (S.view === 'agent') back(); } else focusSelected(); }, retry: () => { loadTree().catch(() => {}); if (S.open) openAgent(S.open.id, S.open); }, reboot: () => { dropSource(); boot(); }, files: (list) => takeFolder(folderSourceFromInput(list)) });
+  const parts = mountChrome(el.app, { mode: setMode, home: () => { if (isPhone()) { if (S.view === 'agent') back(); } else focusSelected(); }, retry: () => { loadTree().catch(() => {}); if (S.open) openAgent(S.open.id, S.open); }, reboot: () => { dropSource(); boot(); }, files: (list) => takeFolder(folderSourceFromInput(list)) });
   el.roster = h('nav', { class: 'roster', id: 'roster' });
   el.agent = h('main', { class: 'agent', id: 'agent' });
   el.facts = h('aside', { class: 'facts', id: 'facts' });
   el.panes = h('div', { class: 'panes' }, el.roster, el.agent, el.facts);
-  el.app.append(el.panes, parts.start);
+  el.office = h('div', { class: 'office', role: 'region' });
+  el.app.append(el.panes, el.office, parts.start);
+  mountOffice(el.office, { go: read, steps: () => { setMode('list'); setView('agent'); } });
   mountRoster(el.roster, { go: read, legend: () => { S.popup = S.popup === 'legend' ? null : 'legend'; dirty('popups', 'roster'); }, pick: choose });
   mountAgent(el.agent, { go: read, back });
   mountFacts(el.facts, { go: read, top: toTop, failed: toggleFailed });
   mountPicker(parts.picker, { pick: choose, closed: () => { const b = document.getElementById('session-btn'); if (b) b.focus({ preventScroll: true }); } });
 
-  painter('chrome', () => { drawChrome(); el.roster.setAttribute('aria-label', t('a11y.roster')); el.facts.setAttribute('aria-label', t('a11y.facts')); el.panes.hidden = S.phase !== 'ready'; });
+  painter('chrome', () => { drawChrome(); el.roster.setAttribute('aria-label', t('a11y.roster')); el.facts.setAttribute('aria-label', t('a11y.facts')); el.panes.hidden = S.phase !== 'ready' || S.mode === 'office'; el.office.hidden = S.phase !== 'ready' || S.mode !== 'office'; });
   painter('screens', drawScreens);
-  const ready = (fn) => () => { if (S.phase === 'ready') fn(); };
+  // the columns of the list are not drawn while the office is open: whatever is new there is news for the office
+  const ready = (fn) => () => { if (S.phase !== 'ready') return; if (S.mode === 'office') dirty('office'); else fn(); };
   painter('roster', ready(drawRoster));
   painter('agent', ready(drawAgent));
   painter('timeline', ready(drawTimeline));
   painter('facts', ready(drawFacts));
+  painter('office', () => { if (S.phase === 'ready' && S.mode === 'office') drawOffice(); });
   painter('popups', () => { drawPopups(); drawPicker(); });
 
   setView('list');
@@ -228,7 +234,7 @@ function build() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) keepPlace(); else dirtyAll(); });
   listenForFolders();
   matchMedia('(max-width: 719px)').addEventListener('change', dirtyAll);
-  setInterval(() => { if (document.hidden) return; tickChrome(); if (S.phase === 'ready') { tickRoster(); tickAgent(); tickTimeline(); tickFacts(); } }, 1000);
+  setInterval(() => { if (document.hidden) return; tickChrome(); if (S.phase !== 'ready') return; if (S.mode === 'office') tickOffice(); else { tickRoster(); tickAgent(); tickTimeline(); tickFacts(); } }, 1000);
 }
 
 async function readCopy() {
@@ -242,6 +248,7 @@ async function main(state) {
   if (prefs.get('look') === 'light') document.documentElement.dataset.look = 'light'; // dark unless the person picked light
   setCopy(await readCopy());
   for (const k of (prefs.get('hide') || '').split(' ')) if (k in S.show) S.show[k] = false;
+  if (prefs.get('mode') === 'office') S.mode = 'office';
   S.noteClosed = prefs.get('note') === '1';
   saved = state && state.v === 1 ? state : tab.get('place');
   build();
