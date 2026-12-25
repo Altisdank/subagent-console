@@ -236,8 +236,8 @@ export const words = {
   pane: {
     opened: 'The subagent pane is open. Type /subagents whenever you want it back.',
     closed: 'The subagent pane is closed. Type /subagents whenever you want it back.',
-    notDrawn:
-      'The pane cannot be shown here, so this is the list as text. In the app or an ordinary terminal window, /subagents opens the pane.',
+    notYet:
+      'The pane shows up beside the chat as soon as the app is ready for it. Not there? Type /subagents once more. Until then, here is the list as text.',
     notWideEnough:
       'The pane is open but does not fit right now. Make the window wider and it shows up.',
     more: 'and {n} more',

@@ -552,7 +552,7 @@ test('the widget seat draws a glance with no controls', async ($, on) => {
   await ui.unmount()
 })
 
-test('where nothing draws, the command answers with a list', async ($, on) => {
+test('before the app is there, the command answers with a list and the pane waits', async ($, on) => {
   const seen = world(on, {
     open: { isPlaced: false, reason: 'no-surface: no surface is attached' },
   })
@@ -565,12 +565,16 @@ test('where nothing draws, the command answers with a list', async ($, on) => {
   expect(ran.text).toContain('/subagents')
   // The engine's own reason is written for programmers: not shown.
   expect(ran.text).not.toContain('no-surface')
-  // Nothing is left behind to turn up by itself later, and nothing polls.
-  expect(seen.panes).toHaveLength(0)
+  // It waits for the app without reading anything, and is kept up to date from then on.
+  expect(seen.closes).toHaveLength(0)
+  expect(seen.panes).toHaveLength(1)
   const looks = seen.looks
 
   await seen.clock.advance(20_000)
   expect(seen.looks).toBe(looks)
+  seen.panes = seen.panes.map(pane => ({ ...pane, isPlaced: true, isShown: true }))
+  await seen.clock.advance(4000)
+  expect(seen.looks).toBe(looks + 2)
 })
 
 test('the pane is looked after only while it is open', async ($, on) => {
@@ -598,17 +602,17 @@ test('Claude can open it with the tool', async ($, on) => {
   expect(String((ran as { result?: unknown }).result)).toContain('Subagents in this session: 4, at work now: 1.')
 })
 
-test('the tool says so where nothing draws, and leaves no pane behind', async ($, on) => {
+test('the tool says so where nothing draws yet, and leaves the pane open', async ($, on) => {
   const seen = world(on, {
     open: { isPlaced: false, reason: 'no-surface: no surface is attached' },
   })
   await start($)
   const ran = await $.tool.call({ tool: 'mcp__subagent-console__open_pane', tool_use_id: 'toolu_x' })
 
-  expect(String((ran as { result?: unknown }).result)).toContain('was not opened')
+  expect(String((ran as { result?: unknown }).result)).toContain('Nothing here draws a pane yet')
   // And what shows them instead.
   expect(String((ran as { result?: unknown }).result)).toContain('subagent-console:subagent-console')
-  expect(seen.panes).toHaveLength(0)
+  expect(seen.panes).toHaveLength(1)
 })
 
 test('a session with no subagents says so', async ($, on) => {

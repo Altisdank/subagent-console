@@ -542,18 +542,15 @@ export const register: Register = on => {
       ...(isTight ? { placement: 'full' as const, closeOnEscape: true as const } : {}),
     })
 
+    keepLooking($)
     if (opened.isPlaced) {
-      keepLooking($)
-
       return { text: words.pane.opened, isTextDisplayOnly: true }
     }
     if (opened.reason.startsWith('no-surface')) {
-      // Nothing here draws a pane. Closed again, so none turns up later unasked.
-      await $.ui.close({ id: PANE })
-
-      return { text: `${await asText()}\n\n${words.pane.notDrawn}`, isTextDisplayOnly: true }
+      // The desktop app connects a moment after the first message. The pane is
+      // left open: it shows up when the app is there.
+      return { text: `${words.pane.notYet}\n\n${await asText()}`, isTextDisplayOnly: true }
     }
-    keepLooking($)
 
     return { text: `${words.pane.notWideEnough}\n\n${await asText()}`, isTextDisplayOnly: true }
   })
@@ -564,16 +561,12 @@ export const register: Register = on => {
     const opened = await $.ui.open({ id: PANE, title: words.roster.title })
     const counts = `Subagents in this session: ${agents.length}, at work now: ${agents.filter(isActive).length}.`
 
-    if (!opened.isPlaced && opened.reason.startsWith('no-surface')) {
-      await $.ui.close({ id: PANE })
-    } else {
-      keepLooking($)
-    }
+    keepLooking($)
     // Claude often calls this without having read the skill: say what comes next.
     const text = opened.isPlaced
       ? `The Subagent Console pane is open beside the chat. ${counts} It shows what the agents thought where Claude Code saved it, and says how to have it saved where not. The person opens the pane again any time by typing /subagents, and the same as a full page in the browser with /subagent-console:open.`
       : opened.reason.startsWith('no-surface')
-        ? `Nothing here can draw a pane, so it was not opened. ${counts} Use the skill subagent-console:subagent-console now, from its step 2: it shows the same in the browser or as a file.`
+        ? `Nothing here draws a pane yet. ${counts} It shows up by itself if the app is only starting. If the person does not see it, use the skill subagent-console:subagent-console from its step 2: it shows the same in the browser or as a file.`
         : `The pane is not visible yet: the window is too narrow for a pane nobody asked for by hand. ${counts} Tell the person to type /subagents, which opens it at any width.`
 
     // The engine takes a text here (or content blocks), and refuses an object.
