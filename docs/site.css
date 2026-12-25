@@ -186,6 +186,7 @@ kbd { padding: 1px 7px 2px; border: 1px solid var(--line-strong); border-radius:
 .strip { margin-top: clamp(64px, 8vw, 104px); }
 .strip > h3 { font-size: clamp(1.375rem, 1.1rem + 0.9vw, 1.75rem); line-height: 1.2; letter-spacing: -0.015em; }
 .strip > p { max-width: 40rem; margin-top: 8px; }
+.strip > img { height: auto; margin-top: 28px; }
 .strip ol { margin-top: 36px; }
 .strip li { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 824px); justify-content: space-between; gap: 0 48px; }
 .strip h4 { margin: 0; padding-top: 9px; font-size: 1.0625rem; line-height: 1.5; font-weight: 600; }
