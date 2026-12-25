@@ -2,7 +2,7 @@
 
 **See what every Claude Code subagent is doing, step by step.** Subagents are helpers that Claude Code starts for parts of a job. Open any one of them and read its task, every step and its final report, live or afterwards. Free, open source and read-only. Nothing is uploaded.
 
-**[Website with a live demo and a short film](https://altisdank.github.io/subagent-console/)** · [Watch it in 88 seconds](docs/media/subagent-console-short.mp4) · [Start on Windows](#start-it-on-windows-in-one-minute) · [Mac and Linux](#macos-and-linux) · [Inside Claude Code](#inside-claude-code) · [Questions](https://github.com/Altisdank/subagent-console/issues)
+**[Website with a live demo and a short film](https://altisdank.github.io/subagent-console/)** · [Watch it in 88 seconds](docs/media/subagent-console-short.mp4) · [The new pods in 33 seconds](docs/media/pods-pane-short.mp4) · [Start on Windows](#start-it-on-windows-in-one-minute) · [Mac and Linux](#macos-and-linux) · [Inside Claude Code](#inside-claude-code) · [Questions](https://github.com/Altisdank/subagent-console/issues)
 
 <a href="https://altisdank.github.io/subagent-console/#film"><picture>
   <source media="(min-width: 768px)" srcset="docs/images/film.gif">
@@ -239,4 +239,4 @@ Issues and pull requests are welcome. Please never attach real logs: they can ho
 
 ## License
 
-[MIT](LICENSE). The pictures show invented example data. The 88-second film has an AI-generated voice and the music "zalek2" by Nikola Whallon, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened. Claude is a trademark of Anthropic, which has no part in this project.
+[MIT](LICENSE). The pictures show invented example data. The 88-second film and the 33-second clip have an AI-generated voice and the music "zalek2" by Nikola Whallon, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened. Claude is a trademark of Anthropic, which has no part in this project.

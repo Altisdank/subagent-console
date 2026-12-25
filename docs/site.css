@@ -187,8 +187,8 @@ kbd { padding: 1px 7px 2px; border: 1px solid var(--line-strong); border-radius:
 .strip > h3 { font-size: clamp(1.375rem, 1.1rem + 0.9vw, 1.75rem); line-height: 1.2; letter-spacing: -0.015em; }
 .strip > p { max-width: 40rem; margin-top: 8px; }
 .strip > img { height: auto; margin-top: 28px; }
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 440px)); gap: 28px 32px; margin-top: 28px; }
-.pair img { height: auto; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 28px 32px; margin-top: 28px; }
+.pair img, .pair video { display: block; height: auto; }
 .pair figcaption { margin-top: 8px; }
 .strip ol { margin-top: 36px; }
 .strip li { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 824px); justify-content: space-between; gap: 0 48px; }
