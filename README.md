@@ -120,6 +120,10 @@ Start a new session, then type one of these, or just ask Claude to "show my suba
 
 In the pane, press **Pods** (or the key `v` in a terminal) to see everybody as people in pods, and **List** to go back. Claude is the glowing core at the top, with hoses down to the first row, and the robot holds the pod of whoever finished last. Press a pod to read what that subagent is doing. A terminal draws them in coarse pixels.
 
+| The pictures it draws in the desktop app and VS Code | In a terminal |
+| --- | --- |
+| ![A glowing core with hoses down to the first of nine pods, and the robot holding the one that finished last](docs/images/pane-pods.jpg) | ![Pods and the core in coarse pixels in a terminal](docs/images/pane-terminal.png) |
+
 - **To update or remove it,** run `claude plugin update subagent-console@subagent-console` or `claude plugin uninstall subagent-console@subagent-console` in your terminal.
 - **Claude desktop app:** `/plugin` does not run there. Click **+** beside the message box, then **Plugins**, **Add marketplace**, type `Altisdank/subagent-console`, and add the plugin.
 - **Cloud sessions** (claude.ai/code, or in the desktop app): add it to your Claude account instead. On [claude.ai/customize/plugins](https://claude.ai/customize/plugins) choose **Add > Add marketplace**, type `Altisdank/subagent-console`, and add the plugin. It is there from your next new session.

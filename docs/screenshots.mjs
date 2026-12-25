@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Takes every picture in docs/images again, from the invented example conversation (never from real logs):
 // the ones in README.md, and the ones on the website (docs/index.html), whose names begin with "site-".
+// Not pane-terminal.png and pane-pods.jpg: they show the pane inside Claude Code, with the same example.
 // Needs Playwright with Chromium, like the browser tests.
 //
 //   node docs/screenshots.mjs [output folder]
@@ -130,7 +131,8 @@ try {
   save('overview.png', await shoot(DESKTOP, done));
   save('at-work.png', await shoot(DESKTOP, atWork));
   save('final-report.png', await shoot(DESKTOP, done, T('agent.jumpToReport')));
-  save('pods.jpg', await shoot(DESKTOP, atWork, T('pods.title'), null, true)); // too many colours for a small PNG
+  const pods = await shoot(DESKTOP, atWork, T('pods.title'), null, true);
+  save('pods.jpg', pods); // too many colours for a small PNG
 
   const pair = [await shoot(PHONE), await shoot(PHONE, atWork)].map((png) => `<img src="data:image/png;base64,${png.toString('base64')}">`);
   const frame = await browser.newPage({ viewport: { width: 860, height: 892 }, deviceScaleFactor: 2 });
@@ -170,20 +172,20 @@ try {
   }
 
   // What a link to the website shows in a chat or on social media, and the icon in the browser tab.
-  const data = (png) => `data:image/png;base64,${png.toString('base64')}`;
-  const draw = async (width, height, html) => {
+  const data = (png) => `data:image/${png[0] === 0xff ? 'jpeg' : 'png'};base64,${png.toString('base64')}`;
+  const draw = async (width, height, html, photo) => {
     const page = await browser.newPage({ viewport: { width, height } });
     await page.setContent(html);
     await page.locator('img').last().waitFor();
-    const png = await page.screenshot();
+    const png = await page.screenshot(photo && { type: 'jpeg', quality: 88 });
     await page.close();
     return png;
   };
   const icon = data(fs.readFileSync(path.join(ROOT, 'app', '.claude-plugin', 'icon.png')));
-  save('social.png', await draw(1200, 630, `<style>
+  save('social.jpg', await draw(1200, 630, `<style>
     body { margin: 0; height: 630px; overflow: hidden; background: #0F0D0B; color: #F1E9DA; font: 400 30px/1.4 system-ui, sans-serif; }
     header { padding: 52px 64px 0; } h1 { margin: 0; font-size: 64px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; } h1 span { font-weight: 400; color: #BDB2A2; }
     p { margin: 14px 0 0; color: #BDB2A2; } img { position: absolute; left: 64px; top: 238px; width: 1200px; border-radius: 10px; box-shadow: 0 0 0 1px #7D7263; }
-    </style><header><h1>Subagent Console <span>for Claude</span></h1><p>See what every subagent is doing, step by step.</p></header><img src="${data(await shoot(DESKTOP, atWork))}">`));
+    </style><header><h1>Subagent Console <span>for Claude</span></h1><p>See what every subagent is doing, step by step.</p></header><img src="${data(pods)}">`, true));
   for (const px of [64, 180]) save(`icon-${px}.png`, await draw(px, px, `<style>body{margin:0}img{display:block;width:${px}px;height:${px}px}</style><img src="${icon}">`));
 } finally { await w.close(); }
