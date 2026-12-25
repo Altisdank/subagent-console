@@ -93,11 +93,13 @@ export function probeForProjects(base, { maxDepth = 6, maxDirs = 4000, msix = fa
  * None there yet: the folder Claude Code makes the first time it runs, so that a console can wait for it.
  */
 export function resolveRoots(opts = {}) {
-  const home = opts.home || os.homedir();
+  const homes = [opts.home || os.homedir()];
+  try { homes.push(fs.realpathSync(homes[0])); } catch { /* no such folder */ } // the home folder may be a link
   const seen = new Set();
   const roots = [];
   const add = (dir, why) => {
-    const label = dir === home || dir.startsWith(home + path.sep) ? '~' + dir.slice(home.length) : dir;
+    const home = homes.find((x) => dir === x || dir.startsWith(x + path.sep));
+    const label = home ? '~' + dir.slice(home.length) : dir;
     roots.push({ id: 'r' + roots.length, dir, label, why });
   };
   const push = (dir, why) => {
