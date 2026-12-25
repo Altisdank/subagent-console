@@ -7,6 +7,7 @@ export const S = {
   sessions: new Map(), // id -> session (with .project)
   sessionId: null,
   agentId: null,
+  mode: 'list', // list | office
   view: 'list', // which column a phone shows: list | agent
   conn: { state: 'live', retryAt: 0 },
   filter: 'all',
@@ -68,7 +69,7 @@ export const tab = {
 /* ------------------------------------------------------------- redrawing */
 
 const painters = {};
-const ORDER = ['chrome', 'screens', 'roster', 'agent', 'timeline', 'facts', 'popups'];
+const ORDER = ['chrome', 'screens', 'roster', 'agent', 'timeline', 'facts', 'office', 'popups'];
 let dirtySet = new Set();
 let queued = false;
 let heldUntil = 0;
