@@ -87,12 +87,12 @@ test('another person on the same computer gets a console of their own, and only 
   });
   const started = [];
   try {
-    for (const who of people) {
-      const s = start(['--port', '47540', '--no-open'], who);
+    for (const who of people) { // a port below those that Linux hands out by itself
+      const s = start(['--port', '24540', '--no-open'], who);
       started.push(s);
       const { port } = await s.ready;
-      assert.equal(port, 47540 + started.length - 1);
-      const again = run(['--port', '47540', '--no-open'], who).stdout;
+      assert.equal(port, 24540 + started.length - 1);
+      const again = run(['--port', '24540', '--no-open'], who).stdout;
       assert.ok(again.includes('already running') && again.includes(':' + port), again);
       assert.ok(!JSON.stringify((await getJson(port, '/api/health')).json).includes(path.basename(who.HOME)), 'no name or path in the answer');
     }
