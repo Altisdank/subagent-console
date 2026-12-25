@@ -8,7 +8,8 @@
 //   roster.ts   which subagents there are and how each stands
 //   steps.ts    one log as the steps of a page
 //   draw.tsx    the two screens
-//   pods.ts     the picture of one agent's pod; podcells.ts the same for a terminal
+//   pods.ts     the picture of one agent's pod; core.ts Claude above them and the
+//               robot; podcells.ts the same for a terminal
 //   register.tsx (this file)  the command, the tool, the clock and the presses
 //
 // It only reads. It hooks nothing of Claude's own work: no model request, no
@@ -18,11 +19,12 @@ import type { EngineInterface, Register, RenderInput, RenderSurface } from 'clau
 
 import type { ConsoleAgent, ConsolePage, ConsoleView } from '../types'
 import { MARKS, PLAIN_MARKS, detailScreen, glance, goneScreen, listAsText, listScreen } from './draw'
-import type { PodPicture, Press } from './draw'
+import type { PodPictures, Press } from './draw'
 import { readNewLines, tailOf } from './files'
 import type { Tail } from './files'
-import { POD_COLUMNS, POD_ROWS, podCells } from './podcells'
-import { POD_HEIGHT, POD_WIDTH, podPicture } from './pods'
+import { CORE_HEIGHT, ROBOT, coreSvg, coreWidth } from './core'
+import { CORE_ROWS, POD_COLUMNS, POD_ROWS, coreCells, coreColumns, podCells } from './podcells'
+import { POD_HEIGHT, POD_WIDTH, personOf, podSvg } from './pods'
 import { isActive, lookAgain, newRoster, pathOf } from './roster'
 import { addLines, newStory, pagesOf } from './steps'
 import type { Story } from './steps'
@@ -295,25 +297,65 @@ function keepLooking($: EngineInterface): void {
 // The pane: reads state and draws; every write is in a handler of a press.
 // ---------------------------------------------------------------------------
 
-/** How this surface draws a pod: as a vector picture, or in a terminal's cells. */
-function podOf($: EngineInterface, e: RenderInput<'Pane'>): PodPicture {
+/** Pictures already made: there are few, and they are drawn every two seconds. */
+const pictures = new Map<string, string>()
+
+function once(key: string, make: () => string): string {
+  const picture = pictures.get(key) ?? make()
+
+  pictures.set(key, picture)
+
+  return picture
+}
+
+/** How this surface draws the pods: as vector pictures, or in a terminal's cells. */
+function podsOf($: EngineInterface, e: RenderInput<'Pane'>): PodPictures {
   if (e.surface === 'terminal') {
     const { Raster } = $.ui.resolve(e)
 
-    return (kind, agentId) => (
-      <Raster
-        key={`pod:${agentId}`}
-        columns={POD_COLUMNS}
-        rows={POD_ROWS}
-        cells={podCells(kind, agentId)}
-      />
-    )
+    return {
+      pod: (kind, agentId, _, isHeld) => (
+        <Raster
+          key={`pod:${agentId}`}
+          columns={POD_COLUMNS}
+          rows={POD_ROWS}
+          cells={podCells(kind, personOf(agentId), isHeld)}
+        />
+      ),
+      core: (hoses, isBusy) => (
+        <Raster
+          key="core"
+          columns={coreColumns(hoses.length)}
+          rows={CORE_ROWS}
+          cells={coreCells(hoses, isBusy)}
+        />
+      ),
+    }
   }
   const { Svg } = $.ui.resolve(e)
 
-  return (kind, agentId, alt) => (
-    <Svg source={podPicture(kind, agentId)} alt={alt} width={POD_WIDTH} height={POD_HEIGHT} />
-  )
+  return {
+    pod: (kind, agentId, alt, isHeld) => {
+      const who = personOf(agentId)
+
+      return (
+        <Svg
+          source={once(`${kind}${who}${isHeld}`, () => podSvg(kind, who, { robot: isHeld ? ROBOT : '' }))}
+          alt={alt}
+          width={POD_WIDTH}
+          height={POD_HEIGHT}
+        />
+      )
+    },
+    core: (hoses, isBusy) => (
+      <Svg
+        source={once(`${hoses.join()}${isBusy}`, () => coreSvg(hoses, isBusy))}
+        alt={words.pane.core}
+        width={coreWidth(hoses.length)}
+        height={CORE_HEIGHT}
+      />
+    ),
+  }
 }
 
 async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeader: boolean) {
@@ -358,7 +400,7 @@ async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeade
         now,
         columns: e.props.bodyColumns,
         isWhole: view.isWhole,
-        pod: view.isPods ? podOf($, e) : undefined,
+        pod: view.isPods ? podsOf($, e) : undefined,
         isCard: e.surface === 'desktop',
         isKeyed,
         isHeaderFixed,

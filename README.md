@@ -118,7 +118,7 @@ Start a new session, then type one of these, or just ask Claude to "show my suba
 | `/subagent-console:snapshot` | Saves the conversation as one HTML file. Needs Node.js. |
 | `/subagent-console:stop` | Stops the page that `open` started. |
 
-In the pane, press **Pods** (or the key `v` in a terminal) to see everybody as people in pods, and **List** to go back. Press a pod to read what that subagent is doing. A terminal draws them in coarse pixels.
+In the pane, press **Pods** (or the key `v` in a terminal) to see everybody as people in pods, and **List** to go back. Claude is the glowing core at the top, with hoses down to the first row, and the robot holds the pod of whoever finished last. Press a pod to read what that subagent is doing. A terminal draws them in coarse pixels.
 
 - **To update or remove it,** run `claude plugin update subagent-console@subagent-console` or `claude plugin uninstall subagent-console@subagent-console` in your terminal.
 - **Claude desktop app:** `/plugin` does not run there. Click **+** beside the message box, then **Plugins**, **Add marketplace**, type `Altisdank/subagent-console`, and add the plugin.

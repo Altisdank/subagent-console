@@ -251,6 +251,7 @@ export const words = {
     tokens: '{n} tokens',
     clipped: '… {n} more characters are not shown here',
     thinkingAsk: 'Not sure? Ask Claude to add it for you, right here in the chat.',
+    core: 'Claude, with hoses to the pods',
     pod: 'Pod of {name}: {status}',
     keysList: 'Tab: move · Enter or a digit: open · v: pods or list · Esc: back to the chat',
     keysBack: 'b: back',

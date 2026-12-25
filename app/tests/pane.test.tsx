@@ -704,7 +704,7 @@ test('a session with many subagents: thirty rows, then all of them', async ($, o
     expect(await rows(ui)).toBe(64)
     await ui.press({ key: 'look' })
     expect(await rows(ui)).toBe(64)
-    expect(await ui.findAll({ type: surface === 'terminal' ? 'Raster' : 'Svg' })).toHaveLength(64)
+    expect(await ui.findAll({ type: surface === 'terminal' ? 'Raster' : 'Svg' })).toHaveLength(65)
     await ui.press({ key: 'look' })
     // One from far down, and back to where it was opened.
     await ui.press({ key: 'open:b59' })
@@ -726,9 +726,18 @@ test('the pods: everybody as a picture, one press from their work, and back', as
 
     expect(await ui.findAll({ type })).toHaveLength(0)
     await ui.press({ key: 'look' })
-    const pods = await ui.findAll({ type })
+    // Claude over them, and the four.
+    const [core, ...pods] = await ui.findAll({ type })
 
     expect(pods).toHaveLength(4)
+    if (surface === 'terminal') {
+      expect(core?.props.key).toBe('core')
+    } else {
+      expect(core?.props.alt).toBe(words.pane.core)
+      // Light runs in the hose of the one at work, and one pod has the robot.
+      expect(String(core?.props.source)).toContain('animateMotion')
+      expect(pods.filter(one => String(one.props.source).includes('url(#hull)'))).toHaveLength(1)
+    }
     expect(await rows(ui)).toBe(4)
     if (surface !== 'terminal') {
       // At work is lit, done is awake: not the same picture. Each says whose it is.
@@ -740,7 +749,7 @@ test('the pods: everybody as a picture, one press from their work, and back', as
     await ui.press({ key: `open:${LIVE}` })
     expect(await ui.findAll({ type })).toHaveLength(0)
     await ui.press({ key: 'back' })
-    expect(await ui.findAll({ type })).toHaveLength(4)
+    expect(await ui.findAll({ type })).toHaveLength(5)
     await ui.press({ key: 'look' })
     expect(await ui.findAll({ type })).toHaveLength(0)
     await ui.unmount()

@@ -1,25 +1,36 @@
-// Draws the pods of app/hooks/pods.ts small, for a terminal, and writes app/hooks/podpixels.ts.
-// Only needed after a change to the picture. Needs Playwright and Node.js 22.6 or newer:
+// Draws the pods of app/hooks/pods.ts and the wheel and robot of core.ts small, for a terminal, and writes app/hooks/podpixels.ts.
+// Only needed after a change to the picture. Needs Playwright and Node.js 22.15 or newer:
 //   node --experimental-strip-types app/scripts/build-pane-pods.mjs
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
-import { PEOPLE, podSvg } from '../hooks/pods.ts';
+import { createRequire, registerHooks } from 'node:module';
+
+// The pane's files import each other without an extension.
+registerHooks({ resolve: (name, context, next) => next(context.parentURL?.includes('/app/hooks/') ? name + '.ts' : name, context) });
+const { PEOPLE, podSvg } = await import('../hooks/pods.ts');
+const { ROBOT, wheelSvg } = await import('../hooks/core.ts');
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const W = 20, H = 24, COLORS = 64;
+const W = 20, COLORS = 64;
 const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-const names = ['on', 'dim', 'open', 'red', 'off'].flatMap((kind) => Array.from({ length: kind === 'off' ? 1 : PEOPLE }, (_, who) => [kind, who]));
+const each = (make) => Array.from({ length: PEOPLE }, (_, who) => make(who));
+const POD = [30, 38, 156, 210, 24]; // the part of the picture to take, without the hall, and the height it gets
+const small = [
+  ...['on', 'dim', 'open', 'red'].flatMap((kind) => each((who) => [kind + who, podSvg(kind, who, { isPlain: true }), POD])),
+  ['off0', podSvg('off', 0, { isPlain: true }), POD],
+  ...each((who) => [`open${who}held`, podSvg('open', who, { isPlain: true, robot: ROBOT }), POD]),
+  ...[true, false].map((isBusy) => [isBusy ? 'coreBusy' : 'coreCalm', wheelSvg(isBusy), [0, 0, 264, 264, 20]]),
+];
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
-const pictures = await page.evaluate(async ([sources, W, H]) => Promise.all(sources.map(async (source) => {
+const pictures = await page.evaluate(async ([sources, W]) => Promise.all(sources.map(async ([source, [x, y, w, h, H]]) => {
   const image = new Image(); image.src = source; await image.decode();
   const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
-  const big = canvas(W * 8, H * 8); big.filter = 'brightness(1.25) contrast(1.15) saturate(1.15)'; big.drawImage(image, 30, 38, 156, 210, 0, 0, W * 8, H * 8); // the pod without the hall
-  const small = canvas(W, H); small.imageSmoothingQuality = 'high'; small.drawImage(big.canvas, 0, 0, W, H);
-  const { data } = small.getImageData(0, 0, W, H);
+  const big = canvas(W * 8, H * 8); big.filter = 'brightness(1.25) contrast(1.15) saturate(1.15)'; big.drawImage(image, x, y, w, h, 0, 0, W * 8, H * 8);
+  const tiny = canvas(W, H); tiny.imageSmoothingQuality = 'high'; tiny.drawImage(big.canvas, 0, 0, W, H);
+  const { data } = tiny.getImageData(0, 0, W, H);
   return Array.from({ length: W * H }, (_, i) => [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]]);
-})), [names.map(([kind, who]) => 'data:image/svg+xml;base64,' + Buffer.from(podSvg(kind, who, true)).toString('base64')), W, H]);
+})), [small.map(([, svg, part]) => ['data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'), part]), W]);
 await browser.close();
 
 // One palette for all of them (k-means): a terminal grid holds a limited number of colour pairs.
@@ -34,9 +45,9 @@ for (let round = 0; round < 40; round++) {
 }
 // Claude Code draws a terminal grid in steps of 17 for each colour: choose the steps here.
 const hex = (c) => c.map((v) => (Math.round(v / 17) * 17).toString(16).padStart(2, '0')).join('');
-const rows = names.map(([kind, who], i) => `  ${kind}${who}:\n    '${pictures[i].map((c) => DIGITS[nearest(palette, c)]).join('')}',`);
+const rows = small.map(([name], i) => `  ${name}:\n    '${pictures[i].map((c) => DIGITS[nearest(palette, c)]).join('')}',`);
 fs.writeFileSync(new URL('../hooks/podpixels.ts', import.meta.url), `// Written by app/scripts/build-pane-pods.mjs from the picture in pods.ts. Do not edit.
-// ${W} by ${H} pixels for each pod, a digit for each pixel, which names one of the ${COLORS} colours.
+// Pictures ${W} pixels wide, a digit for each pixel, which names one of the ${COLORS} colours.
 
 export const DIGITS = '${DIGITS}'
 export const PALETTE =

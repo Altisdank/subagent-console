@@ -20,6 +20,7 @@ import type {
   ConsoleSent,
   ConsoleStatus,
 } from '../types'
+import type { Hose } from './core'
 import type { PodKind } from './pods'
 import { sentence } from './steps'
 import { count, fill, words } from './strings'
@@ -32,8 +33,11 @@ export type Table = Pick<
 
 export type Press = (press: UiPressArgument) => Promise<void>
 
-/** Draws one agent's pod the way a surface can. */
-export type PodPicture = (kind: PodKind, agentId: string, alt: string) => RenderElement
+/** Draws one agent's pod, and Claude above them, the way a surface can. */
+export type PodPictures = {
+  pod: (kind: PodKind, agentId: string, alt: string, isHeld: boolean) => RenderElement
+  core: (hoses: readonly Hose[], isBusy: boolean) => RenderElement
+}
 
 /** The scrolling Box's right padding: where the terminal's scrollbar shows. */
 export const GUTTER = 3
@@ -54,6 +58,8 @@ const LIST_MOST = 300
 
 /** Cells across one pod and what stands under it. */
 const POD_CELLS = 20
+/** The most pods in a row that Claude has hoses to. */
+const HOSES = 6
 
 // ---------------------------------------------------------------------------
 // Marks. A Windows console font holds few symbols: `plain` keeps to those.
@@ -327,7 +333,7 @@ export const listScreen = (
     columns: number
     isWhole: boolean
     /** Draws a pod, where the person chose pods over rows. */
-    pod: PodPicture | undefined
+    pod: PodPictures | undefined
     /** A Button can hold a picture here: the whole pod is one press. */
     isCard: boolean
     /** The pane has the keyboard, on the terminal: the key hints help. */
@@ -359,13 +365,14 @@ export const listScreen = (
     }
   }
 
-  const podCard = (agent: ConsoleAgent, picture: PodPicture) => {
+  const podCard = (agent: ConsoleAgent, pictures: PodPictures, isHeld: boolean) => {
     const status = statusText(agent, now)
     const button = buttonOf(agent)
-    const image = picture(
+    const image = pictures.pod(
       podKindOf(agent, now),
       agent.id,
       fill(words.pane.pod, { name: agent.name, status }),
+      isHeld,
     )
     const mark = <Text color={colorOf(agent, now)}>{markOf(marks, agent, now)}</Text>
     const under = (
@@ -427,6 +434,17 @@ export const listScreen = (
 
   const sections = sectionsOf(agents, now)
   const flows = flowLines(agents)
+  const inPods = sections.flatMap(section => section.agents).slice(0, most)
+  const inRow = Math.min(HOSES, Math.max(1, Math.floor((columns + 1) / (POD_CELLS + 1))))
+  // The robot is with whoever was done last.
+  const latest = inPods
+    .filter(agent => agent.status === 'completed')
+    .sort((a, b) => (b.endedAt ?? b.lastAt) - (a.endedAt ?? a.lastAt))[0]
+  const hoseOf = (agent: ConsoleAgent): Hose => {
+    const kind = podKindOf(agent, now)
+
+    return kind === 'on' ? 'lit' : kind === 'off' ? 'none' : 'dark'
+  }
 
   return (
     <Box flexDirection="column">
@@ -456,11 +474,15 @@ export const listScreen = (
         )}
         {pod !== undefined && (
           // No headings: a pod shows how it is going, and they stand close.
-          <Box flexWrap="wrap" gap={1} paddingTop={1}>
-            {sections
-              .flatMap(section => section.agents)
-              .slice(0, most)
-              .map(agent => podCard(agent, pod))}
+          <Box flexDirection="column" paddingTop={1}>
+            {inPods.length > 0 &&
+              pod.core(
+                inPods.slice(0, inRow).map(hoseOf),
+                agents.some(agent => podKindOf(agent, now) === 'on'),
+              )}
+            <Box flexWrap="wrap" gap={1}>
+              {inPods.map(agent => podCard(agent, pod, agent === latest))}
+            </Box>
           </Box>
         )}
         {pod === undefined &&

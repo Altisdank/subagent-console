@@ -31,7 +31,7 @@ const LAMP: Record<PodKind, string> = {
   off: '#2f363a',
 }
 
-const n = (value: number): string => String(Math.round(value * 10) / 10)
+export const n = (value: number): string => String(Math.round(value * 10) / 10)
 const stops = (colors: readonly string[], at?: readonly number[]): string =>
   colors
     .map((color, index) => {
@@ -40,12 +40,12 @@ const stops = (colors: readonly string[], at?: readonly number[]): string =>
       return `<stop offset="${place}" stop-color="${color}"/>`
     })
     .join('')
-const linear = (id: string, from: Point, to: Point, ...colors: string[]): string =>
+export const linear = (id: string, from: Point, to: Point, ...colors: string[]): string =>
   `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}">${stops(colors)}</linearGradient>`
-const radial = (id: string, at: Point, r: number, colors: readonly string[], places?: readonly number[]): string =>
+export const radial = (id: string, at: Point, r: number, colors: readonly string[], places?: readonly number[]): string =>
   `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${at[0]}" cy="${at[1]}" r="${r}">${stops(colors, places)}</radialGradient>`
 
-const line = (d: string, color: string, width: number, more = ''): string =>
+export const line = (d: string, color: string, width: number | string, more = ''): string =>
   `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"${more}/>`
 
 const egg = (k = 1): string => {
@@ -200,8 +200,11 @@ const bubbles = (who: number): string =>
     )
   }).join('')
 
-/** `isPlain` leaves out what only blurs the picture when it is drawn small. */
-export const podSvg = (kind: PodKind, who: number, isPlain = false): string => {
+/**
+ * One pod as an SVG document, with the robot (core.ts) in front of it if given.
+ * `isPlain` leaves out what only blurs the picture when it is drawn small.
+ */
+export const podSvg = (kind: PodKind, who: number, { isPlain = false, robot = '' } = {}): string => {
   const pose = POSE[kind]
   const isWired = !isPlain && (kind === 'on' || kind === 'dim' || kind === 'red')
   const halo = { on: '255,132,40', red: '255,50,30', open: '110,200,185', dim: '0,0,0', off: '0,0,0' }[kind]
@@ -280,23 +283,10 @@ export const podSvg = (kind: PodKind, who: number, isPlain = false): string => {
     collar(-96, 34) +
     collar(95, 27) +
     (kind === 'off' ? '' : '<circle cy="-96" r="24" fill="url(#lamp)" opacity=".6"/>') +
-    `<circle cy="-96" r="7" fill="#060708"/><circle cy="-96" r="4.2" fill="${LAMP[kind]}"/></svg>`
+    `<circle cy="-96" r="7" fill="#060708"/><circle cy="-96" r="4.2" fill="${LAMP[kind]}"/>${robot}</svg>`
   )
 }
 
 /** The same agent is always the same person. */
 export const personOf = (agentId: string): number =>
   [...agentId].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % PEOPLE
-
-const kept = new Map<string, string>()
-
-/** One agent's pod as an SVG document. */
-export const podPicture = (kind: PodKind, agentId: string): string => {
-  const who = personOf(agentId)
-  const key = `${kind}${who}`
-  const picture = kept.get(key) ?? podSvg(kind, who)
-
-  kept.set(key, picture)
-
-  return picture
-}
