@@ -503,13 +503,13 @@
     "list": "Looking through folders…",
     "wait": "Waiting…"
   },
-  "terrarium": {
+  "pods": {
     "list": "List",
-    "title": "Terrarium",
+    "title": "Pods",
     "look": "How to show the subagents",
-    "tank": "Tank {n} of {total}",
-    "tankNext": "Next tank",
-    "tankBefore": "Previous tank",
+    "level": "Level {n} of {total}",
+    "levelNext": "Next level",
+    "levelBefore": "Previous level",
     "staff": "Everyone here",
     "assignment": "Assignment",
     "log": "Work log, newest first",

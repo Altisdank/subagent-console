@@ -91,7 +91,7 @@ function crc(buf) { let c = 0xffffffff; for (const b of buf) c = CRC[(c ^ b) & 2
 /* ------------------------------------------------------------ the pictures */
 
 function save(name, png) {
-  const small = compact(png);
+  const small = name.endsWith('.jpg') ? png : compact(png);
   if (small.length > MAX_BYTES) throw new Error(`${name} is ${small.length} bytes, more than ${MAX_BYTES}`);
   fs.writeFileSync(path.join(OUT, name), small);
   console.log(`${name}  ${Math.round(small.length / 1000)} kB`);
@@ -114,15 +114,15 @@ try {
   const server = await w.server(fx);
   const browser = await w.browser();
   /** `part(page)` gives the rectangle to keep; without it the picture is the whole window. */
-  const shoot = async (view, agent, button, part) => {
+  const shoot = async (view, agent, button, part, photo) => {
     const { page, seen, close } = await openPage(browser, server.url, view);
     await page.locator('[data-agent]').first().waitFor();
     if (agent) { await openAgent(page, agent); await steps(page).waitFor(); }
     if (button) await page.getByRole('button', { name: button }).first().click();
     await page.evaluate(() => document.fonts.ready);
-    await wait(700); // the first scroll and fades are over
+    await wait(photo ? 3000 : 700); // the first scroll and fades are over, and the robot is where it is going
     if (seen.errors.length) throw new Error(seen.errors.join('\n'));
-    const png = await page.screenshot(part ? { clip: await part(page) } : {});
+    const png = await page.screenshot({ ...(part && { clip: await part(page) }), ...(photo && { type: 'jpeg', quality: 82 }) });
     await close();
     return png;
   };
@@ -130,7 +130,7 @@ try {
   save('overview.png', await shoot(DESKTOP, done));
   save('at-work.png', await shoot(DESKTOP, atWork));
   save('final-report.png', await shoot(DESKTOP, done, T('agent.jumpToReport')));
-  save('terrarium.png', await shoot(DESKTOP, atWork, T('terrarium.title')));
+  save('pods.jpg', await shoot(DESKTOP, atWork, T('pods.title'), null, true)); // too many colours for a small PNG
 
   const pair = [await shoot(PHONE), await shoot(PHONE, atWork)].map((png) => `<img src="data:image/png;base64,${png.toString('base64')}">`);
   const frame = await browser.newPage({ viewport: { width: 860, height: 892 }, deviceScaleFactor: 2 });

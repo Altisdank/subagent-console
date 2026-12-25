@@ -7,7 +7,7 @@ export const S = {
   sessions: new Map(), // id -> session (with .project)
   sessionId: null,
   agentId: null,
-  mode: 'list', // list | terrarium
+  mode: 'list', // list | pods
   view: 'list', // which column a phone shows: list | agent
   conn: { state: 'live', retryAt: 0 },
   filter: 'all',
@@ -69,7 +69,7 @@ export const tab = {
 /* ------------------------------------------------------------- redrawing */
 
 const painters = {};
-const ORDER = ['chrome', 'screens', 'roster', 'agent', 'timeline', 'facts', 'terrarium', 'popups'];
+const ORDER = ['chrome', 'screens', 'roster', 'agent', 'timeline', 'facts', 'pods', 'popups'];
 let dirtySet = new Set();
 let queued = false;
 let heldUntil = 0;

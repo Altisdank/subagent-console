@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AxpR/ov3yAyNZZtVw9JK1GA0p2EDAQ0wNDUzTHwtl0Y='; style-src 'sha256-E8H29Ghhz7I7zwvto60omEyZUdzVTZOKdNEamXW2jtQ='; img-src data: blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MFYS28LzHux9Bv8LhUGnQQT2m2KZ2CZz/BaRIaE7rJI='; style-src 'sha256-fb7vBXXHiaayRSknh4CRh0akWE8CYVxEteTvPJrhU4Q='; img-src data: blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <title>Subagent Console for Claude</title>
 <meta name="claude:search" content="Shows what Claude Code subagents did: tasks, thinking, tools, results and final reports. Drop the .claude folder on the page. Everything is read in the browser and nothing leaves the computer.">
@@ -657,54 +657,30 @@ summary.tool__sum:hover { background: var(--surface-2); }
 .facts__actions .btn { height: var(--control-h); padding: 0 var(--sp-4); border-color: var(--line); color: var(--text); font-weight: var(--fw-strong); }
 .facts__actions .btn:hover { background: none; border-color: var(--line-strong); }
 
-/* ---------- the terrarium: the same subagents as small animals at work ---------- */
+/* ---------- the pods: the same subagents as people asleep in a dark hall ---------- */
 .modes { display: flex; gap: var(--sp-2); }
-.terrarium { flex: 1; min-height: 0; overflow-y: auto; }
-.terra__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); max-width: 1640px; margin: 0 auto; padding: var(--sp-4) var(--sp-6) var(--sp-7); }
-.terra__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); }
-.terra__name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-4); }
-.terrarium h1, .terrarium h2 { font-size: var(--fs-lg); line-height: var(--lh-tight); font-weight: var(--fw-strong); }
-.terrarium h3 { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); }
-.terra__dim { color: var(--text-2); }
-.terra__tanks { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
-.terra__tanks .btn:disabled { opacity: 0.35; }
-/* as wide as fits while the notes below it can be seen; it is always evening in there, also when the page is light */
-.tank { overflow-x: auto; border-radius: var(--r-3); }
-.tank__inner { position: relative; width: min(100%, max(900px, (100vh - 356px) * 2.333)); margin: 0 auto; }
-.tank__scene { display: block; width: 100%; height: auto; border-radius: var(--r-3); }
-.seat { cursor: pointer; }
-/* signs of wood: they hang from a branch, or stand in the ground */
-.sign { position: absolute; left: var(--x); top: var(--y); transform: translateX(-50%) rotate(var(--tilt)); display: flex; align-items: center; gap: 7px; padding: 3px 11px 4px 6px; border-radius: 5px; background: #c89a62; color: #2a190d; box-shadow: inset 0 0 0 1.5px #8a5f3a, inset 0 -5px 0 #b3854f, 0 4px 8px #0006; font-size: var(--fs-sm); line-height: 1.15; white-space: nowrap; text-align: left; }
-.sign::before { content: ""; position: absolute; left: 16px; right: 16px; bottom: 100%; height: 9px; border: solid #3b2a1c; border-width: 0 2px; }
-.sign--stake::before { left: 50%; right: auto; top: 100%; bottom: auto; width: 8px; height: 13px; margin-left: -4px; border: 0; background: #8a5f3a; }
+.pods { flex: 1; min-height: 0; overflow-y: auto; }
+.pods__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); max-width: 1640px; margin: 0 auto; padding: var(--sp-4) var(--sp-6) var(--sp-7); }
+.pods__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); }
+.pods__name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-4); }
+.pods h1, .pods h2 { font-size: var(--fs-lg); line-height: var(--lh-tight); font-weight: var(--fw-strong); }
+.pods h3 { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); }
+.pods__dim { color: var(--text-2); }
+.pods__levels { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+.pods__levels .btn:disabled { opacity: 0.35; }
+/* as wide as fits while the notes below it can be seen; it is always night in there, also when the page is light */
+.hall { overflow-x: auto; border-radius: var(--r-3); }
+.hall__inner { position: relative; width: min(100%, max(900px, (100vh - 356px) * 2)); margin: 0 auto; }
+.hall__scene { display: block; width: 100%; aspect-ratio: 2; border-radius: var(--r-3); background: #060708; }
+.hall__scene.is-hot { cursor: pointer; }
+/* tags of metal under the pods */
+.sign { position: absolute; left: var(--x); top: var(--y); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 4px 11px 5px 8px; border-radius: 4px; background: #14191cf0; color: #f4ecdc; box-shadow: inset 0 0 0 1px #6d7c8480, inset 0 1px 0 #b7c6cd55, 0 4px 12px #000a; font-size: var(--fs-sm); line-height: 1.15; white-space: nowrap; text-align: left; }
 .sign b, .sign small { display: block; font-weight: var(--fw-strong); }
-.sign small { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: #46301d; }
-.sign__st { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #1b1512; }
-.sign:hover { background: #d9ab72; }
-.sign[aria-pressed="true"] { background: #ffe6bf; box-shadow: inset 0 0 0 1.5px #c89a62, inset 0 -5px 0 #f3cf98, 0 0 0 3px #ffe6bf55; z-index: 1; }
-.code rect { animation: code 2.6s steps(1) infinite; }
-.code rect:nth-child(2n) { animation-delay: -0.9s; }
-.code rect:nth-child(3n) { animation-delay: -1.7s; }
-.is-busy .critter__arm { animation: typing 0.42s steps(2) infinite; }
-.is-busy .critter__head { animation: nod 3.4s ease-in-out infinite; }
-.seat:nth-child(2n) .critter__arm { animation-duration: 0.5s; }
-.seat:nth-child(3n) .critter__head { animation-duration: 4.3s; }
-.is-running .glow { animation: glow 4s ease-in-out infinite; }
-.seat.is-wasRunning * { animation: none; }
-.fireflies g { animation: firefly 5s ease-in-out infinite; }
-.fireflies g:nth-child(2n) { animation-delay: -2.2s; animation-duration: 6.5s; }
-.fireflies g:nth-child(3n) { animation-delay: -3.7s; }
-.fall path { animation: fall 1.4s linear infinite; }
-.glass { pointer-events: none; }
-.snake path { stroke-dashoffset: -260; animation: slither 70s linear infinite; }
-@keyframes code { 0%, 70% { opacity: 1; } 71%, 88% { opacity: 0.15; } }
-@keyframes typing { 50% { transform: translate(1px, 3px); } }
-@keyframes nod { 50% { transform: translateY(2px); } }
-@keyframes glow { 50% { opacity: 0.7; } }
-@keyframes firefly { 0%, 100% { opacity: 0; transform: translate(0, 0); } 50% { opacity: 1; transform: translate(14px, -18px); } }
-@keyframes fall { to { stroke-dashoffset: -56; } }
-@keyframes slither { from { stroke-dashoffset: -110; } to { stroke-dashoffset: -1110; } }
-@media (prefers-reduced-motion: reduce) { .tank * { animation: none !important; } }
+.sign small { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: #c3bcae; }
+.sign:hover { background: #262e33; }
+.sign[aria-pressed="true"] { background: #ffe6bf; color: #1b1512; box-shadow: 0 0 18px #ffb75e88; z-index: 1; }
+.sign[aria-pressed="true"] small { color: #54443c; }
+.sign[aria-pressed="true"] .st { background: #1b1512; border-radius: 50%; box-shadow: 0 0 0 3px #1b1512; margin: 0 3px; }
 .face { width: 40px; height: 40px; flex: none; border-radius: 50%; }
 
 /* field notes about the one you chose */
@@ -727,7 +703,7 @@ summary.tool__sum:hover { background: var(--surface-2); }
 .log li:first-child p { color: var(--text); }
 .log code { font-size: 0.94em; }
 
-.terra__staff { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); }
+.pods__staff { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); }
 .staff { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: var(--sp-3); }
 .staff__btn { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 1px var(--sp-4); align-items: center; width: 100%; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface-1); }
 .staff__btn:hover, .staff__btn[aria-current] { background: var(--surface-2); }
@@ -825,7 +801,7 @@ body.is-dropping .drop__idle { display: none; }
 @media (max-width: 1179px) {
   .panes { grid-template-columns: 330px minmax(0, 1fr); }
   .facts, .brand__for { display: none; }
-  .terra__main { padding-inline: var(--sp-5); }
+  .pods__main { padding-inline: var(--sp-5); }
   .inlinefacts { display: block; margin-bottom: var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface-1); }
   .inlinefacts > summary { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--tool-h); padding: 0 var(--sp-4); cursor: pointer; list-style: none; font-weight: var(--fw-strong); }
   .inlinefacts > summary::-webkit-details-marker { display: none; }
@@ -836,9 +812,9 @@ body.is-dropping .drop__idle { display: none; }
   .pop--picker { left: 214px; width: min(560px, calc(100vw - 230px)); }
 }
 
-/* ---------- tablet: the tank keeps its size and scrolls sideways, since the signs need the room ---------- */
+/* ---------- tablet: the hall keeps its size and scrolls sideways, since the signs need the room ---------- */
 @media (max-width: 999px) {
-  .tank__inner { width: 1000px; }
+  .hall__inner { width: 1000px; }
   .notes { grid-template-columns: minmax(0, 1fr); }
   .session__proj { display: none; }
 }
@@ -861,7 +837,7 @@ body.is-dropping .drop__idle { display: none; }
   .topbar { gap: var(--sp-2); padding: 0 var(--sp-3); }
   .brand__name, .topbar__space, .session__proj, .live span { display: none; }
   .modes .chip { padding: 0 9px; }
-  .terra__main { padding-inline: var(--pad-x); }
+  .pods__main { padding-inline: var(--pad-x); }
   .notes { padding: var(--sp-4); }
   .session { flex: 1 1 auto; }
   .session__title { flex: 1; text-align: left; }
@@ -917,7 +893,7 @@ body.is-dropping .drop__idle { display: none; }
 </head>
 <body>
 <noscript>This page needs JavaScript to show the steps.</noscript>
-<script type="application/json" id="sc-copy">{"app":{"tagline":"See what your subagents are doing, step by step.","skipToSteps":"Skip to the steps","live":"Updating live","liveTooltip":"New steps show up here by themselves, as soon as each one is finished.","savedCopy":"Saved copy from {time}","savedCopyNote":"This is a saved copy from {time}. It does not update.","reconnecting":"Connection lost. Trying again…","themeToDark":"Switch to dark mode","themeToLight":"Switch to light mode","help":"What do the symbols mean?","close":"Close","back":"Back","backToAll":"All subagents","copy":"Copy","copied":"Copied","showMore":"Show more","showLess":"Show less","yes":"Yes","no":"No","fullName":"Subagent Console for Claude","forClaude":"for Claude"},"conversation":{"pick":"Switch conversation","main":"Main conversation","search":"Search the conversations…","noAgents":"No subagents","running":"{n} working","withoutAgents":"Without subagents","showMore_one":"Show {n} more conversation","showMore_other":"Show {n} more conversations","noMatch":"No conversation matches your search.","untitled":"Unnamed conversation","newer":"Subagents are working in a newer conversation.","switchTo":"Go there"},"status":{"pending":"Not started","running":"Working","quiet":"Quiet","quietFor":"Quiet for {duration}","waiting":"Waiting","idle":"Idle","completed":"Done","failed":"Failed","killed":"Stopped","noResult":"No result","noLog":"No log","unknown":"Unknown","wasRunning":"Was working when the copy was saved","wasRunningShort":"Was working"},"statusHelp":{"running":"At work. New steps show up as it goes.","quiet":"Not finished, but nothing new for a while. It may be waiting for a slow command.","idle":"Between tasks. Wakes up when someone sends it a message.","completed":"Finished and handed over its final report.","failed":"Something went wrong and it could not finish.","killed":"Someone stopped it before it was finished.","noResult":"Went silent and never left a result.","noLog":"It started, but there is no log to read."},"roster":{"title":"Subagents","count_one":"{n} subagent","count_other":"{n} subagents","summaryRunning_one":"{n} working.","summaryRunning_other":"{n} working.","summaryNoneRunning":"None working right now.","summaryQuiet_one":"{n} quiet.","summaryQuiet_other":"{n} quiet.","summaryDone":"{done} of {total} done.","summaryAllDone":"All {total} done.","summaryFailed_one":"{n} failed.","summaryFailed_other":"{n} failed.","sectionActive":"Active","sectionFailed":"Failed","sectionStopped":"Stopped","sectionDone":"Done","flowGroup":"Workflow: {name}","flowProgress":"{done} of {total} done","phase":"Phase {n}","showAllAgents":"Show all {n} subagents","showMore_one":"Show {n} more","showMore_other":"Show {n} more","showFewer":"Show fewer","filterLabel":"Show","filterAll":"All","filterActive":"Active","filterDone":"Done","filterEnded":"Ended early","axisNow":"now","trackCaption":"The line under each row shows when the subagent was working.","trackEnded":"Worked from {from} to {to}, {duration}","trackRunning":"Working since {from}, {duration} so far","startedBy":"Started by {name}","nowPending":"Has not started yet.","nowIdle":"Idle until someone sends it a message.","nowWaiting":"Waiting.","nowWaitingAgent":"Waiting for another subagent.","nowSilent":"Nothing new for a while. It may be stuck, or waiting for your OK.","nowKilled":"Stopped before it was finished.","nowFailed":"Could not finish.","internalShow_one":"Show {n} background helper","internalShow_other":"Show {n} background helpers","internalHide":"Hide background helpers","internalNote":"Claude Code sometimes starts small subagents of its own, for example to shorten a long conversation.","nowNoResult":"Went silent and never left a result.","nowDone":"Finished {time}.","internalTag":"Helper"},"agent":{"lineRunning":"Working since {time}, {duration} so far.","lineQuiet":"Nothing new for {duration}. Started {time}.","lineCompleted":"Done. Took {duration}, from {from} to {to}.","lineFailed":"Failed after {duration}.","lineKilled":"Stopped after {duration}.","linePending":"Has not started yet.","lineWaiting":"Waiting since {time}.","lineIdle":"Idle since {time}.","jumpToReport":"Go to the final report","noReportYet":"No final report yet. It comes when the subagent is done.","followLive":"Follow live","followLiveTooltip":"Keep the newest step in view.","newSteps_one":"{n} new step","newSteps_other":"{n} new steps","jumpToLatest":"Go to the latest step","finishedWhilePaused":"Done. Show the final report","onlyErrors":"Only what failed","search":"Search the steps","searchPlaceholder":"Search the steps","searchAgentsPlaceholder":"Search the subagents","searchHits_one":"{n} match","searchHits_other":"{n} matches","openAgent":"Open","rawData":"Show raw data","rawDataTooltip":"The log exactly as Claude Code saved it, line by line.","copyReport":"Copy the final report","olderSteps":"Show older steps","newerSteps":"Show newer steps","onlyEmpty":"Nothing failed here.","partialSearch":"Searching the older steps too…","jumpToError":"Go to the error","expandAll":"Expand all","collapseAll":"Collapse all","show":"Show","showTools":"Tools","showThoughts":"Thoughts","showSystem":"System info","showEverything":"Show everything","lineCompletedAt":"Done {from}. Took {duration}."},"block":{"promptTitle":"The task","promptNoteMain":"What the main conversation asked this subagent to do.","promptNoteAgent":"What {name} asked this subagent to do.","promptShowAll":"Show the whole task","userPrompt":"What you asked for","thinkingFor":"Thought for {duration}","thinkingBrief":"Thought for a moment","thinkingShort":"Thought for {duration} first","thinkingNotSaved":"Claude Code saved how long it thought, not what it thought.","thinkingBannerAll":"The thoughts are missing here. Claude Code saved how long the subagent thought, but not what it thought.","thinkingBannerSome":"Some thoughts are missing. Where Claude Code did not save the text, you only see how long the subagent thought.","thinkingLegend":"Three dots and a time mean it thought for that long before the next step.","thinkingWhy":"Why, and how do I turn them on?","thinkingWhyText":"It depends on your version of Claude Code and its settings. When a log has the thoughts, they are shown here in full.","textLabel":"The subagent wrote","runSteps_one":"{n} step in {duration}.","runSteps_other":"{n} steps in {duration}.","runStepsNoTime_one":"{n} step.","runStepsNoTime_other":"{n} steps.","runThought":"Thought for {duration} along the way.","runShow":"Show the steps","runHide":"Hide the steps","runMore_one":"Show {n} more step","runMore_other":"Show {n} more steps","runLess":"Show fewer steps","stepTime":"{time}, took {duration}","toolSent":"Sent","toolCommand":"Command","toolGotBack":"Result","toolNoOutput":"No output.","toolTruncated":"Showing the first {n} lines.","toolShowAll":"Show all ({n} lines)","moreLines_one":"+{n} line","moreLines_other":"+{n} lines","toolFailed":"Failed","toolRunning":"Running…","toolNoAnswer":"Never finished","toolSavedToDisk":"The rest is in a separate file.","toolNotInCopy":"The rest is not in the saved copy.","toolShowWhole":"Show all of it ({size})","image":"Image","imageEnlarge":"Enlarge the image","lines_one":"{n} line","lines_other":"{n} lines","matches_one":"{n} match","matches_other":"{n} matches","files_one":"{n} file","files_other":"{n} files","matchesInFiles":"{matches} in {files}","noMatches":"No matches","doneIn":"Done in {duration}","linesChanged":"+{added} −{removed}","reportTitle":"Final report","reportNote":"What the subagent handed back when it was done.","systemMany":"The system added {n} blocks of background info ({size})","systemInline":"The system added background info ({size})","systemHidden_one":"{n} system line hidden","systemHidden_other":"{n} system lines hidden","systemNote":"Claude Code adds this by itself, for example the list of skills. The subagent did not write it.","errorTitle":"Something went wrong","errorDetails":"Show details","liveTitle":"Working now","endCompleted":"Done at {time}","endFailed":"Ended with an error at {time}","endKilled":"Stopped at {time}","followUpTitle":"New message to the subagent","noticeTitle":"Message from Claude Code","compactTitle":"The conversation was shortened. This is the summary.","changedTitle":"What changed","savedTitle":"What was saved","imageMissing":"The image is not included here.","interrupted":"Interrupted here.","thinkingHow":"Get the thoughts next time","thinkingHowSteps":"Open the file {file} in your {folder} folder and add this:","thinkingHowNote":"This works for new conversations only. Claude Code then saves a short summary of the thoughts. Old logs cannot be filled in.","thinkingHowEnv":"The {env} part is for subagents in workflows, and for those the main conversation waits for.","thinkingHowAsk":"Not sure how? Copy the text and ask Claude Code to add it for you.","mailReport":"Final report from {name}","mailMessage":"Message from {name}","thinkingUpdate":"Wrote a short progress note","thinkingSummary":"Summary","dropped_one":"{n} older step did not fit in the copy.","dropped_other":"{n} older steps did not fit in the copy.","promptNoteFlow":"What the workflow asked this subagent to do.","unread_one":"{n} line in the log could not be read.","unread_other":"{n} lines in the log could not be read.","systemPartial":"The system added background info"},"tool":{"Read":"Read {file}","ReadRange":"Read {file}, lines {from}–{to}","Write":"Wrote {file}","Edit":"Changed {file}","NotebookEdit":"Changed the notebook {file}","Bash":"Ran {command}","BashLabel":"Ran a command","BashBackground":"Started {command} in the background","Grep":"Searched for “{pattern}”","GrepIn":"Searched for “{pattern}” in {path}","Glob":"Looked for files matching {pattern}","WebFetch":"Fetched a page from {host}","WebSearch":"Searched the web for “{query}”","Agent":"Started the subagent {name}","Workflow":"Started the workflow {name}","Skill":"Used the skill {name}","ToolSearch":"Looked for the right tool","SearchSkills":"Looked for skills: {query}","TodoWrite":"Updated its to-do list","SendMessage":"Messaged {name}","SubagentHandback":"Handed over its final report","mcp":"Used {tool} from {server}","other":"Used the tool {name}","kindRead":"Read files","kindSearch":"Searched","kindRun":"Ran commands","kindWrite":"Wrote and changed files","kindWeb":"Fetched from the web","kindAgent":"Started subagents","kindOther":"Other tools","sumRead_one":"read {n} file","sumRead_other":"read {n} files","sumSearch_one":"searched {n} time","sumSearch_other":"searched {n} times","sumRun_one":"ran {n} command","sumRun_other":"ran {n} commands","sumWrite_one":"changed {n} file","sumWrite_other":"changed {n} files","sumWeb_one":"fetched {n} page","sumWeb_other":"fetched {n} pages","sumAgent_one":"started {n} subagent","sumAgent_other":"started {n} subagents","sumOther_one":"used {n} other tool","sumOther_other":"used {n} other tools","ReadImage":"Looked at the image {file}","AskUserQuestion":"Asked you a question","ExitPlanMode":"Showed its plan","TaskOutput":"Checked on work in the background","TaskStop":"Stopped work in the background","WorkflowPlain":"Started a workflow"},"toolNow":{"Read":"Reading {file}…","Write":"Writing {file}…","Edit":"Changing {file}…","Bash":"Running {command}…","BashLabel":"Running a command…","Grep":"Searching for “{pattern}”…","Glob":"Looking for files…","WebFetch":"Fetching a page from {host}…","WebSearch":"Searching the web…","Agent":"Starting the subagent {name}…","Workflow":"Starting a workflow…","Skill":"Using the skill {name}…","ToolSearch":"Looking for the right tool…","TodoWrite":"Updating its to-do list…","SendMessage":"Messaging {name}…","SubagentHandback":"Handing over its final report…","mcp":"Using {tool} from {server}…","other":"Using the tool {name}…","thinking":"Thinking…","thinkingNext":"Thinking about the next step…","writing":"Writing…"},"facts":{"title":"Facts","status":"Status","started":"Started","ended":"Ended","duration":"Took","durationRunning":"Working for","model":"Model","type":"Type","startedBy":"Started by","background":"In the background","steps":"Tools used","stepsValue_one":"{n} step","stepsValue_other":"{n} steps","tokens":"Tokens","thinking":"Thought","thinkingValue_one":"{n} time, {duration} in total","thinkingValue_other":"{n} times, {duration} in total","errors":"Failed steps","partial":"Based on the latest {n} steps.","whyNoThoughts":"Why are the thoughts missing?","errorsShow":"Show","usedValue_one":"{n} time","usedValue_other":"{n} times"},"chart":{"tokensTitle":"Tokens over time","tokensNote":"How much the subagent keeps in mind, step by step.","tokensPoint":"{n} tokens, {time}","showTable":"Show as a table","showChart":"Show as a chart","toolsTitle":"How the tools were used","fleetSegment":"{status}: {n} of {total}","colTime":"Time","colTokens":"Tokens"},"empty":{"noConversationsTitle":"Nothing here yet","noConversationsBody":"When Claude Code starts a subagent, it shows up here by itself.","noSubagentsTitle":"No subagents in this conversation","noSubagentsBody":"As soon as Claude starts one, it shows up here.","noSelectionTitle":"Pick a subagent","noSelectionBody":"Pick a subagent in the list to see what it is doing, step by step.","noMatchTitle":"No subagents here right now","noMatchBody":"Nothing matches what you chose to show.","noMatchAction":"Show all","notStartedTitle":"This subagent has not started yet","notStartedBody":"Every step shows up here once it starts.","searchNoHit":"Nothing matches “{query}”."},"loading":{"conversations":"Looking for conversations…","log":"Reading the log…","older":"Loading older steps…"},"error":{"logUnreadableTitle":"Could not read the log","logUnreadableBody":"The file is there but could not be opened. Try again in a moment.","retry":"Try again","offlineTitle":"Lost contact with Subagent Console","offlineBody":"Is it still running on your computer? Trying again in {n} s.","offlineAction":"Try now","tooBig":"This log is very large. The latest part is shown first.","copyFailed":"Could not copy. Select the text and copy it by hand.","generic":"Something went wrong. Try again.","notFoundTitle":"This subagent is no longer here","notFoundBody":"The log may have been deleted or moved.","stillRunning":"Is Subagent Console still running on your computer?"},"tooltip":{"elapsed":"How long the subagent has worked","tokens":"Tokens measure how much text the subagent has read and written. A thousand tokens is about a page and a half.","model":"The Claude model the subagent runs on","background":"The subagent works on the side while the main conversation carries on.","timestamp":"{date} at {time}"},"time":{"justNow":"just now","seconds":"{s} s","minutes":"{m} min {s} s","minutesOnly":"{m} min","hours":"{h} h {m} min","ago":"{duration} ago","days_one":"{n} day","days_other":"{n} days"},"units":{"kb":"{n} kB","mb":"{n} MB"},"a11y":{"roster":"List of subagents","steps":"The subagent's steps","facts":"Facts about the subagent","fleetBar":"How many subagents are in each state"},"start":{"title":"Drag the {folder} folder here","body":"Drop it anywhere on this page. You will see all your conversations, and what the subagents do while they work.","private":"Everything is read here in your browser. Nothing is sent anywhere.","whereTitle":"Where is the folder?","whereWindows":"On Windows: open File Explorer, click the address bar, type {path} and press Enter. {folder} is in there.","whereMac":"On a Mac: open Finder, choose Go, then Home. Press Command + Shift + . (the period key) to show {folder}.","pick":"Choose the folder","pickNote":"That reads a copy that does not update by itself.","drop":"Drop the folder here","reading":"Reading the folder…","wrongTitle":"No conversations in that folder","wrongBody":"Try the whole {folder} folder, or the {projects} folder inside it.","phone":"The logs are in the {folder} folder on your computer, not on your phone.","phoneTitle":"Open the page on your computer","or":"Can’t drag it?","pickTitle":"Choose the {folder} folder","pickBody":"You will see all your conversations, and what the subagents have done so far.","pickOnly":"The page reads a copy. Choose the folder again when you want to see the latest.","pickAsk":"The browser may ask whether to upload the files. Say yes: they are only read here on the page.","noDropTitle":"This browser cannot take a dropped folder","noDropBody":"Use the button instead.","again":"Read the folder again"},"keys":{"title":"Keyboard shortcuts","move":"Move up and down in the list","open":"Open the subagent","back":"Go back or close","search":"Search"},"cmd":{"tests":"Ran the tests","install":"Installed packages","commit":"Saved the changes in git","push":"Pushed the changes to git","clone":"Downloaded a repository","script":"Ran the script {file}","scriptPlain":"Ran a script","snippet":"Ran a small script","write":"Wrote {file}","writePlain":"Wrote a file","edit":"Changed {file}","editPlain":"Changed files","fetch":"Fetched from {host}","fetchPlain":"Fetched something from the web","changes":"Checked the change history","git":"Used git","read":"Read {file}","read2":"Read {file} and {file2}","readMore_one":"Read {file}, {file2} and {n} more file","readMore_other":"Read {file}, {file2} and {n} more files","readPlain":"Read files","search":"Searched in files","folder":"Created a folder","copy":"Copied files","move":"Moved files","remove":"Deleted files","list":"Looked through folders","wait":"Waited"},"cmdNow":{"tests":"Running the tests…","install":"Installing packages…","commit":"Saving the changes in git…","push":"Pushing the changes to git…","clone":"Downloading a repository…","script":"Running the script {file}…","scriptPlain":"Running a script…","snippet":"Running a small script…","write":"Writing {file}…","writePlain":"Writing a file…","edit":"Changing {file}…","editPlain":"Changing files…","fetch":"Fetching from {host}…","fetchPlain":"Fetching something from the web…","changes":"Checking the change history…","git":"Using git…","read":"Reading {file}…","read2":"Reading {file} and {file2}…","readMore_one":"Reading {file}, {file2} and {n} more file…","readMore_other":"Reading {file}, {file2} and {n} more files…","readPlain":"Reading files…","search":"Searching in files…","folder":"Creating a folder…","copy":"Copying files…","move":"Moving files…","remove":"Deleting files…","list":"Looking through folders…","wait":"Waiting…"},"terrarium":{"list":"List","title":"Terrarium","look":"How to show the subagents","tank":"Tank {n} of {total}","tankNext":"Next tank","tankBefore":"Previous tank","staff":"Everyone here","assignment":"Assignment","log":"Work log, newest first","logNone":"Nothing in the log yet.","allSteps":"Read every step","pick":"Pick somebody to see what they are working on.","job_lead":"Team lead","job_tester":"Tester","job_lookout":"Lookout","job_reviewer":"Reviewer","job_designer":"Designer","job_writer":"Writer","job_scout":"Scout","job_researcher":"Researcher","job_fixer":"Fixer","job_builder":"Builder","job_helper":"Helper"}}</script>
+<script type="application/json" id="sc-copy">{"app":{"tagline":"See what your subagents are doing, step by step.","skipToSteps":"Skip to the steps","live":"Updating live","liveTooltip":"New steps show up here by themselves, as soon as each one is finished.","savedCopy":"Saved copy from {time}","savedCopyNote":"This is a saved copy from {time}. It does not update.","reconnecting":"Connection lost. Trying again…","themeToDark":"Switch to dark mode","themeToLight":"Switch to light mode","help":"What do the symbols mean?","close":"Close","back":"Back","backToAll":"All subagents","copy":"Copy","copied":"Copied","showMore":"Show more","showLess":"Show less","yes":"Yes","no":"No","fullName":"Subagent Console for Claude","forClaude":"for Claude"},"conversation":{"pick":"Switch conversation","main":"Main conversation","search":"Search the conversations…","noAgents":"No subagents","running":"{n} working","withoutAgents":"Without subagents","showMore_one":"Show {n} more conversation","showMore_other":"Show {n} more conversations","noMatch":"No conversation matches your search.","untitled":"Unnamed conversation","newer":"Subagents are working in a newer conversation.","switchTo":"Go there"},"status":{"pending":"Not started","running":"Working","quiet":"Quiet","quietFor":"Quiet for {duration}","waiting":"Waiting","idle":"Idle","completed":"Done","failed":"Failed","killed":"Stopped","noResult":"No result","noLog":"No log","unknown":"Unknown","wasRunning":"Was working when the copy was saved","wasRunningShort":"Was working"},"statusHelp":{"running":"At work. New steps show up as it goes.","quiet":"Not finished, but nothing new for a while. It may be waiting for a slow command.","idle":"Between tasks. Wakes up when someone sends it a message.","completed":"Finished and handed over its final report.","failed":"Something went wrong and it could not finish.","killed":"Someone stopped it before it was finished.","noResult":"Went silent and never left a result.","noLog":"It started, but there is no log to read."},"roster":{"title":"Subagents","count_one":"{n} subagent","count_other":"{n} subagents","summaryRunning_one":"{n} working.","summaryRunning_other":"{n} working.","summaryNoneRunning":"None working right now.","summaryQuiet_one":"{n} quiet.","summaryQuiet_other":"{n} quiet.","summaryDone":"{done} of {total} done.","summaryAllDone":"All {total} done.","summaryFailed_one":"{n} failed.","summaryFailed_other":"{n} failed.","sectionActive":"Active","sectionFailed":"Failed","sectionStopped":"Stopped","sectionDone":"Done","flowGroup":"Workflow: {name}","flowProgress":"{done} of {total} done","phase":"Phase {n}","showAllAgents":"Show all {n} subagents","showMore_one":"Show {n} more","showMore_other":"Show {n} more","showFewer":"Show fewer","filterLabel":"Show","filterAll":"All","filterActive":"Active","filterDone":"Done","filterEnded":"Ended early","axisNow":"now","trackCaption":"The line under each row shows when the subagent was working.","trackEnded":"Worked from {from} to {to}, {duration}","trackRunning":"Working since {from}, {duration} so far","startedBy":"Started by {name}","nowPending":"Has not started yet.","nowIdle":"Idle until someone sends it a message.","nowWaiting":"Waiting.","nowWaitingAgent":"Waiting for another subagent.","nowSilent":"Nothing new for a while. It may be stuck, or waiting for your OK.","nowKilled":"Stopped before it was finished.","nowFailed":"Could not finish.","internalShow_one":"Show {n} background helper","internalShow_other":"Show {n} background helpers","internalHide":"Hide background helpers","internalNote":"Claude Code sometimes starts small subagents of its own, for example to shorten a long conversation.","nowNoResult":"Went silent and never left a result.","nowDone":"Finished {time}.","internalTag":"Helper"},"agent":{"lineRunning":"Working since {time}, {duration} so far.","lineQuiet":"Nothing new for {duration}. Started {time}.","lineCompleted":"Done. Took {duration}, from {from} to {to}.","lineFailed":"Failed after {duration}.","lineKilled":"Stopped after {duration}.","linePending":"Has not started yet.","lineWaiting":"Waiting since {time}.","lineIdle":"Idle since {time}.","jumpToReport":"Go to the final report","noReportYet":"No final report yet. It comes when the subagent is done.","followLive":"Follow live","followLiveTooltip":"Keep the newest step in view.","newSteps_one":"{n} new step","newSteps_other":"{n} new steps","jumpToLatest":"Go to the latest step","finishedWhilePaused":"Done. Show the final report","onlyErrors":"Only what failed","search":"Search the steps","searchPlaceholder":"Search the steps","searchAgentsPlaceholder":"Search the subagents","searchHits_one":"{n} match","searchHits_other":"{n} matches","openAgent":"Open","rawData":"Show raw data","rawDataTooltip":"The log exactly as Claude Code saved it, line by line.","copyReport":"Copy the final report","olderSteps":"Show older steps","newerSteps":"Show newer steps","onlyEmpty":"Nothing failed here.","partialSearch":"Searching the older steps too…","jumpToError":"Go to the error","expandAll":"Expand all","collapseAll":"Collapse all","show":"Show","showTools":"Tools","showThoughts":"Thoughts","showSystem":"System info","showEverything":"Show everything","lineCompletedAt":"Done {from}. Took {duration}."},"block":{"promptTitle":"The task","promptNoteMain":"What the main conversation asked this subagent to do.","promptNoteAgent":"What {name} asked this subagent to do.","promptShowAll":"Show the whole task","userPrompt":"What you asked for","thinkingFor":"Thought for {duration}","thinkingBrief":"Thought for a moment","thinkingShort":"Thought for {duration} first","thinkingNotSaved":"Claude Code saved how long it thought, not what it thought.","thinkingBannerAll":"The thoughts are missing here. Claude Code saved how long the subagent thought, but not what it thought.","thinkingBannerSome":"Some thoughts are missing. Where Claude Code did not save the text, you only see how long the subagent thought.","thinkingLegend":"Three dots and a time mean it thought for that long before the next step.","thinkingWhy":"Why, and how do I turn them on?","thinkingWhyText":"It depends on your version of Claude Code and its settings. When a log has the thoughts, they are shown here in full.","textLabel":"The subagent wrote","runSteps_one":"{n} step in {duration}.","runSteps_other":"{n} steps in {duration}.","runStepsNoTime_one":"{n} step.","runStepsNoTime_other":"{n} steps.","runThought":"Thought for {duration} along the way.","runShow":"Show the steps","runHide":"Hide the steps","runMore_one":"Show {n} more step","runMore_other":"Show {n} more steps","runLess":"Show fewer steps","stepTime":"{time}, took {duration}","toolSent":"Sent","toolCommand":"Command","toolGotBack":"Result","toolNoOutput":"No output.","toolTruncated":"Showing the first {n} lines.","toolShowAll":"Show all ({n} lines)","moreLines_one":"+{n} line","moreLines_other":"+{n} lines","toolFailed":"Failed","toolRunning":"Running…","toolNoAnswer":"Never finished","toolSavedToDisk":"The rest is in a separate file.","toolNotInCopy":"The rest is not in the saved copy.","toolShowWhole":"Show all of it ({size})","image":"Image","imageEnlarge":"Enlarge the image","lines_one":"{n} line","lines_other":"{n} lines","matches_one":"{n} match","matches_other":"{n} matches","files_one":"{n} file","files_other":"{n} files","matchesInFiles":"{matches} in {files}","noMatches":"No matches","doneIn":"Done in {duration}","linesChanged":"+{added} −{removed}","reportTitle":"Final report","reportNote":"What the subagent handed back when it was done.","systemMany":"The system added {n} blocks of background info ({size})","systemInline":"The system added background info ({size})","systemHidden_one":"{n} system line hidden","systemHidden_other":"{n} system lines hidden","systemNote":"Claude Code adds this by itself, for example the list of skills. The subagent did not write it.","errorTitle":"Something went wrong","errorDetails":"Show details","liveTitle":"Working now","endCompleted":"Done at {time}","endFailed":"Ended with an error at {time}","endKilled":"Stopped at {time}","followUpTitle":"New message to the subagent","noticeTitle":"Message from Claude Code","compactTitle":"The conversation was shortened. This is the summary.","changedTitle":"What changed","savedTitle":"What was saved","imageMissing":"The image is not included here.","interrupted":"Interrupted here.","thinkingHow":"Get the thoughts next time","thinkingHowSteps":"Open the file {file} in your {folder} folder and add this:","thinkingHowNote":"This works for new conversations only. Claude Code then saves a short summary of the thoughts. Old logs cannot be filled in.","thinkingHowEnv":"The {env} part is for subagents in workflows, and for those the main conversation waits for.","thinkingHowAsk":"Not sure how? Copy the text and ask Claude Code to add it for you.","mailReport":"Final report from {name}","mailMessage":"Message from {name}","thinkingUpdate":"Wrote a short progress note","thinkingSummary":"Summary","dropped_one":"{n} older step did not fit in the copy.","dropped_other":"{n} older steps did not fit in the copy.","promptNoteFlow":"What the workflow asked this subagent to do.","unread_one":"{n} line in the log could not be read.","unread_other":"{n} lines in the log could not be read.","systemPartial":"The system added background info"},"tool":{"Read":"Read {file}","ReadRange":"Read {file}, lines {from}–{to}","Write":"Wrote {file}","Edit":"Changed {file}","NotebookEdit":"Changed the notebook {file}","Bash":"Ran {command}","BashLabel":"Ran a command","BashBackground":"Started {command} in the background","Grep":"Searched for “{pattern}”","GrepIn":"Searched for “{pattern}” in {path}","Glob":"Looked for files matching {pattern}","WebFetch":"Fetched a page from {host}","WebSearch":"Searched the web for “{query}”","Agent":"Started the subagent {name}","Workflow":"Started the workflow {name}","Skill":"Used the skill {name}","ToolSearch":"Looked for the right tool","SearchSkills":"Looked for skills: {query}","TodoWrite":"Updated its to-do list","SendMessage":"Messaged {name}","SubagentHandback":"Handed over its final report","mcp":"Used {tool} from {server}","other":"Used the tool {name}","kindRead":"Read files","kindSearch":"Searched","kindRun":"Ran commands","kindWrite":"Wrote and changed files","kindWeb":"Fetched from the web","kindAgent":"Started subagents","kindOther":"Other tools","sumRead_one":"read {n} file","sumRead_other":"read {n} files","sumSearch_one":"searched {n} time","sumSearch_other":"searched {n} times","sumRun_one":"ran {n} command","sumRun_other":"ran {n} commands","sumWrite_one":"changed {n} file","sumWrite_other":"changed {n} files","sumWeb_one":"fetched {n} page","sumWeb_other":"fetched {n} pages","sumAgent_one":"started {n} subagent","sumAgent_other":"started {n} subagents","sumOther_one":"used {n} other tool","sumOther_other":"used {n} other tools","ReadImage":"Looked at the image {file}","AskUserQuestion":"Asked you a question","ExitPlanMode":"Showed its plan","TaskOutput":"Checked on work in the background","TaskStop":"Stopped work in the background","WorkflowPlain":"Started a workflow"},"toolNow":{"Read":"Reading {file}…","Write":"Writing {file}…","Edit":"Changing {file}…","Bash":"Running {command}…","BashLabel":"Running a command…","Grep":"Searching for “{pattern}”…","Glob":"Looking for files…","WebFetch":"Fetching a page from {host}…","WebSearch":"Searching the web…","Agent":"Starting the subagent {name}…","Workflow":"Starting a workflow…","Skill":"Using the skill {name}…","ToolSearch":"Looking for the right tool…","TodoWrite":"Updating its to-do list…","SendMessage":"Messaging {name}…","SubagentHandback":"Handing over its final report…","mcp":"Using {tool} from {server}…","other":"Using the tool {name}…","thinking":"Thinking…","thinkingNext":"Thinking about the next step…","writing":"Writing…"},"facts":{"title":"Facts","status":"Status","started":"Started","ended":"Ended","duration":"Took","durationRunning":"Working for","model":"Model","type":"Type","startedBy":"Started by","background":"In the background","steps":"Tools used","stepsValue_one":"{n} step","stepsValue_other":"{n} steps","tokens":"Tokens","thinking":"Thought","thinkingValue_one":"{n} time, {duration} in total","thinkingValue_other":"{n} times, {duration} in total","errors":"Failed steps","partial":"Based on the latest {n} steps.","whyNoThoughts":"Why are the thoughts missing?","errorsShow":"Show","usedValue_one":"{n} time","usedValue_other":"{n} times"},"chart":{"tokensTitle":"Tokens over time","tokensNote":"How much the subagent keeps in mind, step by step.","tokensPoint":"{n} tokens, {time}","showTable":"Show as a table","showChart":"Show as a chart","toolsTitle":"How the tools were used","fleetSegment":"{status}: {n} of {total}","colTime":"Time","colTokens":"Tokens"},"empty":{"noConversationsTitle":"Nothing here yet","noConversationsBody":"When Claude Code starts a subagent, it shows up here by itself.","noSubagentsTitle":"No subagents in this conversation","noSubagentsBody":"As soon as Claude starts one, it shows up here.","noSelectionTitle":"Pick a subagent","noSelectionBody":"Pick a subagent in the list to see what it is doing, step by step.","noMatchTitle":"No subagents here right now","noMatchBody":"Nothing matches what you chose to show.","noMatchAction":"Show all","notStartedTitle":"This subagent has not started yet","notStartedBody":"Every step shows up here once it starts.","searchNoHit":"Nothing matches “{query}”."},"loading":{"conversations":"Looking for conversations…","log":"Reading the log…","older":"Loading older steps…"},"error":{"logUnreadableTitle":"Could not read the log","logUnreadableBody":"The file is there but could not be opened. Try again in a moment.","retry":"Try again","offlineTitle":"Lost contact with Subagent Console","offlineBody":"Is it still running on your computer? Trying again in {n} s.","offlineAction":"Try now","tooBig":"This log is very large. The latest part is shown first.","copyFailed":"Could not copy. Select the text and copy it by hand.","generic":"Something went wrong. Try again.","notFoundTitle":"This subagent is no longer here","notFoundBody":"The log may have been deleted or moved.","stillRunning":"Is Subagent Console still running on your computer?"},"tooltip":{"elapsed":"How long the subagent has worked","tokens":"Tokens measure how much text the subagent has read and written. A thousand tokens is about a page and a half.","model":"The Claude model the subagent runs on","background":"The subagent works on the side while the main conversation carries on.","timestamp":"{date} at {time}"},"time":{"justNow":"just now","seconds":"{s} s","minutes":"{m} min {s} s","minutesOnly":"{m} min","hours":"{h} h {m} min","ago":"{duration} ago","days_one":"{n} day","days_other":"{n} days"},"units":{"kb":"{n} kB","mb":"{n} MB"},"a11y":{"roster":"List of subagents","steps":"The subagent's steps","facts":"Facts about the subagent","fleetBar":"How many subagents are in each state"},"start":{"title":"Drag the {folder} folder here","body":"Drop it anywhere on this page. You will see all your conversations, and what the subagents do while they work.","private":"Everything is read here in your browser. Nothing is sent anywhere.","whereTitle":"Where is the folder?","whereWindows":"On Windows: open File Explorer, click the address bar, type {path} and press Enter. {folder} is in there.","whereMac":"On a Mac: open Finder, choose Go, then Home. Press Command + Shift + . (the period key) to show {folder}.","pick":"Choose the folder","pickNote":"That reads a copy that does not update by itself.","drop":"Drop the folder here","reading":"Reading the folder…","wrongTitle":"No conversations in that folder","wrongBody":"Try the whole {folder} folder, or the {projects} folder inside it.","phone":"The logs are in the {folder} folder on your computer, not on your phone.","phoneTitle":"Open the page on your computer","or":"Can’t drag it?","pickTitle":"Choose the {folder} folder","pickBody":"You will see all your conversations, and what the subagents have done so far.","pickOnly":"The page reads a copy. Choose the folder again when you want to see the latest.","pickAsk":"The browser may ask whether to upload the files. Say yes: they are only read here on the page.","noDropTitle":"This browser cannot take a dropped folder","noDropBody":"Use the button instead.","again":"Read the folder again"},"keys":{"title":"Keyboard shortcuts","move":"Move up and down in the list","open":"Open the subagent","back":"Go back or close","search":"Search"},"cmd":{"tests":"Ran the tests","install":"Installed packages","commit":"Saved the changes in git","push":"Pushed the changes to git","clone":"Downloaded a repository","script":"Ran the script {file}","scriptPlain":"Ran a script","snippet":"Ran a small script","write":"Wrote {file}","writePlain":"Wrote a file","edit":"Changed {file}","editPlain":"Changed files","fetch":"Fetched from {host}","fetchPlain":"Fetched something from the web","changes":"Checked the change history","git":"Used git","read":"Read {file}","read2":"Read {file} and {file2}","readMore_one":"Read {file}, {file2} and {n} more file","readMore_other":"Read {file}, {file2} and {n} more files","readPlain":"Read files","search":"Searched in files","folder":"Created a folder","copy":"Copied files","move":"Moved files","remove":"Deleted files","list":"Looked through folders","wait":"Waited"},"cmdNow":{"tests":"Running the tests…","install":"Installing packages…","commit":"Saving the changes in git…","push":"Pushing the changes to git…","clone":"Downloading a repository…","script":"Running the script {file}…","scriptPlain":"Running a script…","snippet":"Running a small script…","write":"Writing {file}…","writePlain":"Writing a file…","edit":"Changing {file}…","editPlain":"Changing files…","fetch":"Fetching from {host}…","fetchPlain":"Fetching something from the web…","changes":"Checking the change history…","git":"Using git…","read":"Reading {file}…","read2":"Reading {file} and {file2}…","readMore_one":"Reading {file}, {file2} and {n} more file…","readMore_other":"Reading {file}, {file2} and {n} more files…","readPlain":"Reading files…","search":"Searching in files…","folder":"Creating a folder…","copy":"Copying files…","move":"Moving files…","remove":"Deleting files…","list":"Looking through folders…","wait":"Waiting…"},"pods":{"list":"List","title":"Pods","look":"How to show the subagents","level":"Level {n} of {total}","levelNext":"Next level","levelBefore":"Previous level","staff":"Everyone here","assignment":"Assignment","log":"Work log, newest first","logNone":"Nothing in the log yet.","allSteps":"Read every step","pick":"Pick somebody to see what they are working on.","job_lead":"Team lead","job_tester":"Tester","job_lookout":"Lookout","job_reviewer":"Reviewer","job_designer":"Designer","job_writer":"Writer","job_scout":"Scout","job_researcher":"Researcher","job_fixer":"Fixer","job_builder":"Builder","job_helper":"Helper"}}</script>
 <script>
 (() => {
 'use strict';
@@ -3988,7 +3964,7 @@ const S = {
   sessions: new Map(), // id -> session (with .project)
   sessionId: null,
   agentId: null,
-  mode: 'list', // list | terrarium
+  mode: 'list', // list | pods
   view: 'list', // which column a phone shows: list | agent
   conn: { state: 'live', retryAt: 0 },
   filter: 'all',
@@ -4050,7 +4026,7 @@ const tab = {
 /* ------------------------------------------------------------- redrawing */
 
 const painters = {};
-const ORDER = ['chrome', 'screens', 'roster', 'agent', 'timeline', 'facts', 'terrarium', 'popups'];
+const ORDER = ['chrome', 'screens', 'roster', 'agent', 'timeline', 'facts', 'pods', 'popups'];
 let dirtySet = new Set();
 let queued = false;
 let heldUntil = 0;
@@ -6889,75 +6865,339 @@ function readableTitle(a) { return a.kind === 'main' ? t('conversation.main') : 
 function sessionTitle(s) { return clean((s && s.title) || '').replace(/\s+/g, ' ').slice(0, 160) || t('conversation.untitled'); }
 return { __proto__: null, mountAgent, toggleFailed, focusSearch, clearSearch, drawAgent, tickAgent, readableTitle, sessionTitle };
 })();
-// web/ui/critters.mjs
+// web/ui/podscene.mjs
 __sc[23] = (() => {
-const { s } = __sc[7];
-// The small animals in the terrarium. Each is drawn from the side, facing right, and sits on the point 0,0.
+// The picture behind the pods: a dark hall, people asleep in amber fluid, and cables that draw out what they find.
+// Everything is drawn on one canvas, in a space of 1400 by 700, and shows only what the marks and lines it is given say.
+const VW = 1400, VH = 700;
+const CORE = [700, 236];
+const SEATS = [[492, 186], [908, 186], [300, 178], [1100, 178], [112, 190], [1288, 190], [506, 512], [894, 512], [306, 520], [1094, 520], [110, 512], [1290, 512]];
+const PW = 66, PH = 92; // half the width and height of a pod
+const TAU = Math.PI * 2;
 
-
-const INK = '#241a18';
-const oval = (cx, cy, rx, ry, fill, more) => s('ellipse', { cx, cy, rx, ry, fill, ...more });
-const dot = (cx, cy, r, fill) => s('circle', { cx, cy, r, fill });
-const fillOf = (d, fill) => s('path', { d, fill });
-const line = (d, stroke, width) => s('path', { d, fill: 'none', stroke, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-
-// colour, shadow, light
-const HUES = [['#7cc05a', '#4f8f3f', '#cdeaa0'], ['#ef8e3f', '#bd5f29', '#ffd595'], ['#3fb3a2', '#26796f', '#abe9d8'], ['#e8779a', '#b34a70', '#ffc9d6'], ['#f0c04a', '#bd8a2a', '#fff0b4'], ['#6c9be6', '#446cb3', '#c9dfff'], ['#e2604f', '#a63a34', '#ffc0ac'], ['#a884dc', '#7455aa', '#dfccff']];
-
-/** `mood` is open, happy (done), half (quiet) or out (failed). */
-function eye(x, y, r, mood, lid) {
-  if (mood === 'happy') return line(`M${x - r * 0.75} ${y + r * 0.2}q${r * 0.75} ${-r * 1.1} ${r * 1.5} 0`, INK, 2.8);
-  if (mood === 'out') return line(`M${x - r * 0.55} ${y - r * 0.55}l${r * 1.1} ${r * 1.1}M${x + r * 0.55} ${y - r * 0.55}l${-r * 1.1} ${r * 1.1}`, INK, 2.6);
-  return [dot(x, y, r, '#fffaf0'), dot(x + r * 0.28, y + r * 0.1, r * 0.58, INK), dot(x + r * 0.05, y - r * 0.2, r * 0.2, '#fff'),
-    mood === 'half' ? fillOf(`M${x - r - 0.8} ${y + r * 0.1}a${r + 0.8} ${r + 0.8} 0 0 1 ${2 * r + 1.6} 0z`, lid) : null];
+const dice = (seed) => { let r = seed * 7919 + 13; return () => (r = (r * 16807) % 2147483647) / 2147483647; };
+const mix = (a, b, k) => a + (b - a) * k;
+function layer(w, h, scale, draw) { const c = document.createElement('canvas'); c.width = w * scale; c.height = h * scale; const g = c.getContext('2d'); g.scale(scale, scale); draw(g); return c; }
+function glow(g, x, y, r, rgb, power) {
+  const f = g.createRadialGradient(x, y, 0, x, y, r);
+  f.addColorStop(0, `rgba(${rgb},${power})`); f.addColorStop(0.35, `rgba(${rgb},${power * 0.42})`); f.addColorStop(0.7, `rgba(${rgb},${power * 0.1})`); f.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
-const smile = (x, y, w, mood) => line(mood === 'out' ? `M${x} ${y + 3}q${w / 2} -6 ${w} 0` : `M${x} ${y}q${w / 2} ${mood === 'happy' ? 11 : 6} ${w} -1`, INK, 2.2);
+const across = (g, x0, y0, x1, y1, ...stops) => { const f = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => f.addColorStop(i / (stops.length - 1), c)); return f; };
 
-// each gives [body, head, arm]
-const KINDS = {
-  frog: ([c, d, l], m) => [
-    [oval(-34, -13, 19, 13, d), line('M-44 -3h24', d, 7), oval(-16, -28, 26, 26, c), oval(-7, -22, 16, 19, l), dot(-34, -36, 4, d), dot(-28, -46, 3, d), line('M-12 -3h18', c, 7)],
-    [dot(-23, -72, 11, c), dot(10, -74, 11, c), oval(-6, -58, 31, 20, c), oval(-3, -51, 24, 11, l), dot(-27, -55, 4, '#ff8f7d88'), dot(18, -56, 4, '#ff8f7d88'), eye(-22, -73, 8, m, d), eye(11, -75, 8, m, d), smile(-18, -54, 30, m)],
-    [line('M-2 -32q6 16 24 23', d, 9), line('M-2 -33q6 16 24 23', c, 6.5), dot(23, -9, 4.4, c)]],
-  gecko: ([c, d, l], m) => [
-    [line('M-28 -7q-36 5 -38 -17q0 -14 12 -13q9 3 3 11', c, 8.5), fillOf('M-38 -1q-6 -36 14 -56l24 4q10 28 0 52z', c), fillOf('M-12 -1q-6 -30 4 -50l10 3q8 26 -2 47z', l), line('M-34 -3h16M-10 -3h16', d, 7), dot(-28, -40, 3.4, d), dot(-31, -26, 4, d), dot(-25, -14, 3, d)],
-    [fillOf('M-30 -62q2 -23 27 -23q25 1 33 17q3 11 -9 15q-22 7 -40 2q-12 -3 -11 -11z', c), dot(-20, -72, 3, d), dot(-13, -79, 2.6, d), dot(4, -75, 11.5, c), eye(5, -75, 9, m, d), dot(26, -67, 1.5, INK), dot(-7, -61, 4, '#ff8f7d88'), smile(4, -60, 20, m)],
-    [line('M-2 -34q8 18 24 25', d, 7.5), line('M-2 -35q8 18 24 25', c, 5.5), dot(19, -7, 3.2, c), dot(25, -7, 3.2, c), dot(24, -13, 3.2, c)]],
-  turtle: ([c, d, l], m) => [
-    [line('M-52 -7l-9 3', l, 6), oval(-38, -6, 12, 8, l), oval(4, -6, 12, 8, l), fillOf('M-56 -10q0 -47 34 -47q34 0 36 47z', c), line('M-22 -56v14l-14 10v22M-22 -42l14 10v22M-36 -32l-16 -3M-8 -32l18 -3', d, 2.6), line('M-56 -11h70', d, 8)],
-    [line('M8 -24q8 -8 6 -26', l, 14), oval(17, -58, 19, 15, l), dot(8, -53, 3.6, '#ff8f7d88'), eye(20, -62, 6.6, m, c), s('circle', { cx: 20, cy: -62, r: 9.5, fill: 'none', stroke: INK, 'stroke-width': 2 }), line('M10.500 -62l-11 -3', INK, 2), smile(15, -50, 15, m)],
-    [line('M6 -21q6 11 17 13', d, 9), line('M6 -22q6 11 17 13', l, 6.5)]],
-  snail: ([c, d, l], m) => [
-    [fillOf('M-66 -1q16 -13 42 -13q24 0 26 -20q2 -20 18 -20q18 1 14 24q-4 27 -26 29z', l), dot(-22, -37, 29, c), line('M-22 -37a5 5 0 0 1 10 0a11 11 0 0 1 -22 0a16 16 0 0 1 32 0a21 21 0 0 1 -37 14', d, 3.6)],
-    [line('M14 -48L7 -72M24 -48L29 -73', l, 5), dot(6, -75, 7, l), dot(30, -76, 7, l), eye(6, -75, 5.8, m, d), eye(30, -76, 5.8, m, d), dot(13, -38, 3.4, '#ff8f7d88'), smile(16, -39, 13, m)],
-    [line('M14 -24q3 12 12 15', d, 6.5), line('M14 -25q3 12 12 15', l, 4.6)]],
-  beetle: ([c, d], m) => [
-    [line('M-36 -12l-8 10M-18 -6l-4 5M-2 -10l4 8', INK, 4.5), oval(-19, -30, 30, 27, c), line('M-34 -53q14 26 6 49', INK, 2.6), dot(-36, -34, 6, INK), dot(-13, -40, 6, INK), dot(-12, -20, 5, INK), dot(-32, -16, 4.4, INK), line('M-42 -42q6 -12 17 -14', '#ffffff66', 4)],
-    [line('M4 -64q-4 -16 -14 -18M16 -64q4 -14 14 -15', INK, 2.6), dot(-11, -82, 3.4, d), dot(31, -79, 3.4, d), oval(10, -52, 18, 16, '#3a2c33'), eye(5, -55, 6.2, m === 'happy' || m === 'out' ? 'open' : m, '#6a535c'), eye(19, -54, 6.2, m === 'happy' || m === 'out' ? 'open' : m, '#6a535c'), dot(0, -46, 3, '#ff8f7d99'), line(m === 'out' ? 'M7 -41q6 -5 12 0' : 'M7 -44q6 6 12 0', '#ffe9d6', 2)],
-    [line('M2 -34q6 16 20 23M4 -26q6 12 22 18', INK, 4.4)]],
-  chameleon: ([c, d, l], m) => [
-    [line('M-32 -10q-30 6 -33 -14q0 -16 14 -16q12 1 11 12q-2 9 -10 6', c, 7.5), [[-41, -30], [-40, -42], [-33, -52], [-23, -58]].map(([x, y]) => dot(x, y, 4.6, d)), fillOf('M-40 -3q-8 -50 24 -56q24 2 22 34q-2 18 -12 22z', c), line('M-32 -40q10 8 6 30M-20 -50q12 12 8 40', l, 4.4), line('M-32 -3h14M-10 -3h14', d, 7)],
-    [fillOf('M-19 -50q-12 -40 12 -41q12 4 28 18q15 9 14 17q-5 11 -24 11q-22 2 -30 -5z', c), fillOf('M-17 -62q-6 -28 8 -27q4 14 -2 27z', d), dot(8, -63, 11.5, d), dot(8, -63, 9.5, l), eye(9, -63, 6.8, m, d), smile(8, -50, 22, m)],
-    [line('M-4 -32q8 16 26 23', d, 8), line('M-4 -33q8 16 26 23', c, 5.6), dot(23, -9, 3.8, c)]],
+/* ------------------------------------------------------------------ hall */
+
+function hall(g) {
+  g.fillStyle = across(g, 0, 0, 0, VH, '#05070a', '#0b1116', '#101619', '#090b0d', '#030405'); g.fillRect(0, 0, VW, VH);
+  glow(g, 700, 330, 620, '62,84,92', 0.5);
+  const rnd = dice(3);
+  // towers of pods, far away first
+  const far = [];
+  for (let i = 0; i < 26; i++) { const z = 1 - i / 26; far.push([z, 700 + (i % 2 ? 1 : -1) * mix(760, 60, Math.pow(z, 0.7)) * (0.78 + rnd() * 0.4)]); }
+  for (const [z, x] of far) {
+    const w = mix(92, 15, z), row = mix(27, 6.5, z), dim = mix(1, 0.62, z);
+    g.fillStyle = across(g, x - w, 0, x + w, 0, '#020304', `rgb(${mix(17, 38, z)},${mix(20, 48, z)},${mix(23, 54, z)})`, '#040506'); g.fillRect(x - w, 0, w * 2, VH);
+    for (let y = -row + rnd() * row; y < VH; y += row) {
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x - w, y + row * 0.42, w * 2, row * 0.16);
+      for (let k = -3; k <= 3; k++) {
+        const a = k / 3.5 * 1.35, px = x + Math.sin(a) * w * 0.98, pw = Math.cos(a) * w * 0.12 + 0.4, lit = rnd();
+        if (lit < 0.16) continue;
+        const f = dim * Math.cos(a) * (0.35 + lit * 0.65);
+        g.fillStyle = `rgba(${mix(226, 168, z)},${mix(104, 92, z) + lit * 34},${mix(40, 62, z)},${f})`;
+        g.beginPath(); g.ellipse(px, y, pw, row * 0.3, 0, 0, TAU); g.fill();
+        if (z < 0.5) { g.fillStyle = `rgba(255,214,150,${f * 0.6})`; g.beginPath(); g.ellipse(px - pw * 0.2, y - row * 0.09, pw * 0.36, row * 0.1, 0, 0, TAU); g.fill(); }
+      }
+    }
+    g.fillStyle = `rgba(${mix(6, 46, z)},${mix(9, 62, z)},${mix(12, 70, z)},${mix(0.05, 0.13, z)})`; g.fillRect(0, 0, VW, VH); // air between the towers
+  }
+  // the hall is darker behind the ones in front
+  g.fillStyle = 'rgba(3,5,7,.2)'; g.fillRect(0, 0, VW, VH); glow(g, 700, 600, 300, '196,108,48', 0.16);
+  const v = g.createRadialGradient(700, 320, 240, 700, 330, 860); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.82)'); g.fillStyle = v; g.fillRect(0, 0, VW, VH);
+}
+/** Beams and pipes the pods hang on. */
+function rig(g) {
+  const pipe = (y, r, tone) => { g.fillStyle = across(g, 0, y - r, 0, y + r, '#0a0c0e', tone, '#15191c', '#050607'); g.fillRect(0, y - r, VW, r * 2); };
+  for (const y of [30, 362]) {
+    pipe(y, 11, '#3d464b'); pipe(y + 20, 5, '#2c3337');
+    for (let x = 22; x < VW; x += 47) { g.fillStyle = across(g, x - 7, 0, x + 7, 0, '#0b0d0f', '#4a5459', '#0b0d0f'); g.fillRect(x - 7, y - 14, 14, 28); }
+  }
+  for (const [x, y] of SEATS) { // the arm that holds each pod, and the hoses under it
+    const top = y - PH - 20;
+    g.fillStyle = across(g, x - 24, 0, x + 24, 0, '#07090a', '#48535a', '#1a1f22', '#060708'); g.fillRect(x - 22, top - 34, 44, 40);
+    g.lineCap = 'round';
+    for (const [dx, k] of [[-14, -34], [0, 6], [15, 32]]) for (const [w, c] of [[8, '#050607'], [5, '#20272b'], [1.4, '#56636a']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(x + dx - (w < 2 ? 1.5 : 0), y + PH + 4); g.bezierCurveTo(x + dx, y + PH + 40, x + k, y + PH + 30, x + k * 1.7, y + PH + 90); g.stroke(); }
+  }
+}
+
+/* ---------------------------------------------------------------- people */
+
+const SKIN = ['#d8a07c', '#8a5539', '#c48661', '#5f3a29', '#e6b795'];
+/** Curled up asleep, or upright and awake. Drawn facing right around 0,0; lit from above and from behind. */
+function person(i, pose) {
+  return layer(150, 210, 3, (g) => {
+    g.translate(75, 105);
+    const awake = pose === 'awake', limp = pose === 'limp';
+    const shape = (skin, suit, back) => {
+      const limb = (x0, y0, r0, x1, y1, r1, c) => { const a = Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2, s = Math.sin(a), k = Math.cos(a); g.fillStyle = c; g.beginPath(); g.arc(x0, y0, r0, a, a + Math.PI); g.lineTo(x1 - k * r1, y1 - s * r1); g.arc(x1, y1, r1, a + Math.PI, a); g.closePath(); g.fill(); };
+      const J = awake
+        ? { hip: [-4, 40], knee: [14, 74], foot: [2, 98], knee2: [4, 78], foot2: [-10, 100], sh: [-3, -22], el: [22, -6], hand: [40, -26], el2: [14, 4], hand2: [36, -2] }
+        : limp ? { hip: [-8, 40], knee: [10, 72], foot: [-6, 96], knee2: [0, 74], foot2: [-18, 92], sh: [-6, -20], el: [10, 10], hand: [16, 40], el2: [2, 14], hand2: [4, 44] }
+          : { hip: [-8, 42], knee: [31, 26], foot: [15, 68], knee2: [27, 38], foot2: [4, 76], sh: [-8, -20], el: [13, 9], hand: [30, -12], el2: [6, 14], hand2: [30, 8] };
+      const leg = (k, f, c) => { limb(...J.hip, 12.5, ...J[k], 8.6, c); limb(...J[k], 8.4, ...J[f], 5, c); limb(...J[f], 4.6, J[f][0] + 11, J[f][1] + (awake || limp ? 6 : 3), 3, skin); };
+      const arm = (e, h2, c) => { limb(...J.sh, 8, ...J[e], 5.6, c); limb(...J[e], 5.4, ...J[h2], 3.7, skin); g.beginPath(); g.ellipse(J[h2][0] + 2, J[h2][1] - 1, 6, 4.4, -0.5, 0, TAU); g.fill(); };
+      leg('knee2', 'foot2', back); arm('el2', 'hand2', back);
+      // the trunk: a bent back
+      g.fillStyle = suit; g.beginPath();
+      if (awake) { g.moveTo(-8, -38); g.bezierCurveTo(-22, -28, -20, 0, -17, 26); g.bezierCurveTo(-18, 48, -8, 54, 4, 50); g.bezierCurveTo(12, 38, 9, 20, 13, 0); g.bezierCurveTo(16, -18, 10, -32, 5, -38); } else { g.moveTo(-6, -36); g.bezierCurveTo(-28, -28, -32, 2, -25, 26); g.bezierCurveTo(-24, 48, -12, 56, 2, 51); g.bezierCurveTo(9, 38, 3, 24, 8, 4); g.bezierCurveTo(12, -14, 10, -28, 5, -35); }
+      g.closePath(); g.fill();
+      leg('knee', 'foot', suit);
+      // neck and head
+      const [hx, hy, turn] = awake ? [3, -58, -0.16] : limp ? [10, -48, 0.95] : [9, -51, 0.5];
+      limb(-1, -32, 7.5, hx - 3, hy + 8, 7, skin);
+      g.save(); g.translate(hx, hy); g.rotate(turn); g.fillStyle = skin;
+      g.beginPath(); g.moveTo(-9, 13); g.bezierCurveTo(-20, 6, -20, -18, -2, -20); g.bezierCurveTo(9, -21, 14, -13, 13.5, -6); g.bezierCurveTo(13.5, -3.5, 17.5, 0, 17, 2.2); g.bezierCurveTo(16, 3.6, 14, 3.4, 14, 4.4); g.bezierCurveTo(15.4, 7, 14, 8.4, 13.6, 9.4); g.bezierCurveTo(13.4, 14, 8, 16, 3, 14.5); g.closePath(); g.fill(); g.restore();
+      arm('el', 'hand', suit);
+      return [hx, hy, turn];
+    };
+    const skin = SKIN[(i * 2) % 5];
+    const rim = layer(150, 210, 3, () => {}); const r = rim.getContext('2d'); r.setTransform(3, 0, 0, 3, 225, 315);
+    // the edge light: the whole body in light, and the body itself laid over it a little lower
+    const draw = g; const at = awake ? shape('#f4fff6', '#bfe9dc', '#7fb3a8') : shape('#ffe3b8', '#ffc981', '#d98c45');
+    const body = layer(150, 210, 3, () => {}); const b = body.getContext('2d'); b.translate(75, 105);
+    { const keep = g; g = b; shape(skin, '#39424a', '#232a30'); g = keep; }
+    draw.save(); draw.globalCompositeOperation = 'source-atop'; draw.shadowColor = 'rgba(30,14,6,.9)'; draw.shadowBlur = 7; draw.drawImage(body, -75 + 1.5, -105 + 2.6, 150, 210); draw.shadowBlur = 0;
+    draw.fillStyle = across(draw, -20, -80, 26, 90, awake ? 'rgba(214,244,232,.3)' : 'rgba(255,190,110,.34)', 'rgba(60,30,20,.12)', 'rgba(14,6,4,.74)'); draw.fillRect(-75, -105, 150, 210); draw.restore();
+    // seams of the suit, ear, eye, and the mask with its hose
+    draw.strokeStyle = 'rgba(255,205,140,.34)'; draw.lineWidth = 0.9; draw.beginPath(); draw.moveTo(-6, -30); draw.bezierCurveTo(-13, -8, -11, 18, -6, 44); draw.stroke();
+    const [hx, hy, turn] = at; draw.save(); draw.translate(hx, hy); draw.rotate(turn);
+    { const f = draw.createRadialGradient(5, -9, 3, -2, 0, 25); f.addColorStop(0, 'rgba(255,235,205,.28)'); f.addColorStop(0.45, 'rgba(60,24,10,.05)'); f.addColorStop(1, 'rgba(26,8,3,.75)'); draw.globalCompositeOperation = 'source-atop'; draw.fillStyle = f; draw.fillRect(-19, -20, 37, 36); // the roundness of the head, the eye socket and the cheek
+      draw.fillStyle = 'rgba(50,18,8,.26)'; draw.beginPath(); draw.ellipse(9, -4, 5, 3.2, 0.2, 0, TAU); draw.fill(); draw.fillStyle = 'rgba(50,18,8,.1)'; draw.beginPath(); draw.ellipse(4, 6, 4, 6, 0.3, 0, TAU); draw.fill(); draw.globalCompositeOperation = 'source-over'; }
+    draw.strokeStyle = 'rgba(60,20,8,.5)'; draw.lineWidth = 1.1; draw.beginPath(); draw.ellipse(-3.5, 0, 2.2, 3.8, -0.2, 0, TAU); draw.stroke();
+    if (awake) { draw.fillStyle = '#fff6e4'; draw.beginPath(); draw.ellipse(10.5, -3.6, 1.9, 1.3, 0, 0, TAU); draw.fill(); draw.fillStyle = '#10181c'; draw.beginPath(); draw.arc(11.2, -3.6, 1, 0, TAU); draw.fill(); draw.strokeStyle = 'rgba(50,20,10,.55)'; draw.lineWidth = 1; draw.beginPath(); draw.moveTo(10.5, 9.4); draw.lineTo(13.4, 9); draw.stroke(); } else { draw.beginPath(); draw.moveTo(7, -3.6); draw.quadraticCurveTo(9.5, -1.8, 12, -3.4); draw.stroke(); draw.fillStyle = '#14181b'; draw.beginPath(); draw.ellipse(13, 7, 6, 6.6, 0.1, 0, TAU); draw.fill(); draw.strokeStyle = '#77858c'; draw.lineWidth = 1; draw.beginPath(); draw.arc(14, 6.4, 3.4, -2.6, 0.4); draw.stroke(); draw.strokeStyle = '#14181b'; draw.lineWidth = 1.8; draw.beginPath(); draw.moveTo(9, 3); draw.lineTo(-13, -3); draw.stroke(); }
+    draw.restore();
+  });
+}
+
+/* ------------------------------------------------------------------ pods */
+
+function egg(g, k) { const w = PW * (k || 1), h = PH * (k || 1); g.beginPath(); g.moveTo(0, -h); g.bezierCurveTo(w * 0.8, -h, w, -h * 0.34, w, h * 0.12); g.bezierCurveTo(w, h * 0.7, w * 0.56, h, 0, h); g.bezierCurveTo(-w * 0.56, h, -w, h * 0.7, -w, h * 0.12); g.bezierCurveTo(-w, -h * 0.34, -w * 0.8, -h, 0, -h); g.closePath(); }
+const FLUID = { // middle, body, edge
+  on: ['#ffcf7c', '#ee8427', '#7c2508', '#2a0903'], dim: ['#8b7a5e', '#5a4632', '#2c211a', '#120d0b'], red: ['#ff7a55', '#b3241a', '#520b0b', '#1d0404'], open: ['#d9efe2', '#4d7f78', '#16302f', '#081112'], off: ['#2a3034', '#171b1e', '#0c0e10', '#060708'],
 };
-const KIND_OF = { lead: 'chameleon', lookout: 'chameleon', designer: 'chameleon', scout: 'gecko', reviewer: 'turtle', researcher: 'turtle', writer: 'snail', tester: 'beetle', fixer: 'beetle' }; // everybody else is a frog
-
-/** What somebody looks like: the kind of animal goes with the job, the colour with the place in the line. */
-const lookOf = (job, i) => ({ kind: KIND_OF[job] || 'frog', hue: HUES[(i * 3 + 1) % HUES.length] });
-
-function critter({ kind, hue }, mood, works) {
-  const [body, head, arm] = KINDS[kind](hue, mood);
-  return s('g', { class: 'critter' + (works ? ' is-busy' : '') }, body,
-    s('g', mood === 'out' ? { transform: 'translate(12 4) rotate(13)' } : { class: 'critter__head' }, head), s('g', { class: 'critter__arm' }, arm));
+/** The shell behind and round the glass. */
+function shell(g) {
+  g.save();
+  g.shadowColor = '#000'; g.shadowBlur = 26; g.shadowOffsetY = 12; egg(g, 1.13); g.fillStyle = across(g, -PW, -PH, PW, PH, '#4b565c', '#1b2024', '#0b0d0f', '#23292d'); g.fill(); g.restore();
+  egg(g, 1.13); g.lineWidth = 1.2; g.strokeStyle = 'rgba(170,196,206,.4)'; g.stroke(); egg(g, 1.045); g.fillStyle = '#050607'; g.fill();
+  // ribs that grip it
+  for (const side of [-1, 1]) for (const y of [-46, -8, 32]) {
+    g.save(); g.translate(side * (PW + (y < -30 ? -6 : 4)), y); g.scale(side, 1); g.rotate(y < -30 ? -0.42 : y > 20 ? 0.3 : 0);
+    g.fillStyle = across(g, 0, -8, 0, 9, '#69777e', '#2b3237', '#0a0c0d'); g.beginPath(); g.moveTo(-13, -5); g.lineTo(9, -8.5); g.quadraticCurveTo(16, 0, 9, 8.5); g.lineTo(-13, 5); g.closePath(); g.fill(); g.fillStyle = '#0a0c0d'; g.beginPath(); g.arc(4, 0, 2.6, 0, TAU); g.fill(); g.restore();
+  }
 }
-function face(look) {
-  return s('svg', { class: 'face', viewBox: '-34 -94 82 82', 'aria-hidden': 'true' }, s('rect', { x: -34, y: -94, width: 82, height: 82, fill: '#2c4a3b' }), dot(7, -46, 35, '#3d6650'), critter(look, 'open'));
+function collar(g, y, w) { g.fillStyle = across(g, -w, 0, w, 0, '#0c0f10', '#5c6970', '#2a3135', '#0a0c0d'); g.beginPath(); g.roundRect(-w, y - 9, w * 2, 18, 5); g.fill(); g.fillStyle = 'rgba(0,0,0,.5)'; for (let x = -w + 7; x < w - 3; x += 9) g.fillRect(x, y - 6, 2.4, 12); }
+function glass(g, open) {
+  egg(g); g.save(); g.clip();
+  g.fillStyle = across(g, -PW, 0, PW, 0, 'rgba(0,0,0,.55)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,.6)'); g.fillRect(-PW, -PH, PW * 2, PH * 2);
+  g.lineCap = 'round';
+  g.strokeStyle = `rgba(255,246,226,${open ? 0.16 : 0.5})`; g.lineWidth = 5; g.beginPath(); g.moveTo(-48, 22); g.bezierCurveTo(-53, -22, -42, -58, -22, -76); g.stroke();
+  g.lineWidth = 2; g.beginPath(); g.moveTo(-38, 44); g.lineTo(-43, 34); g.stroke(); g.strokeStyle = `rgba(255,246,226,${open ? 0.1 : 0.2})`; g.lineWidth = 8; g.beginPath(); g.moveTo(50, 40); g.bezierCurveTo(46, 62, 32, 76, 18, 82); g.stroke();
+  g.restore(); egg(g); g.lineWidth = 1.6; g.strokeStyle = 'rgba(255,220,170,.3)'; g.stroke();
 }
-return { __proto__: null, lookOf, critter, face };
+
+/* --------------------------------------------------------- core and robot */
+
+function core(g) {
+  const [x, y] = [0, 0];
+  g.save(); g.shadowColor = '#000'; g.shadowBlur = 40; g.fillStyle = '#0a0c0d'; g.beginPath(); g.arc(x, y, 118, 0, TAU); g.fill(); g.restore();
+  for (const [r, w, a, b] of [[111, 13, '#5a676e', '#0b0d0f'], [92, 16, '#22292d', '#07090a'], [72, 9, '#6d7b82', '#121618']]) { g.lineWidth = w; g.strokeStyle = across(g, -r, -r, r, r, a, b, '#1c2124', a); g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); }
+  for (let i = 0; i < 36; i++) { g.save(); g.rotate(i / 36 * TAU); g.fillStyle = i % 3 ? '#0a0c0d' : '#7d8b92'; g.fillRect(105, -1.6, 12, 3.2); g.restore(); }
+  for (let i = 0; i < 28; i++) { g.save(); g.rotate((i + 0.5) / 28 * TAU); g.fillStyle = across(g, 0, -9, 0, 9, '#5a676e', '#1a1f22', '#0a0c0d'); g.beginPath(); g.roundRect(113, -6.5, 15, 13, 3); g.fill(); g.restore(); }
+}
+function iris(g, t, p, busy) {
+  const f = g.createRadialGradient(0, 0, 3, 0, 0, 68); f.addColorStop(0, '#fff6dc'); f.addColorStop(0.2, '#ffcf72'); f.addColorStop(0.5, '#e8701f'); f.addColorStop(0.85, '#5a1504'); f.addColorStop(1, '#140402'); g.globalAlpha = 0.25 + 0.75 * p; g.fillStyle = f; g.beginPath(); g.arc(0, 0, 67, 0, TAU); g.fill(); g.globalAlpha = 1;
+  // the iris
+  for (let k = 0; k < 9; k++) { g.save(); g.rotate(k / 9 * TAU - t * 0.09); g.fillStyle = across(g, 20, 0, 68, 26, 'rgba(12,8,6,.92)', '#39424a', '#0b0d0f'); g.beginPath(); g.moveTo(68, -8); g.quadraticCurveTo(40, 2, 21 + (busy ? 4 : -9) + Math.sin(t * 1.3) * 2, 17); g.quadraticCurveTo(44, 30, 60, 32); g.arc(0, 0, 68, 0.5, -0.12, true); g.closePath(); g.fill(); g.strokeStyle = 'rgba(255,180,100,.35)'; g.lineWidth = 0.8; g.stroke(); g.restore(); }
+}
+function robot(g, t, reach, light) {
+  // an own design: a hanging machine with a ring of lenses, and long jointed arms that close round a pod
+  const arm = (side, k) => {
+    const s1 = Math.sin(t * 1.1 + k * 1.7 + side) * (4 - reach * 2.6), open = mix(-10, [20, 34, 26][k], reach);
+    const ex = side * (64 + k * 9 + open * 0.5), ey = [-34, -6, 26][k] + s1, hx = side * (44 + open + k * 3), hy = [48, 98, 146][k] * mix(0.62, 1, reach) + s1;
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [w, c] of [[11, '#030405'], [8, '#39434a'], [4.6, '#59676f'], [1.4, '#b7c6cd']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(side * 18, -8 + k * 7); g.lineTo(ex, ey); g.stroke(); g.lineWidth = w * 0.72; g.beginPath(); g.moveTo(ex, ey); g.quadraticCurveTo(ex + side * 12, (ey + hy) / 2, hx, hy); g.stroke(); }
+    for (const [jx, jy, r] of [[ex, ey, 7.4], [hx, hy, 5]]) { g.fillStyle = '#6d7c84'; g.beginPath(); g.arc(jx, jy, r, 0, TAU); g.fill(); g.fillStyle = '#0b0d0f'; g.beginPath(); g.arc(jx, jy, r * 0.5, 0, TAU); g.fill(); }
+    g.strokeStyle = '#0a0c0d'; for (const [w, c] of [[4.4, '#050607'], [2.6, '#a4b3ba']]) { g.lineWidth = w; g.strokeStyle = c; for (const q of [-7, 5]) { g.beginPath(); g.moveTo(hx, hy); g.quadraticCurveTo(hx + side * 5, hy + q + 5, hx - side * 13, hy + q * 1.5 + 5); g.stroke(); } }
+  };
+  arm(-1, 2); arm(1, 2); arm(-1, 1); arm(1, 1);
+  g.save(); g.shadowColor = '#000'; g.shadowBlur = 16;
+  g.fillStyle = across(g, -34, -44, 26, 30, '#a5b6be', '#414d54', '#12171a'); g.beginPath(); g.moveTo(-30, 8); g.bezierCurveTo(-40, -30, -18, -46, 0, -46); g.bezierCurveTo(18, -46, 40, -30, 30, 8); g.bezierCurveTo(20, 26, -20, 26, -30, 8); g.closePath(); g.fill(); g.restore();
+  g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-31, -8); g.quadraticCurveTo(0, -20, 31, -8); g.moveTo(-12, -44); g.quadraticCurveTo(-17, -28, -14, -15); g.moveTo(12, -44); g.quadraticCurveTo(17, -28, 14, -15); g.stroke();
+  for (const [x, y, r] of [[0, 4, 9], [-16, -1, 5], [16, -1, 5], [-8, 15, 3.4], [8, 15, 3.4], [-24, -9, 3], [24, -9, 3]]) { g.fillStyle = '#050607'; g.beginPath(); g.arc(x, y, r + 2, 0, TAU); g.fill(); g.fillStyle = light; g.beginPath(); g.arc(x, y, r * 0.72, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(x - r * 0.2, y - r * 0.24, r * 0.2, 0, TAU); g.fill(); }
+  arm(-1, 0); arm(1, 0);
+}
+
+/* ------------------------------------------------------------- the scene */
+
+const KIND = { running: 'on', wasRunning: 'on', quiet: 'dim', waiting: 'dim', idle: 'dim', completed: 'open', failed: 'red' };
+
+const people = new Map();
+const get = (i, pose) => { const k = (i % 5) + pose; if (!people.has(k)) people.set(k, person(i, pose)); return people.get(k); };
+/** A small picture of one person, or of the machine (i = -1). */
+function portrait(canvas, i, mark) {
+  const kind = KIND[mark] || 'off';
+  canvas.width = canvas.height = 152;
+  const g = canvas.getContext('2d'); g.scale(2, 2);
+  const f = g.createRadialGradient(34, 30, 3, 38, 38, 46); (i < 0 ? FLUID.on : FLUID[kind]).forEach((c, k) => f.addColorStop([0, 0.36, 0.76, 1][k], c)); g.fillStyle = f; g.fillRect(0, 0, 76, 76);
+  if (i < 0) { g.translate(38, 38); g.scale(0.5, 0.5); g.drawImage(layer(300, 300, 1, (c) => { c.translate(150, 150); core(c); }), -78, -78, 156, 156); iris(g, 0, 0.62); return; }
+  const pose = kind === 'open' ? 'awake' : kind === 'red' ? 'limp' : 'sleep';
+  if (kind !== 'off') g.drawImage(get(i, pose), kind === 'open' ? -54 : -61, kind === 'open' ? -34 : -40, 188, 263);
+}
+function podScene(canvas) {
+  const g = canvas.getContext('2d');
+  const still = layer(VW, VH, 1.5, (c) => { hall(c); rig(c); });
+  const shellArt = layer(190, 250, 2, (c) => { c.translate(95, 125); shell(c); });
+  const coreArt = layer(300, 300, 2, (c) => { c.translate(150, 150); core(c); });
+  let crew = [], chosen = -1; // the place of the one you chose, or -2 for the machine in the middle
+  let freed = -1, freeUntil = 0, now = 0, before = new Map(); // who has just finished
+  const bot = { x: 700, y: 556, reach: 0 };
+
+  /** From the top of a pod, up over the beam and into the core. */
+  const cable = (i, off) => {
+    const [x, y] = SEATS[i], side = x < CORE[0] ? -1 : 1, low = y > VH / 2;
+    const a = Math.atan2((low ? 96 : -34) + off * 5, side * 100);
+    return [[x + off * 7, y - PH - 14], [x + off * 9, y - PH - (low ? 74 : 78) - off * 3], [CORE[0] + side * (low ? 250 : Math.min(230, Math.abs(x - CORE[0]) - 40)), CORE[1] + (low ? 124 : -150) + off * 9], [CORE[0] + Math.cos(a) * 128, CORE[1] + Math.sin(a) * 128]];
+  };
+  const on = ([a, b, c, d], k) => { const m = 1 - k; return [0, 1].map((q) => m * m * m * a[q] + 3 * m * m * k * b[q] + 3 * m * k * k * c[q] + k * k * k * d[q]); };
+
+  function hoses(i, p, t) {
+    const live = p.mark === 'running' || p.mark === 'wasRunning';
+    for (const off of [-1, 0, 1]) {
+      const c = cable(i, off);
+      if (p.mark === 'completed' && off) continue; // two of them have let go
+      const path = () => { g.beginPath(); g.moveTo(...c[0]); g.bezierCurveTo(...c[1], ...c[2], ...c[3]); };
+      g.lineCap = 'round';
+      for (const [w, col] of [[9, 'rgba(0,0,0,.75)'], [6, '#161b1e'], [1.6, live ? 'rgba(255,170,84,.55)' : 'rgba(120,140,150,.4)']]) { g.lineWidth = w; g.strokeStyle = col; path(); g.stroke(); }
+      if (!live) continue;
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (let n = 0; n < 5; n++) { const k = (t * 0.16 + n / 5 + off * 0.07 + i * 0.13) % 1, [x, y] = on(c, k); glow(g, x, y, 15, '255,160,70', 0.8); g.fillStyle = '#fff0cf'; g.beginPath(); g.arc(x, y, 1.9, 0, TAU); g.fill(); }
+      g.restore();
+    }
+  }
+  /** What somebody is doing now, on its way out along the cable. */
+  function words(i, p, t) {
+    if (p.mark === 'running' && p.line) {
+      const c = cable(i, 0); let long = 0; for (let n = 0, a = on(c, 0); n < 12; n++) { const b = on(c, (n + 1) / 12); long += Math.hypot(b[0] - a[0], b[1] - a[1]); a = b; }
+      const step = 7.6 / long; if (long < 240) return;
+      g.save(); g.font = '600 12px "JetBrains Mono", ui-monospace, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const chars = [...p.line].slice(0, 30), head = ((t * 0.075 + i * 0.21) % 1) * (1 + chars.length * step), flip = SEATS[i][0] > CORE[0];
+      chars.forEach((ch, n) => { const k = head - (flip ? n : chars.length - 1 - n) * step; if (k < 0.02 || k > 0.97) return; const [x, y] = on(c, k), [x2, y2] = on(c, k + 0.01); let a = Math.atan2(y2 - y, x2 - x); if (flip) a += Math.PI;
+        g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = `rgba(255,226,176,${Math.min(1, (0.97 - k) * 8, k * 12)})`; g.shadowColor = '#ff9a3c'; g.shadowBlur = 8; g.fillText(ch, 0, -12); g.restore(); });
+      g.restore();
+    }
+  }
+  function pod(i, p, t, held) {
+    const [x, y] = SEATS[i], kind = p ? KIND[p.mark] || 'off' : 'off', F = FLUID[kind];
+    const beat = kind === 'on' ? 0.9 + Math.sin(t * 1.7 + i) * 0.1 : kind === 'red' ? 0.55 + Math.max(0, Math.sin(t * 4)) * 0.45 : 1;
+    g.save(); g.translate(x, y); g.rotate((x < 700 ? -1 : 1) * 0.035);
+    if (kind === 'on' || kind === 'red' || kind === 'open') { g.save(); g.globalCompositeOperation = 'lighter'; glow(g, 0, 10, 190, kind === 'on' ? '255,132,40' : kind === 'red' ? '255,50,30' : '110,200,185', (kind === 'open' ? 0.2 : 0.42) * beat); g.restore(); }
+    g.drawImage(shellArt, -95, -125, 190, 250);
+    egg(g); g.save(); g.clip();
+    const f = g.createRadialGradient(-6, -14, 4, 0, 4, 108); F.forEach((c, k) => f.addColorStop([0, 0.36, 0.76, 1][k], c)); g.globalAlpha = kind === 'on' || kind === 'red' ? beat : 1; g.fillStyle = f; g.fillRect(-PW, -PH, PW * 2, PH * 2); g.globalAlpha = 1;
+    const rnd = dice(i + 5);
+    if (kind === 'open') { g.fillStyle = across(g, 0, 40, 0, PH, 'rgba(226,130,50,.0)', 'rgba(214,112,40,.75)'); g.fillRect(-PW, 52, PW * 2, 60); } // what is left of the fluid
+    if (kind === 'off') { g.strokeStyle = '#2f373c'; g.lineWidth = 3; for (const k of [-16, 2, 20]) { g.beginPath(); g.moveTo(k * 0.5, -PH); g.bezierCurveTo(k, -30, k * 2 + 6, -10, k * 1.4, 34 + k * 0.6); g.stroke(); } }
+    if (kind !== 'off') {
+      const flip = x < 700 ? 1 : -1, live = kind === 'on', sway = Math.sin(t * 0.7 + i * 1.9);
+      g.save(); g.scale(flip, 1); g.translate(0, (kind === 'open' ? 6 : 0) + (live || kind === 'dim' ? sway * 2.4 : 0)); g.rotate((live ? sway * 0.03 : 0) + (rnd() - 0.5) * 0.12);
+      if (kind !== 'open') { // hoses in the neck and down the back
+        g.lineCap = 'round';
+        for (const [n, [bx, by]] of [[-9, -40], [-23, -20], [-28, 0], [-26, 20]].entries()) for (const [w, c] of [[5.4, '#080605'], [3.2, '#2b2f32'], [0.9, live ? '#ffc27a' : '#7a6a58']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(bx, by); g.bezierCurveTo(bx - 20, by - 5, -50 + n * 2, by - 30, -42 + n * 9, -PH - 4); g.stroke(); }
+      }
+      if (!held) g.drawImage(get(i, kind === 'open' ? 'awake' : kind === 'red' ? 'limp' : 'sleep'), -75, -105, 150, 210);
+      if (kind !== 'open') for (const [bx, by] of [[-9, -40], [-23, -20], [-28, 0], [-26, 20]]) { g.fillStyle = '#0b0d0e'; g.beginPath(); g.arc(bx, by, 3.8, 0, TAU); g.fill(); g.fillStyle = live ? '#ffd79a' : kind === 'red' ? '#ff5a3c' : '#6e6252'; g.beginPath(); g.arc(bx, by, 1.8, 0, TAU); g.fill(); }
+      g.restore();
+    }
+    if (kind === 'on' || kind === 'dim' || kind === 'red') { // the fluid in front of the body
+      g.fillStyle = across(g, 0, -PH, 0, PH, kind === 'on' ? 'rgba(255,180,90,.10)' : 'rgba(60,40,30,.24)', kind === 'on' ? 'rgba(200,80,20,.10)' : 'rgba(30,20,16,.34)', kind === 'on' ? 'rgba(90,24,6,.55)' : 'rgba(14,8,6,.75)'); g.fillRect(-PW, -PH, PW * 2, PH * 2);
+      if (kind === 'on') for (let n = 0; n < 12; n++) { const a = rnd(), s = rnd(), k = (t * (0.05 + s * 0.07) + a) % 1; g.strokeStyle = `rgba(255,236,200,${0.5 * Math.sin(k * Math.PI)})`; g.lineWidth = 0.9; g.beginPath(); g.arc((a * 2 - 1) * PW * 0.72 + Math.sin(k * 9 + n) * 3, PH - k * PH * 1.9, 1 + s * 2.4, 0, TAU); g.stroke(); }
+    }
+    g.restore();
+    glass(g, kind === 'open');
+    if (kind === 'red') { g.strokeStyle = 'rgba(255,214,200,.85)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(30, -58); g.lineTo(18, -34); g.lineTo(30, -16); g.lineTo(16, 4); g.moveTo(18, -34); g.lineTo(-2, -28); g.lineTo(-14, -38); g.moveTo(30, -16); g.lineTo(48, -10); g.stroke(); }
+    if (kind === 'open') { // the lid stands open
+      g.save(); g.translate((x < 700 ? 1 : -1) * 66, -30); g.scale(x < 700 ? 1 : -1, 1); g.rotate(0.5); g.scale(0.78, 0.78); g.fillStyle = 'rgba(160,220,214,.13)'; g.strokeStyle = 'rgba(205,240,232,.65)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(24, 0, 22, 62, 0.35, 0, TAU); g.fill(); g.stroke(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.32)'; g.beginPath(); g.ellipse(24, 0, 15, 50, 0.35, 2.5, 4); g.stroke(); g.restore();
+    }
+    collar(g, -PH - 4, 34); collar(g, PH + 3, 27);
+    // the lamp of the pod
+    const lamp = { on: '#ffb347', dim: '#8a7a60', red: '#ff4a30', open: '#63cfae', off: '#2f363a' }[kind];
+    g.fillStyle = '#060708'; g.beginPath(); g.arc(0, -PH - 4, 7, 0, TAU); g.fill(); g.fillStyle = lamp; g.globalAlpha = kind === 'red' ? beat : 1; g.beginPath(); g.arc(0, -PH - 4, 4.2, 0, TAU); g.fill(); g.globalAlpha = 1;
+    if (kind !== 'off' && kind !== 'dim') { g.save(); g.globalCompositeOperation = 'lighter'; glow(g, 0, -PH - 4, 26, kind === 'on' ? '255,170,70' : kind === 'red' ? '255,60,40' : '99,207,174', 0.7 * beat); g.restore(); }
+    if (i === chosen) { egg(g, 1.17); g.lineWidth = 2.6; g.strokeStyle = '#ffe6bf'; g.shadowColor = '#ffcf87'; g.shadowBlur = 16; g.stroke(); g.shadowBlur = 0; }
+    g.restore();
+  }
+  /** Done: the robot has them out of the pod, awake and in front of the glass. */
+  function lift(i, t) {
+    const [x, y] = SEATS[i], k = bot.reach;
+    g.save(); g.translate(x, y + 6 + k * 12 + Math.sin(t * 1.1) * 2 * k); g.rotate(Math.sin(t * 0.9) * 0.05 * k); g.scale((x < 700 ? 1 : -1) * (1 + k * 0.26), 1 + k * 0.26);
+    g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 26 * k; g.shadowOffsetY = 12 * k; g.drawImage(get(i, 'awake'), -75, -105, 150, 210); g.restore();
+    g.fillStyle = 'rgba(214,150,80,.85)'; for (let n = 0; n < 4; n++) { const d = (t * 0.7 + n / 4) % 1; g.globalAlpha = (1 - d) * k; g.beginPath(); g.ellipse(x - 10 + n * 7, y + 118 + d * d * 60, 1.5, 3, 0, 0, TAU); g.fill(); } // still dripping
+    g.globalAlpha = 1;
+  }
+  function heart(t, busy) {
+    const [x, y] = CORE; g.save(); g.translate(x, y);
+    // the shaft it hangs in
+    g.fillStyle = across(g, -34, 0, 34, 0, '#050607', '#333c41', '#0d1012', '#050607'); g.fillRect(-32, -y, 64, y - 100); g.fillRect(-32, 100, 64, VH);
+    for (let k = 128; k < VH; k += 22) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(-32, k, 64, 4); }
+    const p = busy ? 0.8 + Math.sin(t * 1.3) * 0.12 : 0.22;
+    g.save(); g.globalCompositeOperation = 'lighter'; glow(g, 0, 0, 330, '255,120,34', 0.42 * p); g.restore();
+    g.save(); g.rotate(t * 0.04); g.drawImage(coreArt, -150, -150, 300, 300); g.restore();
+    iris(g, t, p, busy);
+    g.save(); g.globalCompositeOperation = 'lighter'; glow(g, 0, 0, 92, '255,190,100', 0.75 * p); g.restore();
+    if (chosen === -2) { g.strokeStyle = '#ffe6bf'; g.lineWidth = 3; g.shadowColor = '#ffcf87'; g.shadowBlur = 16; g.beginPath(); g.arc(0, 0, 141, 0, TAU); g.stroke(); g.shadowBlur = 0; }
+    g.restore();
+  }
+  return {
+    /** Who is at a point of the picture: a place, -2 for the machine, or null. */
+    at(x, y) { const i = SEATS.findIndex(([sx, sy]) => Math.hypot((x - sx) / 82, (y - sy) / 112) < 1); return i >= 0 ? i : Math.hypot(x - CORE[0], y - CORE[1]) < 135 ? -2 : null; },
+    set(next) {
+      crew = next.crew; chosen = next.chosen;
+      crew.forEach((p, i) => { if (p.mark === 'completed' && before.get(p.id) === 'running') { freed = i; freeUntil = now + 7; } });
+      before = new Map(crew.map((p) => [p.id, p.mark]));
+    },
+    /** `settled`: put the robot where it is going at once, for people who want no motion. */
+    draw(t, scale, settled) {
+      now = t;
+      const w = Math.round(VW * scale), h = Math.round(VH * scale);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      g.setTransform(scale, 0, 0, scale, 0, 0); g.drawImage(still, 0, 0, VW, VH);
+      const flash = Math.max(0, Math.sin(t * 0.37) - 0.985) * 40; if (flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; glow(g, 430 + (Math.floor(t / 17) % 3) * 270, 60, 460, '120,160,190', flash * 0.5); g.restore(); }
+      const busy = crew.some((p) => p && KIND[p.mark] === 'on');
+      crew.forEach((p, i) => { if (p && !/^(killed|noResult|pending)$/.test(p.mark)) hoses(i, p, t); });
+      crew.forEach((p, i) => { if (p) words(i, p, t); });
+      // the robot goes to whoever has just finished, and otherwise to the one you chose
+      if (t > freeUntil) freed = -1;
+      const to = freed >= 0 ? freed : chosen;
+      const goal = SEATS[to] ? [SEATS[to][0], SEATS[to][1] - PH - 14, 1] : [700, 556, 0];
+      const far = Math.hypot(goal[0] - bot.x, goal[1] - bot.y) > 30, ease = settled ? 1 : 0.075;
+      bot.x += (goal[0] - bot.x) * ease; bot.y += (goal[1] - bot.y) * ease; bot.reach += ((far ? 0 : goal[2]) - bot.reach) * (settled ? 1 : 0.12);
+      const bx = bot.x + Math.sin(t * 0.8) * mix(5, 1, bot.reach), by = bot.y + Math.sin(t * 1.1) * mix(6, 1.4, bot.reach);
+      g.lineCap = 'round'; for (const [ww, c] of [[13, '#040506'], [9, '#20272b'], [2, '#6d7c84']]) { g.lineWidth = ww; g.strokeStyle = c; g.beginPath(); g.moveTo(mix(700, bx, 0.75), -10); g.bezierCurveTo(mix(700, bx, 0.75), by * 0.3, bx + (700 - bx) * 0.12, by - 150, bx, by - 38); g.stroke(); }
+      heart(t, busy);
+      const held = SEATS[to] && crew[to] && KIND[crew[to].mark] === 'open' ? to : -1;
+      SEATS.forEach((_, i) => pod(i, crew[i], t, i === held));
+      if (held >= 0) lift(held, t);
+      if (SEATS[to]) { const [px, py] = SEATS[to]; g.save(); g.globalCompositeOperation = 'lighter'; const f = g.createLinearGradient(bx, by, px, py); f.addColorStop(0, `rgba(255,226,170,${0.5 * bot.reach})`); f.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = f; g.beginPath(); g.moveTo(bx - 8, by + 8); g.lineTo(px - 56, py + 50); g.lineTo(px + 56, py + 50); g.lineTo(bx + 8, by + 8); g.closePath(); g.fill(); g.restore(); }
+      g.save(); g.translate(bx, by); g.scale(0.92, 0.92); g.rotate((700 - goal[0]) / 9000 + Math.sin(t * 0.8) * 0.03); robot(g, t, bot.reach, '#ff9b3d'); g.restore();
+      g.save(); g.globalCompositeOperation = 'lighter'; glow(g, bx, by + 4, 46, '255,140,50', 0.45); g.restore();
+    },
+  };
+}
+return { __proto__: null, VW, VH, CORE, SEATS, portrait, podScene };
 })();
-// web/ui/terrarium.mjs
+// web/ui/pods.mjs
 __sc[24] = (() => {
-const { h, s, icon, st, reconcile } = __sc[7];
+const { h, icon, st, reconcile } = __sc[7];
 const { t, tn, num } = __sc[8];
 const { clean, compact, dur, firstSentence, hms, when } = __sc[10];
 const { S, agentById, cwd, dirty, now, session } = __sc[9];
@@ -6965,8 +7205,8 @@ const { elapsedMs, groupOf, isActive, markOf, nowLine, wordOf } = __sc[14];
 const { learnOutcomes, realAgents } = __sc[15];
 const { sentence } = __sc[13];
 const { compose } = __sc[20];
-const { critter, face, lookOf } = __sc[23];
-// The terrarium: the same subagents as in the list, as small animals at work in a glass tank. Who somebody is (name, job, looks)
+const { CORE, SEATS, VH, VW, podScene, portrait } = __sc[23];
+// The pods: the same subagents as in the list, as people asleep in pods while cables draw out what they find. Who somebody is (name, job)
 // is made up here from the order they started in and the task they got; what they do is from the logs.
 
 
@@ -6980,39 +7220,40 @@ const { critter, face, lookOf } = __sc[23];
 
 const LOG_SHOWN = 12;
 const STAFF_MAX = 400;
-const VW = 1400, VH = 600; // the picture of the tank
-// Where one can sit, in the order the places are taken: the middle first, and from there up, down and out.
-const SEATS = [[550, 312], [410, 152], [835, 312], [690, 472], [270, 312], [690, 152], [975, 152], [410, 472], [1115, 312], [130, 152], [970, 472], [1265, 152], [130, 472], [1265, 472]];
 
 const R = {};
 let act = null;
-let tank = 0;
-let tankFor; // the agent and the place the tank was last chosen for
+let level = 0;
+let scene = null;
+let shown = { lead: null, here: [] };
+let levelFor; // the agent and the place the level was last chosen for
 
-function mountTerrarium(root, actions) {
+function mountPods(root, actions) {
   act = actions;
   R.root = root;
   R.title = h('h1');
-  R.sum = h('p', { class: 'terra__dim', 'aria-live': 'polite' });
+  R.sum = h('p', { class: 'pods__dim', 'aria-live': 'polite' });
   R.prev = h('button', { class: 'btn btn--quiet btn--icon', type: 'button', on: { click: () => turn(-1) } }, icon('back'));
   R.next = h('button', { class: 'btn btn--quiet btn--icon', type: 'button', on: { click: () => turn(1) } }, icon('chevron'));
-  R.tank = h('span', { class: 'num', role: 'status' });
-  R.tanks = h('div', { class: 'terra__tanks' }, R.prev, R.tank, R.next);
-  R.seats = s('g');
-  R.scene = s('svg', { class: 'tank__scene', viewBox: `0 0 ${VW} ${VH}`, 'aria-hidden': 'true' }, scenery(), R.seats, glass());
-  R.signs = h('div', { class: 'tank__signs' });
-  R.stage = h('div', { class: 'tank' }, h('div', { class: 'tank__inner' }, R.scene, R.signs));
+  R.level = h('span', { class: 'num', role: 'status' });
+  R.levels = h('div', { class: 'pods__levels' }, R.prev, R.level, R.next);
+  R.scene = h('canvas', { class: 'hall__scene', width: VW, height: VH, 'aria-hidden': 'true' });
+  const who = (e) => { const box = R.scene.getBoundingClientRect(), i = scene ? scene.at((e.clientX - box.left) / box.width * VW, (e.clientY - box.top) / box.height * VH) : null; return i === -2 ? shown.lead : shown.here[i]; };
+  R.scene.addEventListener('click', (e) => { const p = who(e); if (p) act.go(p.a.id); }); // the sign is the button for keyboards
+  R.scene.addEventListener('mousemove', (e) => { R.scene.classList.toggle('is-hot', Boolean(who(e))); });
+  R.signs = h('div', { class: 'hall__signs' });
+  R.stage = h('div', { class: 'hall' }, h('div', { class: 'hall__inner' }, R.scene, R.signs));
   R.who = h('div', { class: 'who' });
   R.log = h('ol', { class: 'log' });
   R.logTitle = h('h3');
-  R.logNone = h('p', { class: 'terra__dim' });
+  R.logNone = h('p', { class: 'pods__dim' });
   R.steps = h('button', { class: 'btn', type: 'button', on: { click: () => act.steps() } });
-  R.logBox = h('section', { class: 'notes__log' }, h('div', { class: 'terra__head' }, R.logTitle, R.steps), R.logNone, R.log);
+  R.logBox = h('section', { class: 'notes__log' }, h('div', { class: 'pods__head' }, R.logTitle, R.steps), R.logNone, R.log);
   R.staffTitle = h('h2');
   R.staff = h('ol', { class: 'staff' });
-  root.append(h('main', { class: 'terra__main' }, h('header', { class: 'terra__head' }, h('div', { class: 'terra__name' }, R.title, R.sum), R.tanks), R.stage, h('aside', { class: 'notes' }, R.who, R.logBox), h('section', { class: 'terra__staff' }, R.staffTitle, R.staff)));
+  root.append(h('main', { class: 'pods__main' }, h('header', { class: 'pods__head' }, h('div', { class: 'pods__name' }, R.title, R.sum), R.levels), R.stage, h('aside', { class: 'notes' }, R.who, R.logBox), h('section', { class: 'pods__staff' }, R.staffTitle, R.staff)));
 }
-function turn(by) { tank += by; dirty('terrarium'); }
+function turn(by) { level += by; dirty('pods'); }
 
 /* ------------------------------------------------------------- who is who */
 
@@ -7029,213 +7270,86 @@ function jobOf(a) {
   const find = (x) => (JOBS.find(([, re]) => re.test(clean(x || '').toLowerCase())) || [])[0];
   return find(a.description) || find(a.type) || 'helper';
 }
-/** Everyone in the terrarium, the lead first and then in the order they started, so that nobody moves. */
+/** Everyone in the pods, the lead first and then in the order they started, so that nobody moves. */
 function staffOf(sess) {
   const agents = [...realAgents(sess)].sort((a, b) => (a.startedAt || Infinity) - (b.startedAt || Infinity) || (a.id < b.id ? -1 : 1));
   return [...(sess.main ? [{ a: sess.main, name: 'Claude' }] : []), ...agents.map((a, i) => ({ a, name: NAMES[i % NAMES.length] + (i >= NAMES.length ? ' ' + (Math.floor(i / NAMES.length) + 1) : '') }))]
-    .map((p) => ({ ...p, job: jobOf(p.a) })).map((p, i) => ({ ...p, look: lookOf(p.job, i) }));
-}
-
-/* ------------------------------------------------------- what grows in it */
-
-const rect = (x, y, w, h2, fill, more) => s('rect', { x, y, width: w, height: h2, fill, ...more });
-const shape = (d, fill, more) => s('path', { d, fill, ...more });
-const line = (d, stroke, width, more) => s('path', { d, fill: 'none', stroke, 'stroke-width': width, 'stroke-linecap': 'round', ...more });
-const oval = (cx, cy, rx, ry, fill, more) => s('ellipse', { cx, cy, rx, ry, fill, ...more });
-
-// What is behind the glass, from the top down, in bands: a gradient element is not on the list of elements the page may use.
-const HAZE = [[17, 34, 36], [23, 56, 52], [44, 88, 68], [104, 122, 72], [196, 150, 80], [240, 178, 98]]
-  .flatMap((c, i, all) => (all[i + 1] ? Array.from({ length: 10 }, (_, k) => k / 10).map((k) => `rgb(${c.map((v, j) => Math.round(v + (all[i + 1][j] - v) * k))})`) : [`rgb(${c})`]));
-const dice = (seed) => { let r = seed * 7919; return (m) => { r = (r * 16807) % 2147483647; return r % m; }; };
-const spot = (turn, len) => [Math.sin(turn) * len, -Math.cos(turn) * len];
-
-/** One broad leaf from (x, y), leaning `turn` degrees from straight up. */
-function blade(x, y, len, wide, turn, fill, rib) {
-  return s('g', { transform: `translate(${x} ${y}) rotate(${turn})` }, s('path', { d: `M0 0C${-wide} ${-len * 0.25} ${-wide * 0.8} ${-len * 0.75} 0 ${-len}C${wide * 0.8} ${-len * 0.75} ${wide} ${-len * 0.25} 0 0z`, fill }), rib ? s('path', { d: `M0 -2V${-len * 0.9}`, stroke: rib, 'stroke-width': 1.2 }) : null);
-}
-/** A fern or palm leaf: a bent stem with small leaves on both sides, as one path. */
-function frond(x, y, len, turn, bend, fill) {
-  let d = '';
-  const n = Math.round(len / 5);
-  for (let i = 1; i <= n; i++) {
-    const k = i / n;
-    const [px0, py0] = spot((turn + bend * k * 0.5) * Math.PI / 180, len * k);
-    const lean = (turn + bend * k) * Math.PI / 180;
-    const size = len * 0.3 * Math.sin(Math.PI * Math.min(1, k * 0.86 + 0.14)) + 2;
-    for (const side of [-1, 1]) {
-      const [ex, ey] = spot(lean + side * 1.05, size), [mx, my] = spot(lean + side * 0.5, size * 0.55);
-      d += `M${(x + px0).toFixed(1)} ${(y + py0).toFixed(1)}q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}q${(-mx * 1.1).toFixed(1)} ${(2.6 - my * 0.4).toFixed(1)} ${(-ex).toFixed(1)} ${(-ey).toFixed(1)}z`;
-    }
-  }
-  const [ex, ey] = spot((turn + bend * 0.5) * Math.PI / 180, len), [mx, my] = spot(turn * Math.PI / 180, len * 0.5);
-  return s('g', null, s('path', { d, fill }), s('path', { d: `M${x} ${y}Q${(x + mx).toFixed(1)} ${(y + my).toFixed(1)} ${(x + ex).toFixed(1)} ${(y + ey).toFixed(1)}`, fill: 'none', stroke: fill, 'stroke-width': 1.6 }));
-}
-
-/** Leaves that grow out of the ground, or out of a crack in the bark. */
-function plant(x, y, k, kind) {
-  const [dark, mid, light] = [['#2b6b4d', '#3f8c5f', '#6db77c'], ['#46682f', '#6a8f3c', '#a3bd57'], ['#7a3550', '#b04d64', '#e58a7d']][kind || 0];
-  return s('g', { transform: `translate(${x} ${y}) scale(${k})` },
-    kind === 1 ? [frond(0, 0, 40, -66, -46, dark), frond(0, 0, 40, 66, 46, dark), frond(0, 0, 50, -36, -44, mid), frond(0, 0, 50, 36, 44, mid), frond(0, 0, 56, -6, 30, light)]
-      : [blade(0, 0, 38, 9, -58, dark), blade(0, 0, 38, 9, 58, dark), blade(0, 0, 50, 10, -30, mid, dark), blade(0, 0, 50, 10, 30, mid, dark), blade(0, 0, 58, 9, 2, light, mid)]);
-}
-const BARK = ['#7a5538', '#5b3d29', '#9a7048'];
-const MOSS = '#7f9a4c';
-/** A branch from (x, y) by way of (cx, cy) to (ex, ey), thick at the trunk and thin at the end, with moss on top. */
-function branch(x, y, cx, cy, ex, ey, wide, thin) {
-  return s('g', null, shape(`M${x} ${y - wide / 2}Q${cx} ${cy - wide * 0.4} ${ex} ${ey - thin / 2}q${thin * 0.6 * Math.sign(ex - x)} ${thin / 2} 0 ${thin}Q${cx} ${cy + wide * 0.5} ${x} ${y + wide * 0.8}z`, BARK[0]),
-    line(`M${x} ${y + wide * 0.45}Q${cx} ${cy + wide * 0.28} ${ex} ${ey + thin * 0.2}`, BARK[1], 5), line(`M${x} ${y - wide / 2}Q${cx} ${cy - wide * 0.4} ${ex} ${ey - thin / 2}`, MOSS, 5));
-}
-/** A tree from the ground to the lid. `lean` moves the top sideways. */
-function tree(x, lean) {
-  const at = (k, side) => x + lean * k * k + side * (46 - 16 * k);
-  return s('g', null, shape(`M${x - 104} 528Q${x - 50} 500 ${at(0, -1)} 420Q${at(0.5, -1)} 260 ${at(1, -1)} 0H${at(1, 1)}Q${at(0.5, 1)} 260 ${at(0, 1)} 420Q${x + 56} 500 ${x + 112} 530Q${x + 40} 512 ${x + 6} 536Q${x - 40} 512 ${x - 104} 528z`, BARK[0]),
-    shape(`M${at(0, 0.35)} 510Q${at(0.5, 0.5)} 260 ${at(1, 0.4)} 0H${at(1, 1)}Q${at(0.5, 1)} 260 ${at(0, 1)} 420Q${x + 56} 500 ${x + 112} 530Q${x + 50} 508 ${at(0, 0.35)} 510z`, BARK[1]),
-    [-0.62, -0.25, 0.12].map((k, i) => line(`M${at(0, k)} ${470 - i * 18}Q${at(0.4, k - 0.1)} 330 ${at(0.62, k)} ${200 + i * 22}M${at(0.75, k)} ${130 + i * 12}L${at(0.95, k)} 26`, i === 0 ? BARK[2] : BARK[1], 3)),
-    oval(at(0.45, -0.5), 236, 11, 16, BARK[1]), oval(at(0.45, -0.5) + 1, 238, 6, 10, '#2a1b13'));
-}
-/** A shelf fungus on a trunk: a seat with a rim. */
-const shelf = (x, y) => s('g', null, shape(`M${x - 84} ${y}Q${x - 60} ${y + 34} ${x} ${y + 34}T${x + 84} ${y}z`, '#a35a35'), line(`M${x - 66} ${y + 13}Q${x} ${y + 40} ${x + 66} ${y + 13}`, '#d98d52', 4), oval(x, y, 85, 11, '#e9b27a'), oval(x, y - 1, 66, 7, '#d3945b'));
-const stump = (x, y) => s('g', null, oval(x, y + 52, 96, 13, '#0f150d66'), shape(`M${x - 66} ${y}q2 34 -26 54q24 -6 38 -2q24 10 48 1q30 9 50 0q18 -4 40 2q-24 -20 -18 -55z`, BARK[0]), shape(`M${x + 22} ${y}q2 40 14 54q14 0 48 1q-24 -20 -18 -55z`, BARK[1]), line(`M${x - 44} ${y + 14}q2 20 -6 32M${x - 14} ${y + 16}v26M${x + 38} ${y + 14}q0 18 8 30`, BARK[1], 3),
-  oval(x, y, 67, 12, '#dcae79'), oval(x, y, 47, 8, 'none', { stroke: '#b98452', 'stroke-width': 2 }), oval(x + 2, y, 25, 4, 'none', { stroke: '#b98452', 'stroke-width': 2 }), line(`M${x - 66} ${y + 5}q30 14 62 10`, MOSS, 6));
-const rock = (x, y) => s('g', null, oval(x, y + 50, 104, 13, '#0f150d66'), shape(`M${x - 74} ${y - 2}q30 -10 78 -8q56 0 70 12q20 18 24 48q-90 14 -194 2q-6 -34 22 -54z`, '#777064'), shape(`M${x + 30} ${y + 2}q30 -8 44 0q20 18 24 48q-40 8 -84 6q24 -26 16 -54z`, '#5e584e'), shape(`M${x - 74} ${y - 2}q30 -10 78 -8q56 0 70 12q-70 10 -148 -4z`, '#989082'), line(`M${x - 70} ${y + 22}q20 8 44 2M${x - 40} ${y + 36}q24 6 40 -2`, '#5e584e', 3), shape(`M${x - 92} ${y + 28}q26 -4 34 10q14 6 6 16q-30 2 -44 -2z`, MOSS));
-const log = (x, y) => s('g', null, oval(x, y + 48, 108, 12, '#0f150d66'), shape(`M${x - 84} ${y - 3}h160q18 6 18 25t-18 25h-160z`, BARK[0]), shape(`M${x - 84} ${y + 26}h178q-2 18 -18 21h-160z`, BARK[1]), line(`M${x - 40} ${y + 12}h70M${x - 10} ${y + 24}h84M${x + 40} ${y + 8}h36`, BARK[1], 3), line(`M${x - 70} ${y - 2}h136`, MOSS, 7), oval(x - 84, y + 22, 17, 25, '#dcae79'), oval(x - 84, y + 22, 10, 16, 'none', { stroke: '#b98452', 'stroke-width': 2 }), oval(x - 84, y + 22, 4, 7, '#b98452'));
-const swing = (x, y) => s('g', null, [-58, 58].map((k) => [line(`M${x + k} ${y + 4}Q${x + k * 0.86} 170 ${x + k * 1.05} 14`, '#4f7a3f', 5), [70, 120, 176, 236].map((v, i) => blade(x + k * 0.97, v, 16, 6, (i % 2 ? 1 : -1) * 70, i % 2 ? '#6fa85a' : '#558f4b'))]),
-  rect(x - 82, y - 4, 164, 15, BARK[2], { rx: 6 }), rect(x - 82, y + 5, 164, 7, BARK[1], { rx: 3 }), line(`M${x - 40} ${y + 1}h50M${x + 24} ${y + 1}h34`, '#7a5538', 2));
-
-/** The snake crosses the tank for ever. It is one line, and its colours are dashes that move along it. */
-function snake() {
-  const d = 'M' + Array.from({ length: 173 }, (_, i) => `${-160 + i * 10} ${(535 + Math.sin(i / 4.6) * 8).toFixed(1)}`).join('L');
-  const part = (width, stroke, dash) => line(d, stroke, width, { pathLength: 1000, 'stroke-linejoin': 'round', 'stroke-dasharray': dash });
-  const bands = Array.from({ length: 11 }, (_, i) => (i < 10 ? '3 5' : '3')).join(' '); // 83 long
-  return s('g', { class: 'snake' }, s('g', { transform: 'translate(2 6)', opacity: 0.35 }, part(10, '#120d09', '0 6 94 900')),
-    part(4, '#c9702f', '96 904'), part(8, '#c9702f', '0 8 88 904'), part(12, '#e08a3c', '0 20 74 906'), part(5, '#7a3320', `0 14 ${bands} 903`),
-    part(15, '#e08a3c', '0 92 4 904'), part(1.8, '#ff6b6b', '0 100 6 894'), part(4, '#1a1210', '0 96 0.01 903.99'));
-}
-function scenery() {
-  const rnd = dice(11);
-  const lean = (m) => rnd(m * 2) - m;
-  const row = (step, draw) => Array.from({ length: Math.ceil(VW / step) + 1 }, (_, i) => draw(i * step + rnd(step), i));
-  return s('g', null,
-    HAZE.map((c, i) => rect(0, 540 * i / HAZE.length, VW, 540 / HAZE.length + 1, c)),
-    Array.from({ length: 14 }, (_, i) => s('circle', { cx: 1030, cy: 330, r: 250 - i * 17, fill: '#ffdf9a08' })),
-    s('g', { opacity: 0.55 }, row(92, (x) => frond(x, 530, 230 + rnd(150), lean(22), lean(50), '#4b7d58')), row(76, (x) => blade(x, 530, 170 + rnd(120), 30, lean(26), '#33684f', '#46805f'))),
-    row(64, (x, i) => (i % 2 ? frond(x, 534, 110 + rnd(80), lean(38), lean(60), '#235443') : blade(x, 534, 90 + rnd(70), 20, lean(40), '#1f4c3d', '#2f6450'))),
-    // the cliff and its waterfall
-    shape('M1400 40V540H1010Q1034 470 1032 330Q1036 312 1080 312H1184Q1176 230 1184 158Q1200 150 1230 152H1340Q1352 80 1400 40z', '#5a5449'), shape('M1400 40V540H1290Q1330 400 1318 160H1340Q1352 80 1400 40z', '#48433a'),
-    shape('M1034 322Q1040 306 1084 308H1196V322Q1110 330 1034 322zM1184 164Q1190 148 1234 148H1344L1340 164Q1260 172 1184 164z', '#857d6e'), line('M1060 360q30 14 70 6M1050 420q40 16 90 2M1210 200q40 12 80 2M1206 260q30 16 60 6M1196 370q40 12 90 -2M1070 480q40 10 80 0', '#48433a', 4),
-    line('M1040 312Q1050 306 1086 308H1178M1190 154Q1204 148 1236 149H1330', MOSS, 5),
-    shape('M1348 92q26 -18 52 -22V520H1346Q1356 300 1348 92z', '#4c9aa0'), s('g', { class: 'fall' }, [1358, 1371, 1385].map((x, i) => line(`M${x} ${92 - i * 8}V516`, i % 2 ? '#d5f3ec' : '#8fd0cd', 4, { 'stroke-dasharray': '34 22' }))),
-    // two trees with their branches
-    branch(270, 176, 180, 150, 34, 158, 36, 16), branch(270, 190, 350, 158, 506, 160, 38, 14), tree(270, -26),
-    branch(836, 178, 740, 150, 600, 160, 36, 14), branch(836, 192, 930, 156, 1070, 160, 38, 14), tree(836, 30),
-    shelf(270, 312), shelf(835, 312), swing(550, 312),
-    // leaves under the lid
-    row(58, (x, i) => { const long = 24 + rnd(60); return i % 3 ? frond(x, 10, 54 + rnd(34), 180 + lean(40), lean(40), i % 2 ? '#2c6a4c' : '#3c7f56') : s('g', null, line(`M${x} 10q8 ${long / 2} 0 ${long}`, '#1a3f34', 3), Array.from({ length: Math.floor(long / 11) }, (_, k) => blade(x + 3, 20 + k * 11, 15, 6, k % 2 ? 118 : 242, k % 3 ? '#4f8f62' : '#74b07a'))); }),
-    // the ground
-    shape('M0 512Q160 496 330 508T700 504T1040 510T1400 502V560H0z', '#51703f'), shape('M0 536Q240 520 520 532T1000 530T1400 526V566H0z', '#5f7f47'),
-    Array.from({ length: 60 }, () => { const x = 14 + rnd(VW - 28), y = 518 + rnd(38); return shape(`M${x} ${y}l-3 -8l4 5l1 -9l3 9l4 -5l-3 8z`, ['#86a65a', '#466337', '#9ab865'][rnd(3)]); }),
-    oval(1352, 536, 74, 17, '#3b2c20'), oval(1354, 535, 66, 13, '#3a8a92'), oval(1360, 532, 34, 5, '#8fd0cd'),
-    [[56, 516, 0.9, 1], [212, 520, 0.8, 0], [322, 520, 0.7, 2], [548, 524, 0.95, 1], [596, 520, 0.6, 0], [820, 526, 0.75, 2], [872, 520, 0.9, 1], [1106, 522, 0.95, 0], [1150, 524, 0.6, 2], [346, 176, 0.42, 1], [900, 176, 0.42, 1], [1196, 312, 0.55, 1], [1330, 150, 0.5, 0], [58, 158, 0.4, 2]].map((p) => plant(...p)),
-    log(970, 472), stump(130, 472), rock(410, 472), stump(690, 472), rock(1265, 472),
-    snake(),
-    // earth and clay balls, seen through the glass
-    rect(0, 560, VW, 40, '#4b3427'), rect(0, 556, VW, 7, '#6d8a4d'), rect(0, 576, VW, 24, '#5f3b29'),
-    Array.from({ length: 150 }, (_, i) => s('circle', { cx: i * 9.4 + rnd(8), cy: 577 + rnd(9), r: 4 + rnd(4), fill: ['#b0683f', '#8f5335', '#c98a5a'][rnd(3)] })),
-    s('g', { class: 'fireflies' }, [[90, 270], [480, 230], [640, 260], [735, 390], [930, 250], [1010, 420], [350, 400], [1180, 110]].map(([cx, cy]) => s('g', null, s('circle', { cx, cy, r: 8, fill: '#ffe08a2e' }), s('circle', { cx, cy, r: 2.6, fill: '#ffeeb0' })))));
-}
-/** The glass in front, the lid and the frame. */
-function glass() {
-  return s('g', { class: 'glass' }, [[180, 60], [262, 18], [940, 90], [1056, 22]].map(([x, w]) => shape(`M${x} 0h${w}l-190 600h${-w}z`, '#f2fff40b')),
-    rect(0, 0, VW, 20, '#2b2420'), rect(0, 17, VW, 4, '#4a4038'), Array.from({ length: 34 }, (_, i) => rect(26 + i * 40, 6, 28, 4, '#15110f', { rx: 2 })),
-    rect(0, 588, VW, 12, '#2b2420'), rect(0, 587, VW, 3, '#4a4038'), rect(0, 0, 10, VH, '#2b2420'), rect(VW - 10, 0, 14, VH, '#2b2420'), rect(10, 20, 2, 568, '#ffffff2e'), rect(VW - 12, 20, 2, 568, '#ffffff2e'));
-}
-
-/* ------------------------------------------------------------- the places */
-
-const AWAY = /^(killed|noResult|pending)$/; // nobody is there
-const AT_IT = /^(running|wasRunning)$/;
-const MOOD = { completed: 'happy', failed: 'out', quiet: 'half', waiting: 'half', idle: 'half' };
-
-/** What is on the screen says how it goes; only somebody who works has code on it. */
-function laptop(mark, i) {
-  if (AWAY.test(mark)) return s('g', null, shape('M18 -2h52l6 -6h-50z', '#3a3430'), shape('M18 -5h52l6 -6h-50z', '#564d46'));
-  const code = [['#ffb868', 4, 11], ['#74d6b6', 7, 20], ['#f4e6d2', 7, 13], ['#ef7f93', 10, 15], ['#74d6b6', 7, 10]];
-  const mid = (d, c) => line(d, c, 4.5, { 'stroke-linejoin': 'round' });
-  return s('g', null, shape('M14 -1h44l12 -8h-42z', '#6b6159'), shape('M22 -3h30l5 -4h-28z', '#3a3430'), shape('M30 -8h44l8 -36q0 -3 -3 -3h-39q-3 0 -3 3z', '#564d46'),
-    s('g', { transform: 'matrix(1 0 -.2 1 40.500 -44)' }, rect(0, 0, 38, 32, AT_IT.test(mark) ? '#14211f' : '#171a18', { rx: 1.5 }),
-      AT_IT.test(mark) ? s('g', { class: 'code' }, code.map(([c, x, w], k) => rect(x, 5 + k * 5.2, w + ((i * 7 + k * 5) % 9), 2.6, c))) : mark === 'completed' ? mid('M11 17l6 6 11-13', '#63cfae') : mark === 'failed' ? mid('M12 9l14 14M26 9l-14 14', '#ff7a66') : [9, 17, 25].map((x) => rect(x, 14, 4.5, 4.5, '#8f927c'))));
-}
-/** The mushrooms beside somebody glow for as long as that one works. */
-function lamp(on) {
-  const one = (x, k) => s('g', { transform: `translate(${x} 0) scale(${k})` }, shape('M-4 1q2 -10 0 -20h9q-2 10 1 20z', on ? '#fff0cf' : '#8d7d6a'), shape('M-17 -17q1 -19 18 -19t18 19q-18 6 -36 0z', on ? '#ffad4a' : '#6e5443'), oval(-5, -26, 3.4, 2.6, on ? '#fff0cf' : '#8d7d6a'), oval(7, -24, 2.6, 2, on ? '#fff0cf' : '#8d7d6a'));
-  return s('g', null, on ? s('g', { class: 'glow' }, Array.from({ length: 12 }, (_, k) => s('circle', { cx: -64, cy: -26, r: 104 - k * 8, fill: '#ffb75e', opacity: 0.042 }))) : null, one(-72, 1), one(-52, 0.6));
-}
-function seat(p, i) {
-  const mark = markOf(p.a);
-  const works = AT_IT.test(mark);
-  const [x, y] = SEATS[i];
-  return s('g', { class: `seat is-${mark}`, transform: `translate(${x} ${y})` },
-    rect(-86, -94, 176, 100, 'transparent'), ring(p) ? [oval(0, 0, 92, 15, '#ffe6bf55'), oval(0, 0, 92, 15, 'none', { stroke: '#ffe6bf', 'stroke-width': 3 })] : null,
-    lamp(works), s('g', { transform: 'translate(2 0)' }, laptop(mark, i), AWAY.test(mark) ? null : critter(p.look, MOOD[mark] || 'open', mark === 'running')),
-    mark === 'quiet' ? s('g', null, oval(44, -76, 17, 11, '#f4e6d2'), shape('M34 -69l-6 9l14 -5z', '#f4e6d2'), [37, 44, 51].map((cx) => s('circle', { cx, cy: -76, r: 2.2, fill: '#5b4a3e' }))) : null);
+    .map((p) => ({ ...p, job: jobOf(p.a) }));
 }
 
 /* ---------------------------------------------------------------- drawing */
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let playing = false;
+/** Keeps the picture moving, about 30 times a second, for as long as it can be seen. */
+function play() {
+  if (playing) return;
+  playing = true;
+  let last = 0;
+  const frame = (ms) => {
+    playing = !R.root.hidden && !calm.matches;
+    if (playing) requestAnimationFrame(frame);
+    if (R.root.hidden || ms - last < 30) return;
+    last = ms;
+    scene.draw(calm.matches ? 12 : ms / 1000, Math.min(2, R.scene.clientWidth / VW * devicePixelRatio), calm.matches);
+  };
+  requestAnimationFrame(frame);
+}
+function face(p, i) { const c = h('canvas', { class: 'face', 'aria-hidden': 'true' }); portrait(c, i, markOf(p.a)); return c; }
 const ring = (p) => p.a.id === S.agentId;
-const jobWord = (p) => t('terrarium.job_' + p.job);
+const jobWord = (p) => t('pods.job_' + p.job);
 const task = (p) => (p.a.kind === 'main' ? clean(session().title || '') || t('conversation.main') : clean(p.a.description || p.a.type || ''));
 
-function drawTerrarium() {
+function drawPods() {
   const sess = session();
   if (!sess) return;
   const staff = staffOf(sess);
   const chosen = staff.findIndex(ring);
   if (chosen >= 0) learnOutcomes([staff[chosen].a]);
-  const moved = S.agentId + chosen !== tankFor;
-  tankFor = S.agentId + chosen;
-  if (moved && chosen >= 0) tank = Math.floor(chosen / SEATS.length);
-  const tanks = Math.max(1, Math.ceil(staff.length / SEATS.length));
-  tank = Math.max(0, Math.min(tanks - 1, tank));
   const crew = staff.filter((p) => p.a.kind !== 'main');
+  const place = crew.findIndex(ring);
+  const moved = S.agentId + place !== levelFor;
+  levelFor = S.agentId + place;
+  if (moved && place >= 0) level = Math.floor(place / SEATS.length);
+  const levels = Math.max(1, Math.ceil(crew.length / SEATS.length));
+  level = Math.max(0, Math.min(levels - 1, level));
   const busy = crew.filter((p) => isActive(p.a) && markOf(p.a) === 'running').length;
   const quiet = crew.filter((p) => markOf(p.a) === 'quiet').length;
   const done = crew.filter((p) => groupOf(p.a) === 'done').length;
 
-  R.root.setAttribute('aria-label', t('terrarium.title'));
-  R.title.textContent = t('terrarium.title');
+  R.root.setAttribute('aria-label', t('pods.title'));
+  R.title.textContent = t('pods.title');
   R.sum.textContent = crew.length ? [busy ? tn('roster.summaryRunning', busy) : t('roster.summaryNoneRunning'), quiet ? tn('roster.summaryQuiet', quiet) : '', t('roster.summaryDone', { done: num(done), total: num(crew.length) })].filter(Boolean).join(' ') : t('empty.noSubagentsTitle') + '.';
-  R.tanks.hidden = tanks < 2;
-  R.tank.textContent = t('terrarium.tank', { n: num(tank + 1), total: num(tanks) });
-  R.prev.disabled = tank === 0; R.next.disabled = tank === tanks - 1;
-  for (const [b, k] of [[R.prev, 'tankBefore'], [R.next, 'tankNext']]) { b.title = t('terrarium.' + k); b.setAttribute('aria-label', b.title); }
+  R.levels.hidden = levels < 2;
+  R.level.textContent = t('pods.level', { n: num(level + 1), total: num(levels) });
+  R.prev.disabled = level === 0; R.next.disabled = level === levels - 1;
+  for (const [b, k] of [[R.prev, 'levelBefore'], [R.next, 'levelNext']]) { b.title = t('pods.' + k); b.setAttribute('aria-label', b.title); }
 
-  const here = staff.slice(tank * SEATS.length, (tank + 1) * SEATS.length).map((p, i) => ({ i, p }));
-  reconcile(R.seats, here, { key: (d) => d.p.a.id, sig: ({ i, p }) => [i, p.job, markOf(p.a), ring(p)].join(), render: ({ i, p }) => {
-    const g = seat(p, i);
-    g.addEventListener('click', () => act.go(p.a.id)); // the sign is the button for keyboards
-    return g;
-  } });
-  reconcile(R.signs, here, { key: (d) => d.p.a.id, sig: ({ i, p }) => [i, markOf(p.a), ring(p), p.name, p.job].join(), render: ({ i, p }) => {
-    const [x, y] = SEATS[i];
-    return h('button', { class: y > 400 ? 'sign sign--stake' : 'sign', type: 'button', title: task(p), 'aria-pressed': ring(p), data: { fk: 'sign', agent: p.a.id }, vars: { '--x': (x / VW * 100).toFixed(2) + '%', '--y': ((y + 18) / VH * 100).toFixed(2) + '%', '--tilt': [-1.6, 1.1, -0.6, 1.8, -1.2][i % 5] + 'deg' }, on: { click: () => act.go(p.a.id) } },
-      h('span', { class: 'sign__st' }, st(markOf(p.a))), h('span', null, h('b', null, p.name), h('small', null, jobWord(p)), h('span', { class: 'sr' }, wordOf(p.a))));
-  } });
+  const here = crew.slice(level * SEATS.length, (level + 1) * SEATS.length);
+  const lead = staff.find((p) => p.a.kind === 'main') || null;
+  shown = { lead, here };
+  const signs = [...(lead ? [{ p: lead, x: CORE[0], y: CORE[1] + 148 }] : []), ...here.map((p, i) => ({ p, x: SEATS[i][0], y: SEATS[i][1] + 112 }))];
+  reconcile(R.signs, signs, { key: (d) => d.p.a.id, sig: ({ p, x, y }) => [x, y, markOf(p.a), ring(p), p.name, p.job].join(), render: ({ p, x, y }) =>
+    h('button', { class: 'sign', type: 'button', title: task(p), 'aria-pressed': ring(p), data: { fk: 'sign', agent: p.a.id }, vars: { '--x': (x / VW * 100).toFixed(2) + '%', '--y': (y / VH * 100).toFixed(2) + '%' }, on: { click: () => act.go(p.a.id) } },
+      st(markOf(p.a)), h('span', null, h('b', null, p.name), h('small', null, jobWord(p)), h('span', { class: 'sr' }, wordOf(p.a)))) });
+  if (!scene) scene = podScene(R.scene);
+  scene.set({ chosen: lead && ring(lead) ? -2 : here.findIndex(ring), crew: here.map((p) => { const mark = markOf(p.a); return { id: p.a.id, mark, line: mark === 'running' ? nowLine(p.a, cwd()) : '' }; }) });
+  play();
 
-  // on a phone the tank is wider than the screen: bring the chosen place, or the middle, into view
-  if (moved) R.stage.scrollLeft = (chosen >= 0 ? SEATS[chosen % SEATS.length][0] / VW : 0.5) * R.stage.scrollWidth - R.stage.clientWidth / 2;
+  // on a phone the hall is wider than the screen: bring the chosen one, or the middle, into view
+  if (moved) R.stage.scrollLeft = (place >= 0 ? SEATS[place % SEATS.length][0] / VW : 0.5) * R.stage.scrollWidth - R.stage.clientWidth / 2;
 
-  R.staffTitle.textContent = t('terrarium.staff');
+  R.staffTitle.textContent = t('pods.staff');
   reconcile(R.staff, staff.slice(0, STAFF_MAX), { key: (p) => p.a.id, sig: (p) => [p.name, p.job, task(p), markOf(p.a), wordOf(p.a), ring(p)].join(), render: (p) => h('li', null,
     h('button', { class: 'staff__btn', type: 'button', 'aria-current': ring(p) ? 'true' : null, data: { fk: 'staff' }, on: { click: () => act.go(p.a.id) } },
-      face(p.look), h('span', { class: 'staff__who' }, h('b', null, p.name), ' ', h('span', null, jobWord(p))), h('span', { class: 'staff__task' }, task(p)), h('span', { class: 'staff__state' }, st(markOf(p.a)), wordOf(p.a)))) });
-  drawSide(staff[chosen]);
+      face(p, crew.indexOf(p)), h('span', { class: 'staff__who' }, h('b', null, p.name), ' ', h('span', null, jobWord(p))), h('span', { class: 'staff__task' }, task(p)), h('span', { class: 'staff__state' }, st(markOf(p.a)), wordOf(p.a)))) });
+  drawSide(staff[chosen], crew.indexOf(staff[chosen]));
 }
 
 let sideStamp = '';
-function drawSide(p) {
+function drawSide(p, i) {
   R.logBox.hidden = !p;
-  if (!p) { sideStamp = ''; R.who.replaceChildren(h('p', { class: 'terra__dim' }, t('terrarium.pick'))); return; }
+  if (!p) { sideStamp = ''; R.who.replaceChildren(h('p', { class: 'pods__dim' }, t('pods.pick'))); return; }
   const { a } = p;
   const line = groupOf(a) === 'done' ? '' : nowLine(a, cwd());
   const tokens = a.tokens && a.tokens.context;
@@ -7244,19 +7358,19 @@ function drawSide(p) {
     sideStamp = stamp;
     const fact = (word, value, cls) => h('div', null, h('dt', null, word), h('dd', cls ? { class: cls } : null, value));
     R.who.replaceChildren(
-      h('div', { class: 'who__top' }, face(p.look), h('div', null, h('h2', null, p.name), h('p', null, jobWord(p)), h('p', { class: 'who__state' }, st(markOf(a)), wordOf(a)))),
-      h('h3', null, t('terrarium.assignment')), h('p', null, task(p)),
-      ...(line && line !== wordOf(a) ? [h('p', { class: 'terra__dim' }, line)] : []),
-      h('dl', { class: 'who__facts' }, elapsedMs(a) !== null && a.kind !== 'main' ? fact(t(isActive(a) ? 'facts.durationRunning' : 'facts.duration'), dur(elapsedMs(a)), 'js-terra-clock') : null, fact(t('facts.steps'), tn('facts.usedValue', a.toolCalls || 0)), tokens ? fact(t('facts.tokens'), compact(tokens)) : null));
+      h('div', { class: 'who__top' }, face(p, i), h('div', null, h('h2', null, p.name), h('p', null, jobWord(p)), h('p', { class: 'who__state' }, st(markOf(a)), wordOf(a)))),
+      h('h3', null, t('pods.assignment')), h('p', null, task(p)),
+      ...(line && line !== wordOf(a) ? [h('p', { class: 'pods__dim' }, line)] : []),
+      h('dl', { class: 'who__facts' }, elapsedMs(a) !== null && a.kind !== 'main' ? fact(t(isActive(a) ? 'facts.durationRunning' : 'facts.duration'), dur(elapsedMs(a)), 'js-pods-clock') : null, fact(t('facts.steps'), tn('facts.usedValue', a.toolCalls || 0)), tokens ? fact(t('facts.tokens'), compact(tokens)) : null));
   }
   const o = S.open;
   const ready = o && o.id === a.id && o.state === 'ready';
   if (ready) compose(o);
   const log = ready ? o.items.filter((it) => /^(text|step|report|error)$/.test(it.k)).slice(-LOG_SHOWN).reverse() : [];
-  R.logTitle.textContent = t('terrarium.log');
+  R.logTitle.textContent = t('pods.log');
   R.logNone.hidden = log.length > 0;
-  R.logNone.textContent = t(ready ? 'terrarium.logNone' : o && o.state === 'error' ? 'error.logUnreadableTitle' : 'loading.log');
-  R.steps.textContent = t('terrarium.allSteps');
+  R.logNone.textContent = t(ready ? 'pods.logNone' : o && o.state === 'error' ? 'error.logUnreadableTitle' : 'loading.log');
+  R.steps.textContent = t('pods.allSteps');
   reconcile(R.log, log, { key: (it) => it.key, sig: (it) => [Boolean(it.result), it.open, it === o.report].join(), render: (it) => {
     const bad = it.k === 'error' || (it.result && it.result.ok === false);
     const last = it.k === 'report' || it === o.report;
@@ -7267,13 +7381,13 @@ function drawSide(p) {
   } });
 }
 /** Once a second: clocks, and those who have gone quiet. */
-function tickTerrarium() {
+function tickPods() {
   const a = agentById(S.agentId);
-  const clock = R.who.querySelector('.js-terra-clock');
+  const clock = R.who.querySelector('.js-pods-clock');
   if (a && clock && isActive(a)) clock.textContent = dur(elapsedMs(a));
-  dirty('terrarium');
+  dirty('pods');
 }
-return { __proto__: null, mountTerrarium, jobOf, staffOf, drawTerrarium, tickTerrarium };
+return { __proto__: null, mountPods, jobOf, staffOf, drawPods, tickPods };
 })();
 // web/ui/picker.mjs
 __sc[25] = (() => {
@@ -7392,7 +7506,7 @@ function mountChrome(app, actions) {
   R.title = h('span', { class: 'session__title' });
   R.proj = h('span', { class: 'session__proj' });
   R.session = h('button', { class: 'session', type: 'button', id: 'session-btn', 'aria-haspopup': 'dialog', on: { click: (e) => { e.stopPropagation(); S.popup = S.popup === 'picker' ? null : 'picker'; dirty('popups', 'roster'); } } }, R.title, R.proj, icon('down'));
-  R.modes = h('div', { class: 'modes', role: 'group' }, ['list', 'terrarium'].map((m) => h('button', { class: 'chip', type: 'button', data: { mode: m }, on: { click: () => act.mode(m) } })));
+  R.modes = h('div', { class: 'modes', role: 'group' }, ['list', 'pods'].map((m) => h('button', { class: 'chip', type: 'button', data: { mode: m }, on: { click: () => act.mode(m) } })));
   R.live = h('span', { class: 'live', role: 'status' });
   R.theme = h('button', { class: 'btn btn--quiet btn--icon', type: 'button', id: 'theme', on: { click: () => { const look = theme() === 'dark' ? 'light' : 'dark'; root.dataset.look = look; prefs.set('look', look); dirty('chrome'); } } });
   R.bar = h('header', { class: 'topbar' }, R.brand, R.session, h('span', { class: 'topbar__space' }), R.modes, R.live, R.theme);
@@ -7435,8 +7549,8 @@ function drawChrome() {
   R.session.hidden = !ready;
   R.live.hidden = !ready;
   R.modes.hidden = !ready;
-  R.modes.setAttribute('aria-label', t('terrarium.look'));
-  for (const b of R.modes.children) { b.textContent = t(b.dataset.mode === 'list' ? 'terrarium.list' : 'terrarium.title'); b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)); }
+  R.modes.setAttribute('aria-label', t('pods.look'));
+  for (const b of R.modes.children) { b.textContent = t(b.dataset.mode === 'list' ? 'pods.list' : 'pods.title'); b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)); }
   R.banner.hidden = true;
   if (!ready) return;
   R.title.textContent = sessionTitle(s);
@@ -7578,7 +7692,7 @@ const { mountRoster, drawRoster, tickRoster, moveFocus, focusSelected, rosterScr
 const { mountAgent, drawAgent, tickAgent, focusSearch, clearSearch, toggleFailed } = __sc[22];
 const { drawTimeline, readPlace, tickTimeline, toTop } = __sc[20];
 const { mountFacts, drawFacts, tickFacts } = __sc[21];
-const { mountTerrarium, drawTerrarium, tickTerrarium } = __sc[24];
+const { mountPods, drawPods, tickPods } = __sc[24];
 const { mountPicker, drawPicker } = __sc[25];
 const { mountChrome, drawChrome, drawPopups, drawScreens, tickChrome, closePopup } = __sc[26];
 const { readRoute, writeRoute } = __sc[27];
@@ -7604,7 +7718,7 @@ const el = {};
 /* ------------------------------------------------------------- navigation */
 
 function setView(view) { S.view = view; document.body.dataset.view = view; }
-function setMode(mode) { S.mode = mode; prefs.set('mode', mode === 'terrarium' ? mode : null); dirtyAll(); }
+function setMode(mode) { S.mode = mode; prefs.set('mode', mode === 'pods' ? mode : null); dirtyAll(); }
 
 function go(agentId, opts) {
   const o = opts || {};
@@ -7760,7 +7874,7 @@ function keys(e) {
     if (isPhone() && S.view === 'agent') back(); else if (!isPhone()) focusSelected();
     return;
   }
-  if (S.phase !== 'ready' || S.mode === 'terrarium') return;
+  if (S.phase !== 'ready' || S.mode === 'pods') return;
   const inRoster = el.roster.contains(at);
   if (typing) {
     if (at.id === 'agent-search' && e.key === 'ArrowDown') { e.preventDefault(); moveFocus(1); }
@@ -7787,23 +7901,23 @@ function build() {
   el.agent = h('main', { class: 'agent', id: 'agent' });
   el.facts = h('aside', { class: 'facts', id: 'facts' });
   el.panes = h('div', { class: 'panes' }, el.roster, el.agent, el.facts);
-  el.terrarium = h('div', { class: 'terrarium', role: 'region' });
-  el.app.append(el.panes, el.terrarium, parts.start);
-  mountTerrarium(el.terrarium, { go: read, steps: () => { setMode('list'); setView('agent'); } });
+  el.pods = h('div', { class: 'pods', role: 'region' });
+  el.app.append(el.panes, el.pods, parts.start);
+  mountPods(el.pods, { go: read, steps: () => { setMode('list'); setView('agent'); } });
   mountRoster(el.roster, { go: read, legend: () => { S.popup = S.popup === 'legend' ? null : 'legend'; dirty('popups', 'roster'); }, pick: choose });
   mountAgent(el.agent, { go: read, back });
   mountFacts(el.facts, { go: read, top: toTop, failed: toggleFailed });
   mountPicker(parts.picker, { pick: choose, closed: () => { const b = document.getElementById('session-btn'); if (b) b.focus({ preventScroll: true }); } });
 
-  painter('chrome', () => { drawChrome(); el.roster.setAttribute('aria-label', t('a11y.roster')); el.facts.setAttribute('aria-label', t('a11y.facts')); el.panes.hidden = S.phase !== 'ready' || S.mode === 'terrarium'; el.terrarium.hidden = S.phase !== 'ready' || S.mode !== 'terrarium'; });
+  painter('chrome', () => { drawChrome(); el.roster.setAttribute('aria-label', t('a11y.roster')); el.facts.setAttribute('aria-label', t('a11y.facts')); el.panes.hidden = S.phase !== 'ready' || S.mode === 'pods'; el.pods.hidden = S.phase !== 'ready' || S.mode !== 'pods'; });
   painter('screens', drawScreens);
-  // the columns of the list are not drawn while the terrarium is open: whatever is new there is news for the terrarium
-  const ready = (fn) => () => { if (S.phase !== 'ready') return; if (S.mode === 'terrarium') dirty('terrarium'); else fn(); };
+  // the columns of the list are not drawn while the pods is open: whatever is new there is news for the pods
+  const ready = (fn) => () => { if (S.phase !== 'ready') return; if (S.mode === 'pods') dirty('pods'); else fn(); };
   painter('roster', ready(drawRoster));
   painter('agent', ready(drawAgent));
   painter('timeline', ready(drawTimeline));
   painter('facts', ready(drawFacts));
-  painter('terrarium', () => { if (S.phase === 'ready' && S.mode === 'terrarium') drawTerrarium(); });
+  painter('pods', () => { if (S.phase === 'ready' && S.mode === 'pods') drawPods(); });
   painter('popups', () => { drawPopups(); drawPicker(); });
 
   setView('list');
@@ -7818,7 +7932,7 @@ function build() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) keepPlace(); else dirtyAll(); });
   listenForFolders();
   matchMedia('(max-width: 719px)').addEventListener('change', dirtyAll);
-  setInterval(() => { if (document.hidden) return; tickChrome(); if (S.phase !== 'ready') return; if (S.mode === 'terrarium') tickTerrarium(); else { tickRoster(); tickAgent(); tickTimeline(); tickFacts(); } }, 1000);
+  setInterval(() => { if (document.hidden) return; tickChrome(); if (S.phase !== 'ready') return; if (S.mode === 'pods') tickPods(); else { tickRoster(); tickAgent(); tickTimeline(); tickFacts(); } }, 1000);
 }
 
 async function readCopy() {
@@ -7832,7 +7946,7 @@ async function main(state) {
   if (prefs.get('look') === 'light') document.documentElement.dataset.look = 'light'; // dark unless the person picked light
   setCopy(await readCopy());
   for (const k of (prefs.get('hide') || '').split(' ')) if (k in S.show) S.show[k] = false;
-  if (prefs.get('mode') === 'terrarium') S.mode = 'terrarium';
+  if (prefs.get('mode') === 'pods') S.mode = 'pods';
   S.noteClosed = prefs.get('note') === '1';
   saved = state && state.v === 1 ? state : tab.get('place');
   build();
