@@ -148,7 +148,7 @@ function measure(all) {
   const to = Math.max(from + 60000, live ? now() : Math.max(...all.map((a) => endOf(a) || 0)));
   span = { from, to, live };
 }
-const pct = (ts) => ((ts - span.from) / (span.to - span.from) * 100).toFixed(2) + '%';
+const pct = (ts) => Math.min(100, (ts - span.from) / (span.to - span.from) * 100).toFixed(2) + '%';
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080, 43200].map((m) => m * 60000);
 function drawAxis() {
   R.axis.hidden = !span;
@@ -295,7 +295,7 @@ export function tickRoster() {
   // silence changes a state too, also from "active" to "given up", and no message says so
   if (rows.some((li) => parts.has(li) && !li.classList.contains('is-' + markOf(parts.get(li).a)))) { dirty('roster', 'chrome'); return; }
   if (!rows.some((li) => parts.has(li) && isActive(parts.get(li).a))) return;
-  if (++ticks % 5 === 0 && span && span.live) { span.to = now(); drawAxis(); for (const li of rows) paintRow(li); }
+  if (++ticks % 5 === 0 && span && span.live) { span.to = Math.max(span.from + 60000, now()); drawAxis(); for (const li of rows) paintRow(li); }
   let changed = false;
   for (const li of rows) {
     const p = parts.get(li);

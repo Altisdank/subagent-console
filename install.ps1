@@ -39,7 +39,8 @@
         $mode = $ExecutionContext.SessionState.LanguageMode
         Write-Host ''
         Write-Host ('PowerShell is locked down on this computer (language mode: {0}), so the installer cannot run here.' -f $mode)
-        Write-Host 'Download the zip file from the GitHub page instead (Code > Download ZIP).'
+        Write-Host 'Download the zip file from the GitHub page instead (Code > Download ZIP) and unpack it.'
+        Write-Host 'Then open app\web\standalone.html in Edge or Chrome.'
         Write-Host ''
         return
     }
@@ -61,15 +62,16 @@
     }
     function Rename-Folder([string]$From, [string]$To) {
         # All or nothing, also when a program has the folder open. A virus scanner may hold on to
-        # files that were just written, so keep trying for a few seconds.
+        # files that were just written, and the console stops some 5 seconds after its window was closed:
+        # keep trying for 10 seconds.
         for ($try = 1; ; $try++) {
             try { [System.IO.Directory]::Move($From, $To); return }
-            catch { if ($try -ge 10) { throw }; Start-Sleep -Milliseconds 400 }
+            catch { if ($try -ge 26) { throw }; Start-Sleep -Milliseconds 400 }
         }
     }
-    function Remove-Leftovers([string]$Kinds) {
-        # Folders that an earlier run could not delete, for the same reasons.
-        $pattern = '^' + [regex]::Escape((Split-Path -Leaf $base)) + '\.(' + $Kinds + ')-[0-9a-f]{8}$'
+    function Remove-Leftovers {
+        # The old copy, and folders that an earlier run could not delete or left behind when it was stopped.
+        $pattern = '^' + [regex]::Escape((Split-Path -Leaf $base)) + '\.(old|new)-[0-9a-f]{8}$'
         foreach ($dir in @(Get-ChildItem -LiteralPath (Split-Path -Parent $base) -Directory -Force -ErrorAction SilentlyContinue)) {
             if ($dir.Name -match $pattern) { Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue }
         }
@@ -105,7 +107,7 @@
             try { Rename-Folder $base $old }          # first, so that a folder in use stays whole
             catch { Fail-InUse 'remove' $_; return }
         }
-        Remove-Leftovers 'old|new'
+        Remove-Leftovers
         foreach ($dir in $shortcutDirs) {
             if ($dir) { Remove-Item -LiteralPath (Join-Path $dir ($appTitle + '.lnk')) -Force -ErrorAction SilentlyContinue }
         }
@@ -173,10 +175,10 @@
             if ($hasOld) { Rename-Folder $old $base }
             Fail ('Could not put the new files in ' + $base + '. A virus scanner may be busy with them. Wait a minute and try again.') $problem; return
         }
-        Remove-Leftovers 'old'
     } finally {
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
+    Remove-Leftovers
 
     # ---- shortcuts (Windows only)
     $places = @()
@@ -204,7 +206,7 @@
 
     # ---- start
     if (-not $NoStart -and $isWin) {
-        Write-Host 'Starting ...'
+        Write-Host ('Starting ... If no window shows up, look in the taskbar: a minimized window called "' + $appTitle + '" tells why.')
         Start-Process -FilePath $starter -WorkingDirectory $base -WindowStyle Minimized
     }
 } @args

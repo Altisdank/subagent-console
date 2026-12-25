@@ -1,5 +1,6 @@
 // Where to look for transcripts. Pure path logic with injectable platform/env/home so
 // that Windows and macOS behaviour can be unit-tested on Linux.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +9,7 @@ import path from 'node:path';
  * Candidate `projects` directories, most specific first.
  *   kind 'claude'  : a Claude Code config dir   -> <dir>/projects
  *   kind 'probe'   : a desktop-app data dir     -> searched (bounded) for .../projects folders
- * Nothing here is created or written; non-existing candidates are simply skipped by resolveRoots().
+ * Nothing here is created or written; resolveRoots() skips candidates that do not exist.
  */
 export function candidateRoots({ env = process.env, platform = process.platform, home = os.homedir(), extra = [] } = {}) {
   const P = platform === 'win32' ? path.win32 : path.posix;
@@ -34,6 +35,14 @@ export function candidateRoots({ env = process.env, platform = process.platform,
     add(P.join(env.XDG_CONFIG_HOME || P.join(home, '.config'), 'Claude'), 'probe', '~/.config/Claude');
   }
   return out;
+}
+
+/**
+ * Whose console is it? Tells people on one computer apart, and two settings folders of one person,
+ * without a name or a path in it. The same as Get-UserKey in subagent-console-mini.ps1.
+ */
+export function userKey({ env = process.env, home = os.homedir() } = {}) {
+  return crypto.createHash('sha256').update(`${home}\n${env.CLAUDE_CONFIG_DIR || ''}`).digest('hex').slice(0, 12);
 }
 
 const UUIDISH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i;
@@ -79,11 +88,18 @@ export function probeForProjects(base, { maxDepth = 6, maxDirs = 4000, msix = fa
   return found;
 }
 
-/** Resolve candidates to existing, de-duplicated (by realpath) roots: [{ id, dir, label, why }]. */
+/**
+ * Resolve candidates to existing, de-duplicated (by realpath) roots: [{ id, dir, label, why }].
+ * None there yet: the folder Claude Code makes the first time it runs, so that a console can wait for it.
+ */
 export function resolveRoots(opts = {}) {
   const home = opts.home || os.homedir();
   const seen = new Set();
   const roots = [];
+  const add = (dir, why) => {
+    const label = dir === home || dir.startsWith(home + path.sep) ? '~' + dir.slice(home.length) : dir;
+    roots.push({ id: 'r' + roots.length, dir, label, why });
+  };
   const push = (dir, why) => {
     let real;
     try { real = fs.realpathSync(dir); } catch { return; }
@@ -93,8 +109,7 @@ export function resolveRoots(opts = {}) {
     const key = process.platform === 'win32' ? real.toLowerCase() : real;
     if (seen.has(key)) return;
     seen.add(key);
-    const label = real === home || real.startsWith(home + path.sep) ? '~' + real.slice(home.length) : real;
-    roots.push({ id: 'r' + roots.length, dir: real, label, why });
+    add(real, why);
   };
   for (const c of candidateRoots(opts)) {
     if (c.kind === 'given') {
@@ -105,5 +120,6 @@ export function resolveRoots(opts = {}) {
     } else if (c.kind === 'claude') push(c.dir, c.why);
     else if (opts.probe !== false) for (const p of probeForProjects(c.dir, { msix: c.kind === 'probe-msix' })) push(p, c.why);
   }
+  if (!roots.length) { const [first] = candidateRoots(opts); add(first.dir, first.why); }
   return roots;
 }

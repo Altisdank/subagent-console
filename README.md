@@ -1,10 +1,13 @@
 # Subagent Console for Claude
 
-Claude Code can hand parts of a job to helpers, called subagents. **See every subagent Claude Code starts, open any one of them, and read all of what it did: its task, every step, its thinking where Claude Code saved it, and its final report.** Live while they work, and afterwards.
+**See what every Claude Code subagent is doing, step by step.** Subagents are helpers that Claude Code starts for parts of a job. Open any one of them and read its task, every step and its final report, live or afterwards. Free, open source and read-only. Nothing is uploaded.
 
 **[Website with a live demo and a short film](https://altisdank.github.io/subagent-console/)** · [Start on Windows](#start-it-on-windows-in-one-minute) · [Mac and Linux](#macos-and-linux) · [Inside Claude Code](#inside-claude-code) · [Questions](https://github.com/Altisdank/subagent-console/issues)
 
-[![Five subagents start in Claude Code and show up in Subagent Console beside it](docs/images/film.gif)](https://altisdank.github.io/subagent-console/#film)
+<a href="https://altisdank.github.io/subagent-console/#film"><picture>
+  <source media="(min-width: 768px)" srcset="docs/images/film.gif">
+  <img src="docs/images/film-phone.gif" alt="Five subagents start in Claude Code and show up in Subagent Console">
+</picture></a>
 
 ## Start it on Windows in one minute
 
@@ -17,7 +20,15 @@ Claude Code can hand parts of a job to helpers, called subagents. **See every su
 
 3. **Use Claude Code as usual.** The console opens in a window of its own, beside Claude. As soon as Claude starts a subagent, it shows up there.
 
-Nothing to sign in to, and no administrator rights, Git or Node.js needed. On macOS or Linux, or to have it inside Claude Code: see [Get started](#get-started).
+Nothing to sign in to, and no administrator rights, Git or Node.js needed.
+
+**On macOS or Linux,** with Git and [Node.js](https://nodejs.org) 18.3 or newer, run this in a terminal instead:
+
+```
+npx github:Altisdank/subagent-console
+```
+
+You can also have it [inside Claude Code](#inside-claude-code).
 
 It shows the Claude Code sessions that run on this computer, not cloud sessions. More about that under [Where does it work?](#where-does-it-work)
 
@@ -27,7 +38,10 @@ It shows the Claude Code sessions that run on this computer, not cloud sessions.
 
 ## What you see
 
-![Subagent Console: all twelve subagents of a conversation to the left, the steps of one of them in the middle, and facts about it to the right](docs/images/overview.png)
+<picture>
+  <source media="(min-width: 768px)" srcset="docs/images/overview.png">
+  <img src="docs/images/site-phone.png" alt="Subagent Console: the subagents of a conversation in one list, with who is working, done, quiet or failed">
+</picture>
 
 - **All subagents of a conversation in one list:** who is working, who is done, who failed and who has gone quiet. Subagents started by other subagents, and those in workflows, are there too.
 - **One subagent from start to finish:** the task it was given, what it wrote, every command and file change with the result, and the report it handed back.
@@ -50,7 +64,7 @@ It shows the Claude Code sessions that run on this computer, not cloud sessions.
 After that:
 
 - **Start it again:** use the shortcut.
-- **Stop it:** close the window. The rest stops by itself. If you started it with `-Tab` or `-Lan`, close the PowerShell window you started it from instead.
+- **Stop it:** close the window. The rest stops by itself. If it opened as a tab in your browser (you used `-Tab`, or have neither Edge nor Chrome), or if you used `-Lan`, close the PowerShell window called **Subagent Console for Claude** instead. It may be minimized in the taskbar.
 - **Rather have it in your browser?** The address is normally `http://127.0.0.1:4477`. To open a browser tab from the start, use this line in PowerShell:
   ```powershell
   & "$env:LOCALAPPDATA\subagent-console\Start-Subagent-Console.cmd" -Tab
@@ -64,7 +78,7 @@ After that:
 
 The window is drawn by Microsoft Edge (or Chrome), which Windows already has. You never sign in to anything. Without Node.js the console runs on a small built-in server. With [Node.js](https://nodejs.org) 18.3 or newer it uses the full one, which is faster. It picks the right one by itself.
 
-> Every change is tested automatically on Windows: installing, starting with and without Node.js, updating and removing, in Windows PowerShell 5.1 and PowerShell 7. It has **not been tried on many people's own computers yet**. If something goes wrong, please [open an issue](https://github.com/Altisdank/subagent-console/issues).
+> Every change is tested automatically on Windows: installing, starting with and without Node.js, updating and removing, in Windows PowerShell 5.1 and PowerShell 7. Those tests do not open the window itself, and it has **not been tried on many people's own computers yet**. If something goes wrong, please [open an issue](https://github.com/Altisdank/subagent-console/issues). Never attach real logs: they can hold private things.
 
 ### macOS and Linux
 
@@ -117,8 +131,8 @@ There are three ways to look, and they show the same subagents and steps:
 
 | Where you use Claude Code | Pane | Page in its own window | Saved page |
 | --- | --- | --- | --- |
-| **PowerShell on Windows** | 🟡 | ✅ with or without Node.js | ✅ needs Node.js |
-| **Terminal on Linux or macOS** | ✅ Linux, 🟡 macOS | ✅ | ✅ |
+| **PowerShell on Windows** | 🟡 | ✅ the page, with or without Node.js, 🟡 its own window | ✅ needs Node.js |
+| **Terminal on Linux or macOS** | ✅ Linux, 🟡 macOS | ✅ the page, 🟡 its own window on macOS | ✅ |
 | **Claude desktop app**, session on your computer | 🟡 not in WSL or SSH sessions | 🟡 reads the same logs | 🟡 |
 | **Claude desktop app**, cloud session | 🟡 it loads there, but the app may not show panes in every session | ❌ the logs are in the cloud, not on your computer | 🟡 Claude hands it to you in the chat |
 | **claude.ai/code in a browser**, cloud session | ❓ | ❌ same reason | 🟡 |
@@ -159,6 +173,7 @@ It tells you what it will change, asks first, and keeps a copy of the old file. 
 ## Privacy
 
 - Only programs on your own computer can reach the page, unless you start it with `--lan`. There is no account, no tracking and no request to any other site.
+- **On a computer you share,** other people get a console of their own. But while yours runs, someone who is signed in at the same time can open its address too. To ask for an access code, start it with `npx github:Altisdank/subagent-console --token`.
 - It never changes a log. The only Claude Code file it can change is `settings.json`, when you run `-EnableThinking` and say yes.
 - **Look through a saved page before you share it.** Text that looks like passwords and keys is masked, but that can miss some, and everything else the subagents read and wrote is in the file.
 
@@ -178,8 +193,9 @@ It tells you what it will change, asks first, and keeps a copy of the old file. 
 
 | Problem | Try this |
 | --- | --- |
+| The install line fails and mentions `SSL/TLS` or a closed connection | This happens on an older Windows 10. Paste `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'` and press `Enter`, then paste the install line again in the same window. |
 | Nothing opens | On Windows, look in the taskbar for a minimized window called **Subagent Console for Claude**. It says what went wrong, or shows the address to open in your browser. On macOS and Linux, look in the terminal. |
-| It finds no Claude Code logs | Use Claude Code once on this computer. If the logs are elsewhere, point to the folder with `--root <folder>` (`-ClaudeDir <folder>` on Windows). |
+| It finds no Claude Code logs, or stays empty | Use Claude Code once on this computer. If the logs are elsewhere, point to the folder with `--root <folder>` (`-ClaudeDir <folder>` on Windows). |
 | The page says it lost contact | The console was stopped. Start it again with the shortcut. |
 | Updating says a folder could not be replaced | Close the Subagent Console window first, then paste the line again. |
 | Installing the plugin fails and mentions `git` | Install [Git](https://git-scm.com/downloads), open a new terminal and try again. |

@@ -687,13 +687,17 @@ export class Index extends EventEmitter {
     this.counters.ticks++;
     const t = this.t;
     if (this.tickN % t.rescanEvery === 0) this.rescan();
+    if (!this.sessions.size) { // nothing there yet: look every time, and watch the folder once Claude Code has made it
+      this.rescan();
+      if (this.sessions.size && !this.watchers.length) this._watch();
+    }
     if (this.tickN % t.registryEvery === 0) this.readRegistry();
     const warmTurn = this.tickN % t.warmEvery === 0;
     const hotSessions = new Set();
     for (const a of this.agents.values()) {
       if (a.virtualOf) continue; // rows of a legacy inline agent arrive through its main transcript
       const h = this.heat(a, now);
-      if (h === 2 || (h === 1 && warmTurn) || this.dirty.has(a.path)) {
+      if (h === 2 || (h === 1 && warmTurn) || this.tickN % t.rescanEvery === 0 || this.dirty.has(a.path)) { // a file that rested for hours can grow again
         this.check(a, now);
         if (h === 2) hotSessions.add(a.sessionId);
       }

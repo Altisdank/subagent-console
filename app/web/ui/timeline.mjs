@@ -43,7 +43,7 @@ function onScroll() {
   if (!o || o.state !== 'ready' || Math.abs(scroller().scrollTop - ownTop) < 2) return;
   ownTop = -1;
   const active = isActive(agentById(o.id));
-  if (!active || o.until) return;
+  if (o.until || (!active && !o.follow)) return;
   const end = atEnd();
   if (end !== o.follow) { o.follow = end; if (end) o.fresh = 0; dirty('agent'); }
 }
@@ -221,7 +221,6 @@ export function drawTimeline() {
     if (a.status !== 'completed' || o.report) {
       o.ended = true;
       if (o.follow && o.report) { goTo(o.report); } else if (o.report) o.finished = true;
-      o.follow = false;
       dirty('agent', 'facts');
     }
   } else if (active) o.ended = false;

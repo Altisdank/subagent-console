@@ -183,6 +183,18 @@ test('deletion -> removed, and the session disappears when its last file goes', 
   assert.equal(t.index.agents.has(SID + '.a1'), false);
 });
 
+test('without folder watching: a file that rested for hours is noticed when it grows again', () => {
+  const t = setup({ tuning: { rescanEvery: 2 } });
+  const old = new Date(Date.now() - 2 * 3600_000);
+  fs.appendFileSync(t.file, textRow('x') + '\n');
+  fs.utimesSync(t.file, old, old);
+  t.index.check(t.a);
+  t.a.subs = 0; // nobody has it open
+  fs.appendFileSync(t.file, textRow('y') + '\n');
+  for (let i = 0; i < 2; i++) t.index.tick();
+  assert.ok(Date.now() - t.a.mtimeMs < 60_000);
+});
+
 test('a new agent file is discovered by the directory pass of the poller', () => {
   const t = setup();
   fs.appendFileSync(t.file, textRow('x') + '\n');

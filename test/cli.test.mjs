@@ -10,7 +10,7 @@ import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { browserCommand, canOpenBrowser, findAppBrowser, savedPlace, windowArgs, windowDir } from '../app/server/open-browser.mjs';
-import { candidateRoots, resolveRoots, looksLikeProjectsDir } from '../app/server/roots.mjs';
+import { candidateRoots, resolveRoots, looksLikeProjectsDir, userKey } from '../app/server/roots.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BIN = path.join(HERE, '..', 'app', 'cli.mjs');
@@ -55,9 +55,48 @@ test('argument errors exit with code 2 and print usage; --help and --version exi
   }
   assert.equal(spawnSync(process.execPath, [BIN, '--help'], { env, encoding: 'utf8' }).status, 0);
   assert.match(spawnSync(process.execPath, [BIN, '--version'], { env, encoding: 'utf8' }).stdout, /^\d+\.\d+\.\d+\n$/);
-  const none = spawnSync(process.execPath, [BIN, '--no-open'], { env, encoding: 'utf8' });
-  assert.equal(none.status, 1, 'no transcripts anywhere -> exit 1 with a message, not a stack trace');
+  const none = run(['--export', path.join(os.tmpdir(), 'never-written.html')]);
+  assert.equal(none.status, 1, 'nothing to save -> exit 1 with a message, not a stack trace');
   assert.match(none.stderr, /--root/);
+});
+
+test('no logs on this computer yet: it opens empty, and fills when Claude Code makes its folder', async () => {
+  const base = fixtureRoot();
+  const home = { HOME: path.join(base, 'home'), USERPROFILE: path.join(base, 'home') };
+  const s = start(['--port', '47485', '--no-open'], home);
+  try {
+    const { port } = await s.ready;
+    assert.equal((await getJson(port, '/api/health')).json.counts.sessions, 0);
+    assert.match(run(['--port', String(port), '--no-open'], home).stdout, /already running/, 'also before there is a folder');
+    fs.mkdirSync(path.join(home.HOME, '.claude'), { recursive: true });
+    fs.renameSync(path.join(base, 'projects'), path.join(home.HOME, '.claude', 'projects'));
+    const until = Date.now() + 5000;
+    while ((await getJson(port, '/api/health')).json.counts.agents < 2 && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
+    const h = (await getJson(port, '/api/health')).json;
+    assert.deepEqual([h.counts.agents, h.watch.mode], [2, 'watch+poll']);
+    assert.match(run(['--port', String(port), '--no-open'], home).stdout, /already running/, 'and after');
+  } finally { s.child.kill('SIGTERM'); await s.exited; }
+});
+
+test('another person on the same computer gets a console of their own, and only one', async () => {
+  const people = [0, 1].map(() => {
+    const home = fixtureRoot();
+    fs.mkdirSync(path.join(home, '.claude'));
+    fs.renameSync(path.join(home, 'projects'), path.join(home, '.claude', 'projects'));
+    return { HOME: home, USERPROFILE: home };
+  });
+  const started = [];
+  try {
+    for (const who of people) {
+      const s = start(['--port', '47540', '--no-open'], who);
+      started.push(s);
+      const { port } = await s.ready;
+      assert.equal(port, 47540 + started.length - 1);
+      const again = run(['--port', '47540', '--no-open'], who).stdout;
+      assert.ok(again.includes('already running') && again.includes(':' + port), again);
+      assert.ok(!JSON.stringify((await getJson(port, '/api/health')).json).includes(path.basename(who.HOME)), 'no name or path in the answer');
+    }
+  } finally { for (const s of started) { s.child.kill('SIGTERM'); await s.exited; } }
 });
 
 test('port taken by something else -> next free port; SIGINT ends cleanly even with an open stream', async () => {
@@ -105,13 +144,16 @@ test('second start on the same port finds the first one and exits 0 without star
   } finally { first.child.kill('SIGTERM'); await first.exited; }
 });
 
-test('something else, or another API version, answers on the port: start our own beside it', async () => {
+test('something else, another version or another person answers on the port: start our own beside it', async () => {
   const base = fixtureRoot();
-  for (const health of [{ app: 'other', apiVersion: 1, mode: 'full' }, { app: 'subagent-console', apiVersion: 99, mode: 'full', auth: 'none', redact: true, roots: [{ label: path.join(fs.realpathSync(base), 'projects') }] }, { app: 'subagent-console', apiVersion: 1, mode: 'mini' }, null]) {
+  const { version } = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'app', '.claude-plugin', 'plugin.json'), 'utf8'));
+  const same = { app: 'subagent-console', version, mode: 'full', auth: 'none', redact: true, user: userKey({ home: env.HOME, env }), roots: [{ label: path.join(fs.realpathSync(base), 'projects') }] };
+  const cases = [[same, true], [{ ...same, app: 'other' }], [{ ...same, version: '0.0.1' }], [{ ...same, user: 'somebody' }], [{ ...same, user: undefined }], [{ ...same, mode: 'mini' }], [null]];
+  for (const [health, reused] of cases) {
     const fake = http.createServer((req, res) => { if (health) res.end(JSON.stringify(health)); }); // null: never answers
     await new Promise((r) => fake.listen(47494, '127.0.0.1', r));
     const s = start(['--port', '47494', '--no-open', '--root', base]);
-    try { assert.notEqual((await s.ready).port, 47494); } finally { s.child.kill('SIGTERM'); await s.exited; fake.closeAllConnections(); await new Promise((r) => fake.close(r)); }
+    try { await s.ready.catch(() => { /* it stepped back */ }); assert.equal(s.out().includes('already running'), Boolean(reused), JSON.stringify(health)); } finally { s.child.kill('SIGTERM'); await s.exited; fake.closeAllConnections(); await new Promise((r) => fake.close(r)); }
   }
 });
 
@@ -179,14 +221,18 @@ test('the window opens where it was closed, unless that screen is gone (pure fun
   for (const bad of ['', '{', '{}', at(0, 0, 10, 10), at('a', 0, 900, 900)]) assert.equal(savedPlace(bad), '');
 });
 
-test('closing the window stops the console', { skip: process.platform === 'win32' && 'needs a script that runs as a program; test/windows covers it' }, async () => {
+test('closing the window stops the console, unless it is started again just then', { skip: process.platform === 'win32' && 'needs a script that runs as a program' }, async () => {
   const base = fixtureRoot();
   const fake = path.join(base, 'browser.mjs'); // opens the page's event stream as a page would, then "is closed"
   fs.writeFileSync(fake, `#!${process.execPath}\nimport http from 'node:http';\nconst url = process.argv.find((a) => a.startsWith('--app=')).slice(6);\nhttp.get(new URL('/api/stream', url), { agent: false }, () => setTimeout(() => process.exit(0), 1200));\n`);
   fs.chmodSync(fake, 0o755);
   const s = start(['--port', '47520', '--root', base], { SUBAGENT_CONSOLE_NO_OPEN: '', CI: '', CLAUDE_CODE_REMOTE: '', DISPLAY: ':0', SUBAGENT_CONSOLE_BROWSER: fake, XDG_STATE_HOME: path.join(base, 'state'), HOME: base });
   try {
-    await s.ready;
+    const { port } = await s.ready;
+    await new Promise((r) => setTimeout(r, 5000)); // closed for almost four seconds now
+    await getJson(port, '/api/health'); // what a second start asks before it opens a window of its own
+    await new Promise((r) => setTimeout(r, 3500));
+    await getJson(port, '/api/health'); // still there for that window
     const ex = await Promise.race([s.exited, new Promise((r) => setTimeout(r, 15_000, null))]);
     assert.ok(ex, 'it stopped by itself');
     assert.equal(ex.code, 0);

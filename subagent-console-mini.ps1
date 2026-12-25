@@ -33,7 +33,7 @@
 #>
 [CmdletBinding()]
 param(
-    # TCP port. 0 = use the default port and move up if it is busy.
+    # TCP port. 0 = the default port; if it is busy the next free one is used.
     [int]$Port = 0,
     # Do not open it, only show the address.
     [switch]$NoOpen,
@@ -88,6 +88,14 @@ function Get-HomeDir {
     # Claude Code uses %USERPROFILE%. $HOME can be another (network) drive on company computers.
     if ((Test-IsWindows) -and $env:USERPROFILE) { return $env:USERPROFILE }
     return $HOME
+}
+
+function Get-UserKey {
+    # Whose console is it? The same as userKey() in app/server/roots.mjs.
+    # (This class works also where Windows only allows FIPS-approved cryptography.)
+    $sha = New-Object System.Security.Cryptography.SHA256CryptoServiceProvider
+    $hash = $sha.ComputeHash($script:Utf8.GetBytes((Get-HomeDir) + "`n" + $env:CLAUDE_CONFIG_DIR))
+    return [System.BitConverter]::ToString($hash).Replace('-', '').Substring(0, 12).ToLowerInvariant()
 }
 
 function ConvertTo-JsonText([string]$Value) {
@@ -272,7 +280,7 @@ function Get-Root([hashtable]$Query) {
 function Get-HealthJson {
     $items = @()
     foreach ($r in $script:Roots) { $items += '{"id":' + $r.Id + ',"kind":"' + $r.Kind + '","label":' + (ConvertTo-JsonText $r.Label) + '}' }
-    return '{"app":"' + $script:AppName + '","mode":"mini","version":' + (ConvertTo-JsonText $script:Version) + ',"apiVersion":1' +
+    return '{"app":"' + $script:AppName + '","mode":"mini","version":' + (ConvertTo-JsonText $script:Version) + ',"apiVersion":1,"user":"' + (Get-UserKey) + '"' +
     ',"readOnly":true,"api":"raw","powershell":"' + $PSVersionTable.PSVersion.ToString() + '","roots":[' + ($items -join ',') + ']}'
 }
 
@@ -724,8 +732,8 @@ function Open-Console([string]$Url) {
 }
 
 function Test-OurServer([int]$TestPort) {
-    # Is the program on this port a Subagent Console (Node.js or mini)? Asks /api/health
-    # over a plain socket, so no proxy settings are involved.
+    # Is the program on this port a Subagent Console (Node.js or mini) of this version that reads this
+    # person's logs? Asks /api/health over a plain socket, so no proxy settings are involved.
     $client = New-Object System.Net.Sockets.TcpClient
     try {
         $task = $client.ConnectAsync('127.0.0.1', $TestPort)
@@ -742,7 +750,10 @@ function Test-OurServer([int]$TestPort) {
             if ($n -le 0) { break }
             $text += [System.Text.Encoding]::ASCII.GetString($buffer, 0, $n)
         }
-        return ($text -match ('"app"\s*:\s*"' + $script:AppName + '"'))
+        foreach ($part in @(('"app":"' + $script:AppName + '"'), ('"version":"' + $script:Version + '"'), ('"user":"' + (Get-UserKey) + '"'))) {
+            if (-not $text.Contains($part)) { return $false }
+        }
+        return $true
     } catch {
         return $false
     } finally {
@@ -768,9 +779,8 @@ try {
     $script:Version = [string]$manifest.version
 } catch { }
 
-$explicitPort = ($Port -gt 0)
 $candidate = $script:DefaultPort
-if ($explicitPort) { $candidate = $Port }
+if ($Port -gt 0) { $candidate = $Port }
 $server = $null
 $tries = 0
 while (-not $server) {
@@ -786,9 +796,9 @@ while (-not $server) {
             if (-not $NoOpen) { [void](Open-Console $running) }
             exit 0
         }
-        # Something else: try the next port.
+        # Something else, another version or another person's: try the next port.
         $tries++
-        if ($explicitPort -or $tries -ge $script:PortTries) {
+        if ($tries -ge $script:PortTries) {
             Write-Host ('Port ' + $candidate + ' is in use by another program. Try another one, for example: -Port ' + ($candidate + 1)) -ForegroundColor Red
             Write-Host ('  ' + $_.Exception.Message) -ForegroundColor DarkGray
             exit 1

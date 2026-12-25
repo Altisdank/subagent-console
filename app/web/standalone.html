@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TEDZULGT2LYRxl4k7RmyBvVWXxC72I3Zjm1yXkiCiY0='; style-src 'sha256-hU2DxkPSXv9Jb6ZpVT7e1h5lLHfpEPXSs7yeLcjZp1o='; img-src data: blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zMt2tjTfVSRFFxP1KXrK2kYohjFiw/L6EVaCwbSCPMM='; style-src 'sha256-TLLcmOvfR7EjxA95kradhu0H0sZ6X3KygdvAMBASE9o='; img-src data: blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <title>Subagent Console for Claude</title>
 <meta name="claude:search" content="Shows what Claude Code subagents did: tasks, thinking, tools, results and final reports. Drop the .claude folder on the page. Everything is read in the browser and nothing leaves the computer.">
@@ -449,6 +449,9 @@ noscript { display: block; padding: var(--sp-6); }
 .blk__node::before { content: ""; position: absolute; inset: 0 3px; background: var(--bg); border-radius: 50%; }
 .blk__node .icon, .blk__node .st { position: relative; }
 .blk__body { min-width: 0; padding-left: var(--sp-3); }
+
+/* text in Hebrew or Arabic begins at the right */
+.row__name, .row__now, #agent-title, .prose p, .prose li, .tool__what { unicode-bidi: plaintext; }
 
 /* prose: what the agent wrote */
 .prose { font-size: var(--fs-read); line-height: var(--lh-read); max-width: var(--measure); overflow-wrap: anywhere; }
@@ -3957,6 +3960,7 @@ const painters = {};
 const ORDER = ['chrome', 'screens', 'roster', 'agent', 'timeline', 'facts', 'popups'];
 let dirtySet = new Set();
 let queued = false;
+let heldUntil = 0;
 
 function painter(name, fn) { painters[name] = fn; }
 /** Mark parts of the page for redrawing; many calls in one frame become one redraw. */
@@ -3964,10 +3968,11 @@ function dirty(...names) {
   for (const n of names) dirtySet.add(n);
   if (queued) return;
   queued = true;
-  const run = () => { if (queued) flush(); };
+  const run = () => { if (queued) { if (Date.now() < heldUntil) setTimeout(run, 40); else flush(); } };
   if (document.hidden) setTimeout(run, 200);
   else { requestAnimationFrame(run); setTimeout(run, 300); }
 }
+function hold(ms) { heldUntil = Date.now() + ms; }
 function flush() {
   queued = false;
   const set = dirtySet;
@@ -3975,7 +3980,7 @@ function flush() {
   for (const n of ORDER) if (set.has(n) && painters[n]) painters[n]();
 }
 function dirtyAll() { dirty(...ORDER); }
-return { __proto__: null, S, newOpen, now, isLive, session, agentById, cwd, isPhone, prefs, tab, painter, dirty, flush, dirtyAll };
+return { __proto__: null, S, newOpen, now, isLive, session, agentById, cwd, isPhone, prefs, tab, painter, dirty, hold, flush, dirtyAll };
 })();
 // web/ui/format.mjs
 __sc[10] = (() => {
@@ -4851,6 +4856,7 @@ function handle(m) {
       if (s && s.agents) s.agents = s.agents.filter((a) => a.id !== m.id);
       if (o && o.id === m.id) { o.state = 'error'; o.error = 'not-found'; dirty('agent', 'timeline', 'facts'); }
       dirty('roster');
+      reloadTreeSoon(); // with its last file the whole conversation is gone
       break;
     }
     case 'append': if (o && o.id === m.id && o.state === 'ready') append(o, m.events || [], m.next); break;
@@ -4879,8 +4885,8 @@ async function learnOutcomes(agents) {
     for (const a of agents) {
       if (S.outcomes.has(a.id) || asked.has(a.id) || a.outcome || (a.bytes || 0) > 3e7) continue;
       if (a.status !== 'completed' && a.status !== 'failed') continue;
-      asked.add(a.id);
       if (!S.source || S.sessionId !== a.sessionId) break;
+      asked.add(a.id);
       try {
         const r = await S.source.events(a.id, { tail: 6 });
         const line = outcomeFrom(r.events || [], a.status);
@@ -5070,7 +5076,7 @@ function measure(all) {
   const to = Math.max(from + 60000, live ? now() : Math.max(...all.map((a) => endOf(a) || 0)));
   span = { from, to, live };
 }
-const pct = (ts) => ((ts - span.from) / (span.to - span.from) * 100).toFixed(2) + '%';
+const pct = (ts) => Math.min(100, (ts - span.from) / (span.to - span.from) * 100).toFixed(2) + '%';
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080, 43200].map((m) => m * 60000);
 function drawAxis() {
   R.axis.hidden = !span;
@@ -5217,7 +5223,7 @@ function tickRoster() {
   // silence changes a state too, also from "active" to "given up", and no message says so
   if (rows.some((li) => parts.has(li) && !li.classList.contains('is-' + markOf(parts.get(li).a)))) { dirty('roster', 'chrome'); return; }
   if (!rows.some((li) => parts.has(li) && isActive(parts.get(li).a))) return;
-  if (++ticks % 5 === 0 && span && span.live) { span.to = now(); drawAxis(); for (const li of rows) paintRow(li); }
+  if (++ticks % 5 === 0 && span && span.live) { span.to = Math.max(span.from + 60000, now()); drawAxis(); for (const li of rows) paintRow(li); }
   let changed = false;
   for (const li of rows) {
     const p = parts.get(li);
@@ -5813,7 +5819,11 @@ function detail(step) {
   const k = kindOf(tool);
   const isEdit = tool === 'Edit' || tool === 'MultiEdit' || tool === 'NotebookEdit';
   if (isEdit) out.push(io(t('block.changedTitle'), null, diffView(step)));
-  else if (tool === 'Write') out.push(io(t('block.savedTitle'), () => String(i.content || ''), output('w:' + step.key, String(i.content || ''), null)));
+  else if (tool === 'Write') {
+    const body = output('w:' + step.key, String(i.content || ''), null);
+    if (/\.(md|txt)$/i.test(i.file_path || '') && body[0]) body[0].classList.add('wrapped'); // a letter reads badly sideways
+    out.push(io(t('block.savedTitle'), () => String(i.content || ''), body));
+  }
   else if (typeof i.command === 'string') out.push(io(t('block.toolCommand'), () => i.command, h('pre', { tabindex: 0, class: 'wrapped' }, clean(i.command))));
   else if (tool === 'Agent' || tool === 'Task') out.push(io(t('block.promptTitle'), () => String(i.prompt || ''), output('w:' + step.key, String(i.prompt || inputText(i)), null).map((x) => { if (x && x.tagName === 'PRE') x.classList.add('wrapped'); return x; })));
   else if (Object.keys(i).length) out.push(io(t('block.toolSent'), () => inputText(i), output('w:' + step.key, inputText(i), null)));
@@ -6084,7 +6094,7 @@ function onScroll() {
   if (!o || o.state !== 'ready' || Math.abs(scroller().scrollTop - ownTop) < 2) return;
   ownTop = -1;
   const active = isActive(agentById(o.id));
-  if (!active || o.until) return;
+  if (o.until || (!active && !o.follow)) return;
   const end = atEnd();
   if (end !== o.follow) { o.follow = end; if (end) o.fresh = 0; dirty('agent'); }
 }
@@ -6262,7 +6272,6 @@ function drawTimeline() {
     if (a.status !== 'completed' || o.report) {
       o.ended = true;
       if (o.follow && o.report) { goTo(o.report); } else if (o.report) o.finished = true;
-      o.follow = false;
       dirty('agent', 'facts');
     }
   } else if (active) o.ended = false;
@@ -6818,7 +6827,7 @@ function row(s) {
   const n = agentCount(s);
   const run = runningCount(s);
   const sel = s.id === S.sessionId;
-  return h('li', null, h('button', { class: 'pick__row' + (sel ? ' is-selected' : ''), type: 'button', 'aria-current': sel ? 'true' : null, on: { click: () => act.pick(s.id) } },
+  return h('li', null, h('button', { class: 'pick__row' + (sel ? ' is-selected' : ''), type: 'button', 'aria-current': sel ? 'true' : null, data: { id: s.id }, on: { click: () => act.pick(s.id) } },
     run ? st('running') : h('span', { class: 'pick__dot' }),
     h('span', { class: 'pick__title' }, sessionTitle(s)),
     h('span', { class: 'pick__when' }, when(s.lastActivityAt, now())),
@@ -6851,7 +6860,14 @@ function drawPicker() {
   const open = S.popup === 'picker';
   if (box.hidden === !open && !open) return;
   if (!open) { box.hidden = true; box.replaceChildren(); listEl = null; return; }
-  if (listEl) { const y = listEl.scrollTop; fill(); listEl.scrollTop = y; return; }
+  if (listEl) {
+    const y = listEl.scrollTop;
+    const id = listEl.contains(document.activeElement) && document.activeElement.dataset.id;
+    fill();
+    listEl.scrollTop = y;
+    if (id) for (const b of listEl.querySelectorAll('[data-id]')) if (b.dataset.id === id) b.focus({ preventScroll: true });
+    return;
+  }
   query = '';
   listEl = h('div', { class: 'pick__list' });
   const input = h('input', { type: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: t('conversation.search'), 'aria-label': t('conversation.search'), on: { input: (e) => { query = e.target.value; fill(); } } });
@@ -7073,7 +7089,7 @@ const { pickSource } = __sc[6];
 const { canReadDrops, folderSourceFromDrop, folderSourceFromInput } = __sc[4];
 const { h } = __sc[7];
 const { setCopy, t } = __sc[8];
-const { S, agentById, dirty, dirtyAll, isPhone, painter, prefs, session, tab } = __sc[9];
+const { S, agentById, dirty, dirtyAll, hold, isPhone, painter, prefs, session, tab } = __sc[9];
 const { codeOf, dropSource, fillSession, firstAgent, loadTree, newestSession, nextSession, onTree, openAgent, subscribeTree } = __sc[15];
 const { mountRoster, drawRoster, tickRoster, moveFocus, focusSelected, rosterScroller, focusAgentSearch, clearAgentSearch } = __sc[16];
 const { mountAgent, drawAgent, tickAgent, focusSearch, clearSearch, toggleFailed } = __sc[22];
@@ -7163,7 +7179,7 @@ function route() {
 function snapshot() {
   const o = S.open;
   const p = o && o.state === 'ready' ? readPlace() : null;
-  return { v: 1, sessionId: S.sessionId, auto: S.sessionId === auto, agentId: S.agentId, view: S.view, place: p ? { key: p.key, top: p.top } : null, follow: Boolean(o && o.follow), opened: o ? [...o.opened].slice(0, 200) : [] };
+  return { v: 1, sessionId: S.sessionId, auto: S.sessionId === auto, agentId: S.agentId, view: S.view, place: p ? { key: p.key, top: p.top } : null, follow: Boolean(o && o.follow && !o.ended), opened: o ? [...o.opened].slice(0, 200) : [] };
 }
 function keepPlace() { if (S.phase === 'ready') tab.set('place', snapshot()); }
 
@@ -7302,6 +7318,9 @@ function build() {
 
   setView('list');
   onTree(() => { if (S.phase === 'ready' || S.phase === 'empty') settle(); });
+  // a redraw between press and release takes the pressed thing away, and the click with it; a second at most
+  addEventListener('pointerdown', () => hold(1000), true);
+  addEventListener('pointerup', () => hold(30), true);
   addEventListener('keydown', keys);
   addEventListener('popstate', route);
   addEventListener('hashchange', route);

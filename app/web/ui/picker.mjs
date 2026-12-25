@@ -21,7 +21,7 @@ function row(s) {
   const n = agentCount(s);
   const run = runningCount(s);
   const sel = s.id === S.sessionId;
-  return h('li', null, h('button', { class: 'pick__row' + (sel ? ' is-selected' : ''), type: 'button', 'aria-current': sel ? 'true' : null, on: { click: () => act.pick(s.id) } },
+  return h('li', null, h('button', { class: 'pick__row' + (sel ? ' is-selected' : ''), type: 'button', 'aria-current': sel ? 'true' : null, data: { id: s.id }, on: { click: () => act.pick(s.id) } },
     run ? st('running') : h('span', { class: 'pick__dot' }),
     h('span', { class: 'pick__title' }, sessionTitle(s)),
     h('span', { class: 'pick__when' }, when(s.lastActivityAt, now())),
@@ -54,7 +54,14 @@ export function drawPicker() {
   const open = S.popup === 'picker';
   if (box.hidden === !open && !open) return;
   if (!open) { box.hidden = true; box.replaceChildren(); listEl = null; return; }
-  if (listEl) { const y = listEl.scrollTop; fill(); listEl.scrollTop = y; return; }
+  if (listEl) {
+    const y = listEl.scrollTop;
+    const id = listEl.contains(document.activeElement) && document.activeElement.dataset.id;
+    fill();
+    listEl.scrollTop = y;
+    if (id) for (const b of listEl.querySelectorAll('[data-id]')) if (b.dataset.id === id) b.focus({ preventScroll: true });
+    return;
+  }
   query = '';
   listEl = h('div', { class: 'pick__list' });
   const input = h('input', { type: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: t('conversation.search'), 'aria-label': t('conversation.search'), on: { input: (e) => { query = e.target.value; fill(); } } });

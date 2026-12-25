@@ -225,7 +225,11 @@ function detail(step) {
   const k = kindOf(tool);
   const isEdit = tool === 'Edit' || tool === 'MultiEdit' || tool === 'NotebookEdit';
   if (isEdit) out.push(io(t('block.changedTitle'), null, diffView(step)));
-  else if (tool === 'Write') out.push(io(t('block.savedTitle'), () => String(i.content || ''), output('w:' + step.key, String(i.content || ''), null)));
+  else if (tool === 'Write') {
+    const body = output('w:' + step.key, String(i.content || ''), null);
+    if (/\.(md|txt)$/i.test(i.file_path || '') && body[0]) body[0].classList.add('wrapped'); // a letter reads badly sideways
+    out.push(io(t('block.savedTitle'), () => String(i.content || ''), body));
+  }
   else if (typeof i.command === 'string') out.push(io(t('block.toolCommand'), () => i.command, h('pre', { tabindex: 0, class: 'wrapped' }, clean(i.command))));
   else if (tool === 'Agent' || tool === 'Task') out.push(io(t('block.promptTitle'), () => String(i.prompt || ''), output('w:' + step.key, String(i.prompt || inputText(i)), null).map((x) => { if (x && x.tagName === 'PRE') x.classList.add('wrapped'); return x; })));
   else if (Object.keys(i).length) out.push(io(t('block.toolSent'), () => inputText(i), output('w:' + step.key, inputText(i), null)));

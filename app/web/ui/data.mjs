@@ -266,6 +266,7 @@ function handle(m) {
       if (s && s.agents) s.agents = s.agents.filter((a) => a.id !== m.id);
       if (o && o.id === m.id) { o.state = 'error'; o.error = 'not-found'; dirty('agent', 'timeline', 'facts'); }
       dirty('roster');
+      reloadTreeSoon(); // with its last file the whole conversation is gone
       break;
     }
     case 'append': if (o && o.id === m.id && o.state === 'ready') append(o, m.events || [], m.next); break;
@@ -294,8 +295,8 @@ export async function learnOutcomes(agents) {
     for (const a of agents) {
       if (S.outcomes.has(a.id) || asked.has(a.id) || a.outcome || (a.bytes || 0) > 3e7) continue;
       if (a.status !== 'completed' && a.status !== 'failed') continue;
-      asked.add(a.id);
       if (!S.source || S.sessionId !== a.sessionId) break;
+      asked.add(a.id);
       try {
         const r = await S.source.events(a.id, { tail: 6 });
         const line = outcomeFrom(r.events || [], a.status);

@@ -7,9 +7,9 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveRoots } from './server/roots.mjs';
+import { resolveRoots, userKey } from './server/roots.mjs';
 import { Index } from './server/index.mjs';
-import { createApp, listenWithFallback, staticTable, APP, API_VERSION, DEFAULT_PORT } from './server/http.mjs';
+import { createApp, listenWithFallback, staticTable, APP, DEFAULT_PORT } from './server/http.mjs';
 import { openBrowser, openWindow, canOpenBrowser } from './server/open-browser.mjs';
 import { TEXT as T } from './server/text.mjs';
 
@@ -45,7 +45,8 @@ for (const h of args['allow-host']) if (!/^[A-Za-z0-9]([A-Za-z0-9.-]{0,250}[A-Za
 for (const r of args.root) if (!fs.statSync(r, { throwIfNoEntry: false })?.isDirectory()) fail(T.noFolder(r));
 
 const roots = resolveRoots({ extra: args.root.map((r) => path.resolve(r)) });
-if (!roots.length) { complain(T.none); process.exit(1); }
+// Nothing to save is an error; otherwise the console opens empty and waits for the first logs.
+if (!fs.existsSync(roots[0].dir)) { complain(T.none); if (args.export !== undefined) process.exit(1); }
 
 if (args.export !== undefined) {
   const { exportSnapshot } = await import('./server/snapshot.mjs'); // only needed here: the server starts without it
@@ -62,10 +63,10 @@ if (args.export !== undefined) {
 }
 
 // Already running on the wanted port? Then just show it (the launcher was double-clicked twice).
-// Another version may speak another API, somebody else's program may sit there, and the running one may
+// It may be an older one, another person's on the same computer or somebody else's program, and it may
 // read other folders or show what this one was asked to hide: start our own then.
 function fits(h) {
-  return h.app === APP && h.apiVersion === API_VERSION && h.mode === 'full' && h.auth === 'none' && (h.redact || !args.redact)
+  return h.version === version && h.user === userKey() && h.mode === 'full' && h.auth === 'none' && (h.redact || !args.redact)
     && Array.isArray(h.roots) && roots.every((r) => h.roots.some((x) => x.label === r.label));
 }
 function probe(p) {
@@ -74,17 +75,21 @@ function probe(p) {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (d) => { body += d; if (body.length > 65536) req.destroy(); });
-      res.on('end', () => { try { resolve(fits(JSON.parse(body))); } catch { resolve(false); } });
+      res.on('end', () => { try { resolve(JSON.parse(body)); } catch { resolve(null); } });
     });
-    req.on('error', () => resolve(false));
-    req.on('close', () => resolve(false));
+    req.on('error', () => resolve(null));
+    req.on('close', () => resolve(null));
     req.on('timeout', () => req.destroy());
   });
 }
 const mayOpen = !args['no-open'] && canOpenBrowser();
 const guarded = args.lan || args.token || args['allow-host'].length > 0;
-if (!guarded && port !== 0 && (await probe(port))) {
-  const url = `http://127.0.0.1:${port}/`;
+// Consoles that do not fit stand side by side, so ours may be on one of the next ports.
+for (let p = port; !guarded && p > 0 && p < 65536; p++) {
+  const h = await probe(p);
+  if (h?.app !== APP) break;
+  if (!fits(h)) continue;
+  const url = `http://127.0.0.1:${p}/`;
   say(`${T.already}\n  ${url}`);
   if (mayOpen && (args.tab || !(await openWindow(url)))) await openBrowser(url);
   process.exit(0);
@@ -122,6 +127,7 @@ function followWindow(child) {
   let closed = false;
   let seen = false; // has the page been here at all?
   let quiet = 0;
+  app.server.on('request', () => { quiet = 0; }); // somebody starts it again just now: wait for that window too
   child.on('exit', (code) => {
     if (code && Date.now() - born < 5000 && !app.streamCount) openBrowser(local); // it did not work: a tab then
     else closed = !guarded; // with an access code others may be using it

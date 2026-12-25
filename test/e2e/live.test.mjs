@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { say, think, tool } from '../fixtures/gen-fixtures.mjs';
+import { answer, handback, say, think, tool } from '../fixtures/gen-fixtures.mjs';
 import { workspace, openPage, openAgent, roster, row, steps, step, openStep, isOpen, agentPane, scroller, place, loose, assertQuiet, until, wait, T, skip } from './harness.mjs';
 
 const w = workspace();
@@ -101,6 +101,19 @@ test('a new subagent turns up in the list without a reload; the open one stays o
   await close();
 });
 
+test('time bars: seconds of work do not fill the track', { skip }, async () => {
+  const fx = w.fixtures(['core'], 'bars');
+  const srv = await w.server(fx);
+  const { page, seen, close } = await openPage(browser, srv.url, { hash: '#list-' + fx.manifest.sessions.empty.id.slice(0, 8) });
+  fx.live.addAgent('empty', { key: 'fresh', desc: 'Just begun', prompt: 'Begin.', steps: [say('Here I am.')] });
+  await row(page, 'Just begun').waitFor({ timeout: 8000 });
+  await wait(6500); // the page moves the end of the time axis every five seconds
+  const part = await page.evaluate(() => { const b = document.querySelector('.row__bar'); return b.getBoundingClientRect().width / b.parentElement.getBoundingClientRect().width; });
+  assert.ok(part < 0.5, `the bar fills ${Math.round(part * 100)} % of a minute`);
+  assertQuiet(assert, seen);
+  await close();
+});
+
 test('silence: quiet for a while is still active; an hour after it stalled it is given up, without a reload', { skip }, async () => {
   const fx = w.fixtures(['core'], 'silence');
   const srv = await w.server(fx);
@@ -117,7 +130,74 @@ test('silence: quiet for a while is still active; an hour after it stalled it is
   await until(async () => { await page.clock.runFor(1100); return (await row(page, a).innerText()).includes(T('status.noResult')); }, 'the agent to be given up');
   assert.equal(await count(), before - 1, 'it is no longer counted as active');
   assert.ok((await agentPane(page).innerText()).includes(T('statusHelp.noResult')), 'the open agent says so too');
-  assert.equal(await agentPane(page).getByRole('button', { name: T('agent.followLive') }).count(), 0, 'nothing left to follow');
+  const follow = agentPane(page).getByRole('button', { name: T('agent.followLive') });
+  assert.equal(await follow.count(), 0, 'nothing left to follow');
+  fx.live.append('stalled', [say('Awake again.')]);
+  await until(async () => { await page.clock.runFor(1100); return (await follow.count()) && (await follow.getAttribute('aria-pressed')) === 'true'; }, 'the view to follow again when it goes on');
+  await close();
+});
+
+test('a press on a row counts, also when the row changes while the button is down', { skip }, async () => {
+  const { fx, page, close } = await watch('report', 'press');
+  const a = fx.manifest.agents.running;
+  await row(page, a).scrollIntoViewIfNeeded();
+  await row(page, a).hover();
+  await page.mouse.down();
+  fx.live.append('running', [answer('ok'), tool('Bash', { command: 'npm test', description: 'Run one more round' })]);
+  await wait(700);
+  await page.mouse.up();
+  await agentPane(page).getByRole('heading', { name: a.description, exact: true }).waitFor();
+  await row(page, a).getByText('one more round').waitFor();
+  await close();
+});
+
+test('a conversation that is deleted while it is open is gone, not "working"', { skip }, async () => {
+  const { fx, page, close } = await watch('report', 'deleted');
+  await wait(3000); // the page has settled
+  const s = fx.manifest.sessions.current;
+  fs.rmSync(path.join(fx.projects, s.slug, s.id), { recursive: true });
+  fs.rmSync(path.join(fx.projects, s.slug, s.id + '.jsonl'));
+  await until(async () => !(await roster(page).innerText()).includes(T('status.running')), 'the list to stop saying that it works');
+  await page.locator('#session-btn').click();
+  await page.locator('#picker .pick__title').first().waitFor();
+  assert.equal(await page.locator('#picker').getByText(s.title).count(), 0, 'it left the menu');
+  await close();
+});
+
+test('the menu keeps the keyboard where it was when it is redrawn', { skip }, async () => {
+  const { fx, page, close } = await watch('running', 'menu');
+  const s = fx.manifest.sessions.empty;
+  await page.locator('#session-btn').click();
+  await page.locator('#picker .pick__row').filter({ hasText: s.title }).focus();
+  fs.appendFileSync(path.join(fx.projects, s.slug, s.id + '.jsonl'), JSON.stringify({ type: 'ai-title', aiTitle: 'A new name', sessionId: s.id }) + '\n');
+  await page.locator('#picker').getByText('A new name').waitFor();
+  assert.match(await page.evaluate(() => document.activeElement.textContent), /^A new name/);
+  await close();
+});
+
+test('every finished row says what came out, also after a quick look at another conversation', { skip }, async () => {
+  const fx = w.fixtures(['core'], 'outcomes');
+  for (let i = 0; i < 14; i++) fx.live.addAgent('empty', { key: 'job' + i, desc: 'Job ' + i, prompt: 'Do it.', endsSecondsAgo: 200 + i, status: 'completed', steps: [handback(`Answer ${i} is that all is well.`)] });
+  const srv = await w.server(fx);
+  const { page, seen, close } = await openPage(browser, srv.url, { hash: '#list-' + fx.manifest.sessions.empty.id.slice(0, 8) });
+  await roster(page).getByText('Answer').first().waitFor();
+  for (const key of ['windows', 'empty']) {
+    await page.locator('#session-btn').click();
+    await page.locator('#picker .pick__row').filter({ hasText: fx.manifest.sessions[key].title }).click();
+    await wait(300);
+  }
+  await until(async () => (await roster(page).getByText(/^Answer \d+ is/).count()) === 14, 'the answer in every row');
+  assertQuiet(assert, seen);
+  await close();
+});
+
+test('a name in Hebrew begins at the right and ends at the left', { skip }, async () => {
+  const name = 'בדוק את הרשימה (stock.csv)!';
+  const { fx, page, close } = await watch('running', 'hebrew');
+  fx.live.addAgent('current', { key: 'hebrew', desc: name, prompt: 'Do it.', steps: [say('Here I am.')] });
+  await row(page, name).waitFor({ timeout: 8000 });
+  const [first, last] = await row(page, name).locator('.row__name').evaluate((el) => { const x = el.firstChild; return [0, x.data.length - 1].map((i) => { const r = new Range(); r.setStart(x, i); r.setEnd(x, i + 1); return r.getBoundingClientRect().left; }); });
+  assert.ok(last < first, 'the sentence ends at the left');
   await close();
 });
 

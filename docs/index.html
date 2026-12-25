@@ -64,7 +64,7 @@
     <picture>
       <source media="(max-width: 559px)" srcset="images/site-phone.png" width="780" height="1280">
       <source media="(max-width: 1099px)" srcset="images/site-tablet.png" width="1800" height="1520">
-      <img class="window" src="images/at-work.png" width="2880" height="1800" alt="Subagent Console. To the left a list of twelve subagents: some at work, some done, one failed. Next to it everything one of them has done so far, with the time of each step. The picture opens the demo.">
+      <img class="window" src="images/at-work.png" width="2880" height="1800" alt="Subagent Console. A list of twelve subagents: some at work, some done, one failed. On a wide screen, next to it: everything one of them has done so far, with the time of each step. The picture opens the demo.">
     </picture>
   </a>
 </section>
@@ -106,7 +106,7 @@
           <li>
             <h4>Paste this line</h4>
             <div class="line"><code id="line-windows">irm <span>https://raw.githubusercontent.com/</span><wbr>Altisdank/<wbr><span>subagent-console/main/install.ps1</span> | iex</code><button class="btn btn--solid" type="button" data-copy="line-windows">Copy</button></div>
-            <p>Press Copy, click in the PowerShell window and press <kbd>Ctrl</kbd> + <kbd>V</kbd>.</p>
+            <p>Copy the line, click in the PowerShell window and press <kbd>Ctrl</kbd> + <kbd>V</kbd>.</p>
           </li>
           <li>
             <h4>Press Enter</h4>
@@ -134,7 +134,7 @@ Starting ...</pre>
           </li>
           <li>
             <h4>Paste this line</h4>
-            <div class="line"><code id="line-mac">npx github:Altisdank/subagent-console</code><button class="btn btn--solid" type="button" data-copy="line-mac">Copy</button></div>
+            <div class="line"><code id="line-mac">npx <span>github:Altisdank/subagent-console</span></code><button class="btn btn--solid" type="button" data-copy="line-mac">Copy</button></div>
           </li>
           <li>
             <h4>Press Enter</h4>
@@ -155,7 +155,7 @@ Starting ...</pre>
         <ol class="steps">
           <li>
             <h4>Type this in a Claude Code session</h4>
-            <div class="line"><code id="line-plugin">/plugin install subagent-console --marketplace Altisdank/subagent-console</code><button class="btn btn--solid" type="button" data-copy="line-plugin">Copy</button></div>
+            <div class="line"><code id="line-plugin">/plugin install <span>subagent-console</span> <span>--marketplace</span> <span>Altisdank/subagent-console</span></code><button class="btn btn--solid" type="button" data-copy="line-plugin">Copy</button></div>
           </li>
           <li>
             <h4>Start a new session</h4>
@@ -260,7 +260,7 @@ Starting ...</pre>
     <h3>Turn the thoughts on</h3>
     <div>
       <p>Normally Claude Code saves only how long a subagent thought, not what. You can ask it to save a short summary from now on. On Windows, after installing, paste this in PowerShell:</p>
-      <div class="line"><code id="line-thoughts">&amp; "$env:LOCALAPPDATA\subagent-console\<wbr><span>Start-Subagent-Console.cmd"</span> <span>-EnableThinking</span></code><button class="btn" type="button" data-copy="line-thoughts">Copy</button></div>
+      <div class="line"><code id="line-thoughts">&amp; <span>"$env:LOCALAPPDATA\</span><wbr><span>subagent-console\</span><wbr><span>Start-Subagent-Console.cmd"</span> <span>-EnableThinking</span></code><button class="btn" type="button" data-copy="line-thoughts">Copy</button></div>
       <p class="quiet">It tells you what it will change, asks first, and keeps a copy of the old file. It applies to new sessions. Old ones cannot be filled in. On macOS and Linux you <a href="https://github.com/Altisdank/subagent-console#seeing-what-they-think">add two settings yourself</a>. The line above adds the first of them.</p>
     </div>
   </div>
@@ -321,7 +321,7 @@ Starting ...</pre>
     <div><dt>Does it work on a Mac?</dt><dd><p>Yes, with Node.js and Git. <a href="#start-mac">Here is how.</a></p></dd></div>
     <div><dt>Can I share what I see?</dt><dd><p>Yes, you can save a conversation as one HTML file. Look through it before you share it: text that looks like passwords and keys is masked, but that can miss some, and everything else the subagents read and wrote is in the file.</p>
       <p>To save the latest one on Windows, paste this line in PowerShell. It needs <a href="https://nodejs.org">Node.js</a>, and it says where the file is. On a Mac or Linux, add <code>--export subagents.html</code> to the line you start with.</p>
-      <div class="line"><code id="line-save">node "$env:LOCALAPPDATA\subagent-console\<wbr><span>app\cli.mjs"</span> <span>--export</span> <span>subagents.html</span></code><button class="btn" type="button" data-copy="line-save">Copy</button></div></dd></div>
+      <div class="line"><code id="line-save">node <span>"$env:LOCALAPPDATA\</span><wbr><span>subagent-console\</span><wbr><span>app\cli.mjs"</span> <span>--export</span> <span>subagents.html</span></code><button class="btn" type="button" data-copy="line-save">Copy</button></div></dd></div>
     <div id="remove"><dt>How do I remove it?</dt><dd><p>On Windows: close the window, then paste this line in PowerShell. It removes the folder and the shortcuts, never your Claude Code logs.</p>
       <div class="line"><code id="line-remove">&amp; ([scriptblock]::Create((irm <span>https://raw.githubusercontent.com/</span><wbr>Altisdank/<wbr><span>subagent-console/main/install.ps1</span>))) <span>-Uninstall</span></code><button class="btn" type="button" data-copy="line-remove">Copy</button></div></dd></div>
   </dl>

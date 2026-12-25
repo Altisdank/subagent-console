@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { userKey } from '../app/server/roots.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP = path.join(REPO, 'app');
@@ -24,6 +25,7 @@ const readJson = (...parts) => JSON.parse(read(...parts));
 const STUB_CLI = `
 import fs from 'node:fs';
 import http from 'node:http';
+import { userKey } from './server/roots.mjs';
 const arg = (name) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : undefined; };
 const args = JSON.stringify(process.argv.slice(2));
 const file = arg('export');
@@ -34,7 +36,7 @@ if (file) {
   if (process.env.STUB_SERVER_FAIL) { console.error('stub server told to fail'); process.exit(7); }
   http.createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ app: 'subagent-console', version: '9.9.9', pid: process.pid, args: process.argv.slice(2), cwd: process.cwd() }));
+    res.end(JSON.stringify({ app: 'subagent-console', version: '9.9.9', user: userKey(), pid: process.pid, args: process.argv.slice(2), cwd: process.cwd() }));
   }).listen(Number(arg('port')), '127.0.0.1');
 }
 `;
@@ -64,10 +66,13 @@ async function sandbox({ app } = {}) {
     fs.mkdirSync(app);
     fs.copyFileSync(path.join(APP, 'launch.mjs'), path.join(app, 'launch.mjs'));
     fs.mkdirSync(path.join(app, 'server'));
-    fs.copyFileSync(path.join(APP, 'server', 'open-browser.mjs'), path.join(app, 'server', 'open-browser.mjs'));
+    for (const file of ['open-browser.mjs', 'roots.mjs']) fs.copyFileSync(path.join(APP, 'server', file), path.join(app, 'server', file));
+    fs.mkdirSync(path.join(app, '.claude-plugin'));
+    fs.writeFileSync(path.join(app, '.claude-plugin', 'plugin.json'), JSON.stringify({ version: '9.9.9' }));
     fs.writeFileSync(path.join(app, 'cli.mjs'), STUB_CLI);
   }
-  const box = { dir, app, port: await freePort(), stateFile: path.join(dir, 'state', 'server.json') };
+  const user = userKey({ home: path.join(dir, 'home'), env: { CLAUDE_CONFIG_DIR: path.join(dir, 'claude') } });
+  const box = { dir, app, user, port: await freePort(), stateFile: path.join(dir, 'state', 'server.json') };
   boxes.push(box);
   return box;
 }
@@ -140,7 +145,6 @@ test('a console from another version or settings folder is replaced, on the same
   const box = await sandbox();
   const manifest = path.join(box.app, '.claude-plugin', 'plugin.json');
   const setVersion = (version) => fs.writeFileSync(manifest, JSON.stringify({ version }));
-  fs.mkdirSync(path.dirname(manifest));
   setVersion('1.0.0');
   let before = run(box, ['open']).fields.pid;
   const replaced = (args, env) => {
@@ -168,7 +172,7 @@ test('stop never ends another program that has got the old process number, whate
   const box = await sandbox();
   const victim = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
   // the PowerShell mini server gives no process number
-  const mini = await foreignServer(box.port, { app: 'subagent-console', mode: 'mini', version: '1.0.0' });
+  const mini = await foreignServer(box.port, { app: 'subagent-console', mode: 'mini', version: '1.0.0', user: box.user });
   try {
     fs.writeFileSync(box.stateFile, JSON.stringify({ app: 'subagent-console', pid: victim.pid, port: box.port }));
     assert.equal(run(box, ['stop']).fields.result, 'running-elsewhere');
@@ -187,7 +191,7 @@ async function foreignServer(port, body) {
 
 test('a console started another way is reused and never stopped', async () => {
   const box = await sandbox();
-  const other = await foreignServer(box.port, { app: 'subagent-console', version: '1.0.0' });
+  const other = await foreignServer(box.port, { app: 'subagent-console', version: '9.9.9', user: box.user });
   try {
     const { fields } = run(box, ['open']);
     assert.equal(fields.result, 'already-running');
@@ -197,11 +201,14 @@ test('a console started another way is reused and never stopped', async () => {
   } finally { await other.end(); }
 });
 
-test('a port held by another program, or by a console that wants a code, is left alone', async () => {
-  for (const body of [{ hello: 'other program' }, { app: 'subagent-console', auth: 'required' }]) {
+test('a port held by another program, or by a console of another version or person or with a code, is left alone', async () => {
+  const same = { app: 'subagent-console', version: '9.9.9' };
+  for (const body of [{ hello: 'other program' }, { ...same, auth: 'required' }, { ...same, user: 'somebody' }, { ...same, version: '9.9.8', user: 'mine' }]) {
     const box = await sandbox();
+    if (body.user === 'mine') body.user = box.user;
     const other = await foreignServer(box.port, body);
     try {
+      if (body.user === 'somebody') for (const verb of ['status', 'stop']) assert.equal(run(box, [verb]).fields.result, 'not-running', 'the address of another person\'s console is not handed out');
       const { fields } = run(box, ['open']);
       assert.equal(fields.result, 'started');
       const port = Number(new URL(fields.url).port);

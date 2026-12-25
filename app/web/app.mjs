@@ -4,7 +4,7 @@ import { pickSource } from './sources/pick.mjs';
 import { canReadDrops, folderSourceFromDrop, folderSourceFromInput } from './sources/folder.mjs';
 import { h } from './ui/dom.mjs';
 import { setCopy, t } from './ui/i18n.mjs';
-import { S, agentById, dirty, dirtyAll, isPhone, painter, prefs, session, tab } from './ui/store.mjs';
+import { S, agentById, dirty, dirtyAll, hold, isPhone, painter, prefs, session, tab } from './ui/store.mjs';
 import { codeOf, dropSource, fillSession, firstAgent, loadTree, newestSession, nextSession, onTree, openAgent, subscribeTree } from './ui/data.mjs';
 import { mountRoster, drawRoster, tickRoster, moveFocus, focusSelected, rosterScroller, focusAgentSearch, clearAgentSearch } from './ui/roster.mjs';
 import { mountAgent, drawAgent, tickAgent, focusSearch, clearSearch, toggleFailed } from './ui/agentview.mjs';
@@ -79,7 +79,7 @@ function route() {
 function snapshot() {
   const o = S.open;
   const p = o && o.state === 'ready' ? readPlace() : null;
-  return { v: 1, sessionId: S.sessionId, auto: S.sessionId === auto, agentId: S.agentId, view: S.view, place: p ? { key: p.key, top: p.top } : null, follow: Boolean(o && o.follow), opened: o ? [...o.opened].slice(0, 200) : [] };
+  return { v: 1, sessionId: S.sessionId, auto: S.sessionId === auto, agentId: S.agentId, view: S.view, place: p ? { key: p.key, top: p.top } : null, follow: Boolean(o && o.follow && !o.ended), opened: o ? [...o.opened].slice(0, 200) : [] };
 }
 function keepPlace() { if (S.phase === 'ready') tab.set('place', snapshot()); }
 
@@ -218,6 +218,9 @@ function build() {
 
   setView('list');
   onTree(() => { if (S.phase === 'ready' || S.phase === 'empty') settle(); });
+  // a redraw between press and release takes the pressed thing away, and the click with it; a second at most
+  addEventListener('pointerdown', () => hold(1000), true);
+  addEventListener('pointerup', () => hold(30), true);
   addEventListener('keydown', keys);
   addEventListener('popstate', route);
   addEventListener('hashchange', route);

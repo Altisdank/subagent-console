@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { LIMITS, LK, classifyHead, normalizeLine, redactText, parseLine, SENSITIVE_ATTACHMENTS } from '../core/normalize.mjs';
+import { userKey } from './roots.mjs';
 import { readRows, rowIndexAt, scanRange } from './scan.mjs';
 
 export const API_VERSION = 1;
@@ -450,7 +451,7 @@ export function createApp(opts) {
       const now = Date.now();
       for (const a of index.agents.values()) if (a.kind !== 'main' && !index.isInternal(a) && index.status(a, now) === 'running') running++;
       sendJson(req, res, 200, {
-        app: APP, version, apiVersion: API_VERSION, mode: 'full', pid: process.pid, uptimeSec: Math.round((Date.now() - started) / 1000), readOnly: true,
+        app: APP, version, apiVersion: API_VERSION, mode: 'full', user: userKey(), pid: process.pid, uptimeSec: Math.round((Date.now() - started) / 1000), readOnly: true,
         lan, auth: token ? 'ok' : 'none', redact: index.redact,
         roots: index.roots.map((r) => ({ id: r.id, label: r.label, why: r.why || null })),
         counts: { projects: index.projects.size, sessions: index.sessions.size, agents: index.agents.size, running },

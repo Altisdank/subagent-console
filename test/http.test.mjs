@@ -316,6 +316,7 @@ test('health says who answers: app, mode, version, folders and counts', async ()
   try {
     const h = (await get(s.port, '/api/health')).json;
     assert.deepEqual([h.app, h.mode, h.version, h.apiVersion, h.readOnly, h.pid], ['subagent-console', 'full', 'test', 1, true, process.pid]);
+    assert.match(h.user, /^[0-9a-f]{12}$/, 'tells two people on one computer apart, without a name or a path');
     assert.deepEqual(h.roots, [{ id: 'r0', label: 'fixture', why: null }]);
     assert.deepEqual([h.counts.projects, h.counts.sessions, h.counts.agents], [1, 2, 3]);
   } finally { await s.close(); }

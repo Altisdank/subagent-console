@@ -248,6 +248,9 @@ noscript { display: block; padding: var(--sp-6); }
 .blk__node .icon, .blk__node .st { position: relative; }
 .blk__body { min-width: 0; padding-left: var(--sp-3); }
 
+/* text in Hebrew or Arabic begins at the right */
+.row__name, .row__now, #agent-title, .prose p, .prose li, .tool__what { unicode-bidi: plaintext; }
+
 /* prose: what the agent wrote */
 .prose { font-size: var(--fs-read); line-height: var(--lh-read); max-width: var(--measure); overflow-wrap: anywhere; }
 .prose--cut { position: relative; max-height: 15.5em; overflow: hidden; }

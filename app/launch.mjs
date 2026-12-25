@@ -23,6 +23,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { canOpenBrowser, openWindow } from './server/open-browser.mjs'
+import { userKey } from './server/roots.mjs'
 
 const APP = 'subagent-console'
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
@@ -210,6 +211,9 @@ function health(port, timeout = 800) {
   })
 }
 
+/** Does it show this person's logs, not those of somebody else on the same computer? */
+const ours = answer => answer?.user === userKey()
+
 /** The console this launcher started, or null. */
 async function ownConsole(stateFile) {
   const state = readJson(stateFile)
@@ -291,7 +295,8 @@ async function startConsole(flags, dir, stateFile) {
   const why = () => `Log: ${logTail(logFile) || '(empty)'}`
   const deadline = Date.now() + START_TIMEOUT_MS
   while (!ended && Date.now() < deadline) {
-    const answer = await health(port, 500)
+    const found = await health(port, 500)
+    const answer = ours(found) ? found : null
     if (answer?.pid && answer.pid !== child.pid) {
       // Someone else started one on this port at the same moment; ours steps back by itself.
       return { state: { port, version: answer.version } }
@@ -406,10 +411,10 @@ async function open(flags) {
     state = null
   }
   if (!state) {
-    // One the person started another way (double-click, npx) is just as good.
+    // One the person started another way (double-click, npx) is just as good, if it is the same version.
     const port = preferredPort(flags)
     const other = await health(port)
-    if (other) state = { port, version: other.version }
+    if (ours(other) && other.version === manifest()?.version) state = { port, version: other.version }
   }
   if (!state) {
     const started = await startConsole(flags, dir, stateFile)
@@ -437,7 +442,7 @@ async function status(flags) {
   if (state) return { result: 'running', url: pageUrl(state.port), pid: state.pid, version: state.version }
   const port = preferredPort(flags)
   const other = await health(port)
-  return other ? { result: 'running', url: pageUrl(port), version: other.version } : { result: 'not-running' }
+  return ours(other) ? { result: 'running', url: pageUrl(port), version: other.version } : { result: 'not-running' }
 }
 
 async function stop(flags) {
@@ -450,7 +455,7 @@ async function stop(flags) {
   }
   fs.rmSync(stateFile, { force: true })
   const port = preferredPort(flags)
-  if (await health(port)) return { result: 'running-elsewhere', url: pageUrl(port), next: NEXT.elsewhere }
+  if (ours(await health(port))) return { result: 'running-elsewhere', url: pageUrl(port), next: NEXT.elsewhere }
   return { result: 'not-running' }
 }
 

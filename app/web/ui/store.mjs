@@ -71,6 +71,7 @@ const painters = {};
 const ORDER = ['chrome', 'screens', 'roster', 'agent', 'timeline', 'facts', 'popups'];
 let dirtySet = new Set();
 let queued = false;
+let heldUntil = 0;
 
 export function painter(name, fn) { painters[name] = fn; }
 /** Mark parts of the page for redrawing; many calls in one frame become one redraw. */
@@ -78,10 +79,11 @@ export function dirty(...names) {
   for (const n of names) dirtySet.add(n);
   if (queued) return;
   queued = true;
-  const run = () => { if (queued) flush(); };
+  const run = () => { if (queued) { if (Date.now() < heldUntil) setTimeout(run, 40); else flush(); } };
   if (document.hidden) setTimeout(run, 200);
   else { requestAnimationFrame(run); setTimeout(run, 300); }
 }
+export function hold(ms) { heldUntil = Date.now() + ms; }
 export function flush() {
   queued = false;
   const set = dirtySet;

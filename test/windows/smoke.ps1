@@ -172,6 +172,19 @@ try {
         # started again on the same port: it notices the running one and stops by itself
         $second = Start-Script (Join-Path $repo 'subagent-console-mini.ps1') @('-Port', $Port, '-NoOpen', '-NoDesktopScan') 'second'
         Check 'a second start notices the first and exits 0' ($second.WaitForExit(30000) -and $second.ExitCode -eq 0)
+        # ... but not when it is another person's, or another version: then it takes the next port
+        $newer = Join-Path $work 'newer'
+        foreach ($dir in @('web', '.claude-plugin')) { [void](New-Item -ItemType Directory -Path (Join-Path $newer $dir) -Force) }
+        [System.IO.File]::WriteAllText((Join-Path (Join-Path $newer 'web') 'index.html'), '<!doctype html>')
+        [System.IO.File]::WriteAllText((Join-Path (Join-Path $newer '.claude-plugin') 'plugin.json'), '{"version":"99.0.0"}')
+        $env:CLAUDE_CONFIG_DIR = Join-Path $work 'somebody else'
+        $p = Start-Script (Join-Path $repo 'subagent-console-mini.ps1') @('-Port', $Port, '-NoOpen', '-NoDesktopScan') 'somebody'
+        $env:CLAUDE_CONFIG_DIR = $claudeDir
+        Check 'another person gets a console of their own' ([bool](Wait-Health ($Port + 1)))
+        Stop-Tree $p
+        $p = Start-Script (Join-Path $repo 'subagent-console-mini.ps1') @('-Port', $Port, '-NoOpen', '-NoDesktopScan', '-AppDir', ('"' + $newer + '"')) 'newer'
+        Check 'another version starts beside the running one' ((Wait-Health ($Port + 1)) -match '"version":"99\.0\.0"')
+        Stop-Tree $p
     }
     Stop-Tree $mini
 
@@ -184,7 +197,9 @@ try {
         $p = Start-Script $launcher @('-Port', ($Port + 2), '-NoOpen') 'launcher-node'
         $health = Wait-Health ($Port + 2)
         Check 'launcher starts the Node.js server' ($health -match '"app":"subagent-console"' -and $health -notmatch '"mode":"mini"') $health
-        Stop-Tree $p
+        $second = Start-Script (Join-Path $repo 'subagent-console-mini.ps1') @('-Port', ($Port + 2), '-NoOpen', '-NoDesktopScan') 'mini-after-node'
+        Check 'the mini server notices that the Node.js server runs' ($second.WaitForExit(30000) -and $second.ExitCode -eq 0)
+        Stop-Tree $p; Stop-Tree $second
     } else { Write-Host 'SKIP  Node.js server and installer (node is not installed)' }
     if ($isWin) {
         $p = Start-Logged 'cmd.exe' @('/c', ('"' + (Join-Path $repo 'Start-Subagent-Console.cmd') + '"'), '-Port', ($Port + 3), '-NoOpen', '-Mini') 'cmd'
@@ -234,6 +249,8 @@ try {
         # The line people paste. The "zip" is no zip here: that shows the message without starting anything.
         $text = (& $Shell ($run + "`$env:SUBAGENT_CONSOLE_ZIP_URL='$from/bad'; `$env:SUBAGENT_CONSOLE_INSTALL_DIR='$target'; irm $from/install.ps1 | iex; 'window still open'") | Out-String)
         Check 'irm | iex: a broken download is explained, nothing is installed' ($text -match '\(subagent-console\.ps1 ' -and $text -match 'window still open' -and -not (Test-Path -LiteralPath $target)) $text
+        $text = (& $Shell ($run + "`$ExecutionContext.SessionState.LanguageMode='ConstrainedLanguage'; irm $from/install.ps1 | iex") | Out-String)
+        Check 'a locked-down PowerShell: the installer says what to open instead' ($text -match 'standalone\.html in Edge or Chrome') $text
         [void](New-Item -ItemType Directory -Path $target)
         [System.IO.File]::WriteAllText((Join-Path $target 'mine.txt'), 'keep')
         $text = (& $Shell ($run + ($oneLiner + $noShortcut)) | Out-String)
@@ -248,6 +265,7 @@ try {
         $text = (& $Shell ($run + ($oneLiner + $noShortcut)) | Out-String)
         Check 'installer downloads and unpacks' ((Test-Path -LiteralPath (Join-Path $target 'app')) -and $text -match 'Done!') $text
         [System.IO.File]::WriteAllText((Join-Path $target 'OLD.txt'), 'old')
+        [void](New-Item -ItemType Directory -Path ($target + '.new-0123abcd'))          # from an install that was stopped halfway
         $text = (& $Shell ($run + ($oneLiner + $noShortcut)) | Out-String)
         Check 'running it again replaces the old copy' (-not (Test-Path -LiteralPath (Join-Path $target 'OLD.txt')) -and (Test-Path -LiteralPath (Join-Path $target 'app')) -and @(Get-ChildItem -LiteralPath $work -Filter 'installed here*').Count -eq 1) $text
         if ($isWin) {
