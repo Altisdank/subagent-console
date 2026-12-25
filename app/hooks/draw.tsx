@@ -9,7 +9,8 @@
 //     written before the long texts
 //   - every Button in a list has its own `key`
 //   - only Box, Text, Button, Markdown, Code and Progress: all four surfaces
-//     have them, a phone too
+//     have them, a phone too. The picture of a pod differs: `register.tsx`
+//     hands it in
 import type { Elements, RenderElement, ThemeKey, UiPressArgument } from 'claude-code'
 
 import type {
@@ -19,6 +20,7 @@ import type {
   ConsoleSent,
   ConsoleStatus,
 } from '../types'
+import type { PodKind } from './pods'
 import { sentence } from './steps'
 import { count, fill, words } from './strings'
 import { ago, compact, duration, fitTables, modelName, oneLine, roughly } from './text'
@@ -29,6 +31,9 @@ export type Table = Pick<
 >
 
 export type Press = (press: UiPressArgument) => Promise<void>
+
+/** Draws one agent's pod the way a surface can. */
+export type PodPicture = (kind: PodKind, agentId: string, alt: string) => RenderElement
 
 /** The scrolling Box's right padding: where the terminal's scrollbar shows. */
 export const GUTTER = 3
@@ -46,6 +51,9 @@ const LOST_MS = 24 * 60 * 60_000
 /** Rows of the list before "Visa alla", and the most it ever draws. */
 const LIST_ROWS = 30
 const LIST_MOST = 300
+
+/** Cells across one pod and what stands under it. */
+const POD_CELLS = 20
 
 // ---------------------------------------------------------------------------
 // Marks. A Windows console font holds few symbols: `plain` keeps to those.
@@ -133,6 +141,20 @@ const markOf = (marks: Marks, agent: ConsoleAgent, now: number): string =>
 
 const colorOf = (agent: ConsoleAgent, now: number): ThemeKey =>
   isQuiet(agent, now) ? 'warning' : COLOR[agent.status]
+
+const POD: Record<ConsoleStatus, PodKind> = {
+  pending: 'off',
+  running: 'on',
+  waiting: 'dim',
+  idle: 'dim',
+  completed: 'open',
+  failed: 'red',
+  stopped: 'off',
+  stalled: 'dim',
+}
+
+const podKindOf = (agent: ConsoleAgent, now: number): PodKind =>
+  isLost(agent, now) ? 'off' : isQuiet(agent, now) ? 'dim' : POD[agent.status]
 
 /** Never "klar" for silence: it says how long nothing has been written. */
 export const statusText = (agent: ConsoleAgent, now: number): string => {
@@ -292,6 +314,7 @@ const detailsOf = (
 export type ListPresses = {
   open: (agent: ConsoleAgent) => Press
   whole: (isWhole: boolean) => Press
+  pods: (isPods: boolean) => Press
 }
 
 export const listScreen = (
@@ -303,6 +326,10 @@ export const listScreen = (
     /** Cells across the pane's body. */
     columns: number
     isWhole: boolean
+    /** Draws a pod, where the person chose pods over rows. */
+    pod: PodPicture | undefined
+    /** A Button can hold a picture here: the whole pod is one press. */
+    isCard: boolean
     /** The pane has the keyboard, on the terminal: the key hints help. */
     isKeyed: boolean
     /** The title stays put while the rows scroll; else the whole tree scrolls. */
@@ -312,32 +339,75 @@ export const listScreen = (
   press: ListPresses,
 ) => {
   const { Box, Text, Button } = table
-  const { agents, now, isWhole } = seen
+  const { agents, now, isWhole, pod } = seen
   const columns = Math.max(20, seen.columns - GUTTER)
   const most = isWhole ? LIST_MOST : LIST_ROWS
   let index = 0
 
-  const row = (agent: ConsoleAgent) => {
+  const buttonOf = (agent: ConsoleAgent) => {
     const at = index
+
+    index += 1
+
+    return {
+      // What a Button says changes (an age, a count), so its address is the `key`.
+      key: `open:${agent.id}`,
+      plain: true as const,
+      ...(at < 9 ? { hotkey: String(at + 1) } : {}),
+      ...(at === 0 ? { autoFocus: true as const } : {}),
+      onPress: press.open(agent),
+    }
+  }
+
+  const podCard = (agent: ConsoleAgent, picture: PodPicture) => {
+    const status = statusText(agent, now)
+    const button = buttonOf(agent)
+    const image = picture(
+      podKindOf(agent, now),
+      agent.id,
+      fill(words.pane.pod, { name: agent.name, status }),
+    )
+    const mark = <Text color={colorOf(agent, now)}>{markOf(marks, agent, now)}</Text>
+    const under = (
+      <Text dimColor wrap="truncate-end">
+        {isQuiet(agent, now)
+          ? status
+          : activityText(agent) || detailsOf(agent, now, POD_CELLS, false)}
+      </Text>
+    )
+
+    return seen.isCard ? (
+      <Button {...button}>
+        <Box flexDirection="column" width={POD_CELLS}>
+          {image}
+          <Text>
+            {mark} {oneLine(agent.name, POD_CELLS * 2 - 6)}
+          </Text>
+          {under}
+        </Box>
+      </Button>
+    ) : (
+      <Box flexDirection="column" width={POD_CELLS}>
+        {image}
+        <Button {...button}>
+          {mark} {oneLine(agent.name, POD_CELLS - 5)}
+        </Button>
+        {under}
+      </Box>
+    )
+  }
+
+  const row = (agent: ConsoleAgent) => {
     // The terminal writes `1: ` before a row with a hotkey, then the mark.
     const lead = 5
     const name = oneLine(agent.name, Math.max(12, columns - lead))
     const dim = detailsOf(agent, now, columns - lead - name.length, true)
     const activity = activityText(agent)
 
-    index += 1
-
     return (
       <Box flexDirection="column">
-        {/* One Button a row: the whole row is one press. What it says changes
-            (an age, a count), so its address is the `key`. */}
-        <Button
-          key={`open:${agent.id}`}
-          plain
-          {...(at < 9 ? { hotkey: String(at + 1) } : {})}
-          {...(at === 0 ? { autoFocus: true as const } : {})}
-          onPress={press.open(agent)}
-        >
+        {/* One Button a row: the whole row is one press. */}
+        <Button {...buttonOf(agent)}>
           <Text color={colorOf(agent, now)}>{markOf(marks, agent, now)}</Text> {name}
           <Text dimColor>
             {dim === '' ? '' : ` ${dim}`}
@@ -360,7 +430,17 @@ export const listScreen = (
 
   return (
     <Box flexDirection="column">
-      <Text weight="semibold">{words.roster.title}</Text>
+      <Box justifyContent="space-between" columnGap={1} paddingRight={GUTTER}>
+        <Text weight="semibold">{words.roster.title}</Text>
+        {agents.length > 0 && (
+          <Button
+            key="look"
+            hotkey="v"
+            label={pod === undefined ? words.pods.title : words.pods.list}
+            onPress={press.pods(pod === undefined)}
+          />
+        )}
+      </Box>
       {agents.length > 0 && <Text dimColor>{summaryText(agents)}</Text>}
       {flows.map(line => (
         <Text dimColor wrap="truncate-end">
@@ -374,20 +454,30 @@ export const listScreen = (
             <Text dimColor>{words.empty.noConversationsBody}</Text>
           </Box>
         )}
-        {sections.map(section => {
-          const shown = section.agents.slice(0, Math.max(0, most - index))
+        {pod !== undefined && (
+          // No headings: a pod shows how it is going, and they stand close.
+          <Box flexWrap="wrap" gap={1} paddingTop={1}>
+            {sections
+              .flatMap(section => section.agents)
+              .slice(0, most)
+              .map(agent => podCard(agent, pod))}
+          </Box>
+        )}
+        {pod === undefined &&
+          sections.map(section => {
+            const shown = section.agents.slice(0, Math.max(0, most - index))
 
-          return (
-            shown.length > 0 && (
-              <Box flexDirection="column" paddingTop={1}>
-                <Text weight="semibold" dimColor>
-                  {section.title} {section.agents.length}
-                </Text>
-                {shown.map(row)}
-              </Box>
+            return (
+              shown.length > 0 && (
+                <Box flexDirection="column" paddingTop={1}>
+                  <Text weight="semibold" dimColor>
+                    {section.title} {section.agents.length}
+                  </Text>
+                  {shown.map(row)}
+                </Box>
+              )
             )
-          )
-        })}
+          })}
         {agents.length > most && !isWhole && (
           <Box paddingTop={1}>
             <Button

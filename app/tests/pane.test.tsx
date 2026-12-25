@@ -702,12 +702,47 @@ test('a session with many subagents: thirty rows, then all of them', async ($, o
     expect(await rows(ui)).toBe(30)
     await ui.press({ key: 'whole' })
     expect(await rows(ui)).toBe(64)
+    await ui.press({ key: 'look' })
+    expect(await rows(ui)).toBe(64)
+    expect(await ui.findAll({ type: surface === 'terminal' ? 'Raster' : 'Svg' })).toHaveLength(64)
+    await ui.press({ key: 'look' })
     // One from far down, and back to where it was opened.
     await ui.press({ key: 'open:b59' })
     await ui.press({ key: 'back' })
     expect(await ui.find({ key: 'open:b59' })).toBeDefined()
     await ui.press({ key: 'fewer' })
     expect(await rows(ui)).toBe(30)
+    await ui.unmount()
+  }
+})
+
+test('the pods: everybody as a picture, one press from their work, and back', async ($, on) => {
+  world(on)
+  await opened($)
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const type = surface === 'terminal' ? 'Raster' : 'Svg'
+
+    expect(await ui.findAll({ type })).toHaveLength(0)
+    await ui.press({ key: 'look' })
+    const pods = await ui.findAll({ type })
+
+    expect(pods).toHaveLength(4)
+    expect(await rows(ui)).toBe(4)
+    if (surface !== 'terminal') {
+      // At work is lit, done is awake: not the same picture. Each says whose it is.
+      expect(new Set(pods.map(one => one.props.source)).size).toBeGreaterThan(1)
+      expect(pods.map(one => one.props.alt)).toContain('Pod of Search for skills: Working')
+      // Nothing from a log goes into the markup.
+      expect(pods.some(one => String(one.props.source).includes('Search'))).toBe(false)
+    }
+    await ui.press({ key: `open:${LIVE}` })
+    expect(await ui.findAll({ type })).toHaveLength(0)
+    await ui.press({ key: 'back' })
+    expect(await ui.findAll({ type })).toHaveLength(4)
+    await ui.press({ key: 'look' })
+    expect(await ui.findAll({ type })).toHaveLength(0)
     await ui.unmount()
   }
 })

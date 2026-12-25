@@ -140,7 +140,7 @@ export type ConsolePage =
 
 /** Which screen a surface shows: the list, or one agent's workflow. */
 export type ConsoleView =
-  | { screen: 'list'; isWhole: boolean }
+  | { screen: 'list'; isWhole: boolean; isPods: boolean }
   | {
       screen: 'detail'
       agentId: string
@@ -152,6 +152,8 @@ export type ConsoleView =
       isExplained: boolean
       /** The list it was opened from showed every subagent: Back returns there. */
       isWhole: boolean
+      /** The list showed pods. */
+      isPods: boolean
     }
 
 declare module 'claude-code' {

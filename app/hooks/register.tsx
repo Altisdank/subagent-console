@@ -8,6 +8,7 @@
 //   roster.ts   which subagents there are and how each stands
 //   steps.ts    one log as the steps of a page
 //   draw.tsx    the two screens
+//   pods.ts     the picture of one agent's pod; podcells.ts the same for a terminal
 //   register.tsx (this file)  the command, the tool, the clock and the presses
 //
 // It only reads. It hooks nothing of Claude's own work: no model request, no
@@ -17,9 +18,11 @@ import type { EngineInterface, Register, RenderInput, RenderSurface } from 'clau
 
 import type { ConsoleAgent, ConsolePage, ConsoleView } from '../types'
 import { MARKS, PLAIN_MARKS, detailScreen, glance, goneScreen, listAsText, listScreen } from './draw'
-import type { Press } from './draw'
+import type { PodPicture, Press } from './draw'
 import { readNewLines, tailOf } from './files'
 import type { Tail } from './files'
+import { POD_COLUMNS, POD_ROWS, podCells } from './podcells'
+import { POD_HEIGHT, POD_WIDTH, podPicture } from './pods'
 import { isActive, lookAgain, newRoster, pathOf } from './roster'
 import { addLines, newStory, pagesOf } from './steps'
 import type { Story } from './steps'
@@ -48,7 +51,7 @@ const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 // each call: `claude plugin validate` reads `read` and `update` off the source.
 // ---------------------------------------------------------------------------
 
-const LIST: ConsoleView = { screen: 'list', isWhole: false }
+const LIST: ConsoleView = { screen: 'list', isWhole: false, isPods: false }
 const EMPTY: ConsolePage = { state: 'empty' }
 
 const agentsHere = atom({ plugin: 'subagent-console', key: 'agents' } as const, [], {
@@ -58,7 +61,7 @@ const pageOf = atom({ plugin: 'subagent-console', key: 'page' } as const, EMPTY,
   shape: 'page-1',
 })
 const viewOf = atom({ plugin: 'subagent-console', key: 'view' } as const, LIST, {
-  shape: 'view-1',
+  shape: 'view-2',
 })
 
 // ---------------------------------------------------------------------------
@@ -292,6 +295,27 @@ function keepLooking($: EngineInterface): void {
 // The pane: reads state and draws; every write is in a handler of a press.
 // ---------------------------------------------------------------------------
 
+/** How this surface draws a pod: as a vector picture, or in a terminal's cells. */
+function podOf($: EngineInterface, e: RenderInput<'Pane'>): PodPicture {
+  if (e.surface === 'terminal') {
+    const { Raster } = $.ui.resolve(e)
+
+    return (kind, agentId) => (
+      <Raster
+        key={`pod:${agentId}`}
+        columns={POD_COLUMNS}
+        rows={POD_ROWS}
+        cells={podCells(kind, agentId)}
+      />
+    )
+  }
+  const { Svg } = $.ui.resolve(e)
+
+  return (kind, agentId, alt) => (
+    <Svg source={podPicture(kind, agentId)} alt={alt} width={POD_WIDTH} height={POD_HEIGHT} />
+  )
+}
+
 async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeader: boolean) {
   const table = $.ui.resolve(e)
   const agents = await read($, agentsHere)
@@ -319,6 +343,7 @@ async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeade
         opened: [],
         isExplained: false,
         isWhole: view.isWhole,
+        isPods: view.isPods,
       })
       await scrollTo($, isLive ? 'end' : 'start')
       await focusOn($, 'back')
@@ -333,19 +358,22 @@ async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeade
         now,
         columns: e.props.bodyColumns,
         isWhole: view.isWhole,
+        pod: view.isPods ? podOf($, e) : undefined,
+        isCard: e.surface === 'desktop',
         isKeyed,
         isHeaderFixed,
         mainAgentId: e.props.view.agentId,
       },
       {
         open: agent => openAgent(agent, isActive(agent)),
-        whole: isWhole => press => go($, press.surface, { screen: 'list', isWhole }),
+        whole: isWhole => press => go($, press.surface, { ...view, isWhole }),
+        pods: isPods => press => go($, press.surface, { ...view, isPods }),
       },
     )
   }
 
   const back: Press = async press => {
-    await go($, press.surface, { screen: 'list', isWhole: view.isWhole })
+    await go($, press.surface, { screen: 'list', isWhole: view.isWhole, isPods: view.isPods })
     await focusOn($, `open:${view.agentId}`)
   }
   const agent = agents.find(one => one.id === view.agentId)
@@ -520,7 +548,7 @@ export const register: Register = on => {
     if (view.screen !== 'detail') {
       return next(e)
     }
-    const list: ConsoleView = { screen: 'list', isWhole: view.isWhole }
+    const list: ConsoleView = { screen: 'list', isWhole: view.isWhole, isPods: view.isPods }
 
     await update($, memberOf(viewOf, { requestId: 'terminal' }), () => list)
     await focusOn($, `open:${view.agentId}`)

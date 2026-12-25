@@ -48,6 +48,10 @@ export const words = {
     nowWaitingAgent: 'Waiting for another subagent.',
     nowSilent: 'Nothing new for a while. It may be stuck, or waiting for your OK.',
   },
+  pods: {
+    title: 'Pods',
+    list: 'List',
+  },
   agent: {
     jumpToReport: 'Go to the final report',
     noReportYet: 'No final report yet. It comes when the subagent is done.',
@@ -247,7 +251,8 @@ export const words = {
     tokens: '{n} tokens',
     clipped: '… {n} more characters are not shown here',
     thinkingAsk: 'Not sure? Ask Claude to add it for you, right here in the chat.',
-    keysList: 'Tab: move · Enter or a digit: open · Esc: back to the chat',
+    pod: 'Pod of {name}: {status}',
+    keysList: 'Tab: move · Enter or a digit: open · v: pods or list · Esc: back to the chat',
     keysBack: 'b: back',
     keysPage: 'n/p: turn the page',
     keysReport: 'r: final report',
