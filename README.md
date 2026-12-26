@@ -2,9 +2,9 @@
 
 **See what every Claude Code subagent is doing, step by step.** Subagents are helpers that Claude Code starts for parts of a job. Open any one of them and read its task, every step and its final report, live or afterwards. Free, open source and read-only. Nothing is uploaded.
 
-**[Website with a live demo and a short film](https://altisdank.github.io/subagent-console/)** · [Watch it in 88 seconds](docs/media/subagent-console-short.mp4) · [The new pods in 33 seconds](docs/media/pods-pane-short.mp4) · [Start on Windows](#start-it-on-windows-in-one-minute) · [Mac and Linux](#macos-and-linux) · [Inside Claude Code](#inside-claude-code) · [Questions](https://github.com/Altisdank/subagent-console/issues)
+**[Website with a live demo and a short film](https://altisdank.com/subagent-console/)** · [Watch it in 88 seconds](docs/media/subagent-console-short.mp4) · [The new pods in 33 seconds](docs/media/pods-pane-short.mp4) · [Start on Windows](#start-it-on-windows-in-one-minute) · [Mac and Linux](#macos-and-linux) · [Inside Claude Code](#inside-claude-code) · [Questions](https://github.com/Altisdank/subagent-console/issues)
 
-<a href="https://altisdank.github.io/subagent-console/#film"><picture>
+<a href="https://altisdank.com/subagent-console/#film"><picture>
   <source media="(min-width: 768px)" srcset="docs/images/film.gif">
   <img src="docs/images/film-phone.gif" alt="Five subagents start in Claude Code and show up in Subagent Console">
 </picture></a>
