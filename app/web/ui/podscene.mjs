@@ -299,7 +299,8 @@ export function podScene(canvas) {
     at(x, y) { const i = SEATS.findIndex(([sx, sy]) => Math.hypot((x - sx) / 82, (y - sy) / 112) < 1); return i >= 0 ? i : Math.hypot(x - CORE[0], y - CORE[1]) < 135 ? -2 : null; },
     set(next) {
       crew = next.crew; chosen = next.chosen;
-      for (const p of crew) if (p.mark === 'failed' && before.has(p.id) && before.get(p.id) !== 'failed') queue.push(p.id);
+      // Somebody can fail before they are ever seen at work. A crew with nobody known is another session: its failed are long gone.
+      if (crew.some((p) => before.has(p.id))) for (const p of crew) if (p.mark === 'failed' && before.get(p.id) !== 'failed') queue.push(p.id);
       before = new Map(crew.map((p) => [p.id, p.mark]));
     },
     /** `settled`: put the robot where it is going at once, for people who want no motion. */
