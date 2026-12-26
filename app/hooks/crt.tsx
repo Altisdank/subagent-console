@@ -1,7 +1,8 @@
 // The look of the pane, dark whatever the app's own theme is: warm in the desktop
-// app, like the web page, and black with green letters in a terminal. Wraps a surface's own elements, so the screens in draw.tsx need not
-// know of it. Markdown and Code take no color of their own and would be dark on
-// black in a light app, so they are written here as plain colored texts.
+// app, like the web page, and black with green letters in a terminal. Wraps a
+// surface's own elements, so the screens in draw.tsx need not know of it.
+// Markdown and Code take no color of their own and would be dark on black in a
+// light app, so they are written here as plain colored texts.
 import type { Color, RenderChildren } from 'claude-code'
 
 import type { Table } from './draw'

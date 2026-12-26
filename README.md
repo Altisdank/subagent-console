@@ -118,11 +118,11 @@ Start a new session, then type one of these, or just ask Claude to "show my suba
 | `/subagent-console:snapshot` | Saves the conversation as one HTML file. Needs Node.js. |
 | `/subagent-console:stop` | Stops the page that `open` started. |
 
-In the pane, press **Pods** (or the key `v` in a terminal) to see everybody as people in pods, and **List** to go back. Claude is the glowing core at the top, with hoses down to the first row, and the robot holds the pod of whoever finished last. Press a pod to read what that subagent is doing. A terminal draws them in coarse pixels.
+In the pane, press **Pods** (or the key `v` in a terminal) to see everybody as people in pods, and **List** to go back. Claude is the glowing core, with light in the hoses of those at work. In the desktop app everyone has a name and a job: press a pod and the robot goes there, with its assignment and latest steps right below. In a terminal they are coarse pixels, and the robot holds the pod of whoever finished last.
 
 | The pictures it draws in the desktop app | In a terminal |
 | --- | --- |
-| ![A black screen with green letters: a glowing core with hoses down to large pods, the robot holding the one that finished last, and the rest in rows under them](docs/images/pane-pods.jpg) | ![Pods and the core in coarse pixels in a terminal](docs/images/pane-terminal.png) |
+| ![A dark hall with a glowing core and pods on both sides, each with a name and a job. The robot holds the chosen one, and its assignment and work log stand below](docs/images/pane-pods.jpg) | ![Pods and the core in coarse pixels in a terminal](docs/images/pane-terminal.png) |
 
 - **To update or remove it,** run `claude plugin update subagent-console@subagent-console` or `claude plugin uninstall subagent-console@subagent-console` in your terminal.
 - **Claude desktop app:** `/plugin` does not run there. Click **+** beside the message box, then **Plugins**, **Add marketplace**, type `Altisdank/subagent-console`, and add the plugin.
