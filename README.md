@@ -45,7 +45,7 @@ It shows the Claude Code sessions that run on this computer, not cloud sessions.
 
 - **All subagents of a conversation in one list:** who is working, who is done, who failed and who has gone quiet. Subagents started by other subagents, and those in workflows, are there too.
 - **One subagent from start to finish:** the task it was given, what it wrote, every command and file change with the result, and the report it handed back.
-- **The pods:** press **Pods** at the top to see the same subagents as people in pods, with cables that draw out what they find. The fluid glows while somebody works, and turns dull when they go quiet. Whoever is done wakes up, red means that something failed, and an empty pod means that it was stopped. Click one to send the robot there and read what that subagent is doing.
+- **The pods:** press **Pods** at the top to see the same subagents as people in pods, with cables that draw out what they find. The fluid glows while somebody works, and turns dull when they go quiet. Whoever is done wakes up, red means that something failed, and then the robot comes and carries them out of the picture. A dark, empty pod means that it was stopped. Click one to send the robot there and read what that subagent is doing.
 - **Every conversation, in one menu.** Click the name at the top to switch between them. Earlier ones are there for as long as Claude Code keeps the logs.
 
 | At work | Done |
@@ -118,7 +118,7 @@ Start a new session, then type one of these, or just ask Claude to "show my suba
 | `/subagent-console:snapshot` | Saves the conversation as one HTML file. Needs Node.js. |
 | `/subagent-console:stop` | Stops the page that `open` started. |
 
-In the pane, press **Pods** (or the key `v` in a terminal) to see everybody as people in pods, and **List** to go back. Claude is the glowing core, with light in the hoses of those at work. In the desktop app everyone has a name and a job: press a pod and the robot goes there, with its assignment and latest steps right below. In a terminal they are coarse pixels, and the robot holds the pod of whoever finished last.
+In the pane, press **Pods** (or the key `v` in a terminal) to see everybody as people in pods, and **List** to go back. Claude is the glowing core, with light in the hoses of those at work. In the desktop app everyone has a name and a job: press a pod and the robot goes there, with its assignment and latest steps right below. Whoever fails is carried up and out of the picture, and the pod stays red and empty. In a terminal they are coarse pixels, and the robot holds whoever has just failed until the pod is empty.
 
 | The pictures it draws in the desktop app | In a terminal |
 | --- | --- |

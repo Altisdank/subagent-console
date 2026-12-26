@@ -2,7 +2,7 @@
 // block in front of the lower one's colour.
 import type { Hose } from './core'
 import { DIGITS, PALETTE, PIXELS } from './podpixels'
-import type { PodKind } from './pods'
+import type { Exit, PodKind } from './pods'
 
 export const POD_COLUMNS = 20
 export const POD_ROWS = 12
@@ -34,8 +34,9 @@ const cellsOf = (pixels: readonly number[], columns: number): string => {
   return btoa(String.fromCharCode(...new Uint8Array(Uint32Array.from(words).buffer)))
 }
 
-export const podCells = (kind: PodKind, who: number, isHeld: boolean): string =>
-  cellsOf(picture(`${kind}${kind === 'off' ? 0 : who}${isHeld ? 'held' : ''}`), POD_COLUMNS)
+/** Pixels stand still: the robot has hold of whoever fails, and then the pod is empty. */
+export const podCells = (kind: PodKind, who: number, exit?: Exit): string =>
+  cellsOf(picture(`${kind}${kind === 'off' || exit === 'gone' ? 0 : who}${exit === 'now' ? 'held' : ''}`), POD_COLUMNS)
 
 export const coreColumns = (pods: number): number => pods * (POD_COLUMNS + 1) - 1
 

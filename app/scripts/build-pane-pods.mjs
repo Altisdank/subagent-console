@@ -15,9 +15,10 @@ const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_
 const each = (make) => Array.from({ length: PEOPLE }, (_, who) => make(who));
 const POD = [30, 38, 156, 210, 24]; // the part of the picture to take, without the hall, and the height it gets
 const small = [
-  ...['on', 'dim', 'open', 'red'].flatMap((kind) => each((who) => [kind + who, podSvg(kind, who, { isPlain: true }), POD])),
+  ...['on', 'dim', 'open'].flatMap((kind) => each((who) => [kind + who, podSvg(kind, who, { isPlain: true }), POD])),
   ['off0', podSvg('off', 0, { isPlain: true }), POD],
-  ...each((who) => [`open${who}held`, podSvg('open', who, { isPlain: true, robot: ROBOT }), POD]),
+  ['red0', podSvg('red', 0, { isPlain: true, exit: 'gone' }), POD],
+  ...each((who) => [`red${who}held`, podSvg('red', who, { isPlain: true, robot: ROBOT }), POD]),
   ...[true, false].map((isBusy) => [isBusy ? 'coreBusy' : 'coreCalm', wheelSvg(isBusy), [0, 0, 264, 264, 20]]),
 ];
 

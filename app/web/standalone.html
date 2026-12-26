@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MFYS28LzHux9Bv8LhUGnQQT2m2KZ2CZz/BaRIaE7rJI='; style-src 'sha256-fb7vBXXHiaayRSknh4CRh0akWE8CYVxEteTvPJrhU4Q='; img-src data: blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1UJPT9sARaQkPn7cRF6INslSfX7Iie9s9VwsC3qzm/o='; style-src 'sha256-fb7vBXXHiaayRSknh4CRh0akWE8CYVxEteTvPJrhU4Q='; img-src data: blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <title>Subagent Console for Claude</title>
 <meta name="claude:search" content="Shows what Claude Code subagents did: tasks, thinking, tools, results and final reports. Drop the .claude folder on the page. Everything is read in the browser and nothing leaves the computer.">
@@ -7019,10 +7019,10 @@ function iris(g, t, p, busy) {
   // the iris
   for (let k = 0; k < 9; k++) { g.save(); g.rotate(k / 9 * TAU - t * 0.09); g.fillStyle = across(g, 20, 0, 68, 26, 'rgba(12,8,6,.92)', '#39424a', '#0b0d0f'); g.beginPath(); g.moveTo(68, -8); g.quadraticCurveTo(40, 2, 21 + (busy ? 4 : -9) + Math.sin(t * 1.3) * 2, 17); g.quadraticCurveTo(44, 30, 60, 32); g.arc(0, 0, 68, 0.5, -0.12, true); g.closePath(); g.fill(); g.strokeStyle = 'rgba(255,180,100,.35)'; g.lineWidth = 0.8; g.stroke(); g.restore(); }
 }
-function robot(g, t, reach, light) {
+function robot(g, t, reach, light, grip) {
   // an own design: a hanging machine with a ring of lenses, and long jointed arms that close round a pod
   const arm = (side, k) => {
-    const s1 = Math.sin(t * 1.1 + k * 1.7 + side) * (4 - reach * 2.6), open = mix(-10, [20, 34, 26][k], reach);
+    const s1 = Math.sin(t * 1.1 + k * 1.7 + side) * (4 - reach * 2.6), open = mix(-10, [20, 34, 26][k], reach) - grip * [30, 48, 44][k];
     const ex = side * (64 + k * 9 + open * 0.5), ey = [-34, -6, 26][k] + s1, hx = side * (44 + open + k * 3), hy = [48, 98, 146][k] * mix(0.62, 1, reach) + s1;
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const [w, c] of [[11, '#030405'], [8, '#39434a'], [4.6, '#59676f'], [1.4, '#b7c6cd']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(side * 18, -8 + k * 7); g.lineTo(ex, ey); g.stroke(); g.lineWidth = w * 0.72; g.beginPath(); g.moveTo(ex, ey); g.quadraticCurveTo(ex + side * 12, (ey + hy) / 2, hx, hy); g.stroke(); }
@@ -7059,8 +7059,9 @@ function podScene(canvas) {
   const shellArt = layer(190, 250, 2, (c) => { c.translate(95, 125); shell(c); });
   const coreArt = layer(300, 300, 2, (c) => { c.translate(150, 150); core(c); });
   let crew = [], chosen = -1; // the place of the one you chose, or -2 for the machine in the middle
-  let freed = -1, freeUntil = 0, now = 0, before = new Map(); // who has just finished
-  const bot = { x: 700, y: 556, reach: 0 };
+  let before = new Map(), queue = []; // who has just failed, and waits for the robot
+  let out = null; // the one it takes now: who they are, since when it has hold of them, and how far up they are
+  const bot = { x: 700, y: 556, reach: 0, grip: 0 };
 
   /** From the top of a pod, up over the beam and into the core. */
   const cable = (i, off) => {
@@ -7096,7 +7097,7 @@ function podScene(canvas) {
       g.restore();
     }
   }
-  function pod(i, p, t, held) {
+  function pod(i, p, t, held, gone) {
     const [x, y] = SEATS[i], kind = p ? KIND[p.mark] || 'off' : 'off', F = FLUID[kind];
     const beat = kind === 'on' ? 0.9 + Math.sin(t * 1.7 + i) * 0.1 : kind === 'red' ? 0.55 + Math.max(0, Math.sin(t * 4)) * 0.45 : 1;
     g.save(); g.translate(x, y); g.rotate((x < 700 ? -1 : 1) * 0.035);
@@ -7106,8 +7107,8 @@ function podScene(canvas) {
     const f = g.createRadialGradient(-6, -14, 4, 0, 4, 108); F.forEach((c, k) => f.addColorStop([0, 0.36, 0.76, 1][k], c)); g.globalAlpha = kind === 'on' || kind === 'red' ? beat : 1; g.fillStyle = f; g.fillRect(-PW, -PH, PW * 2, PH * 2); g.globalAlpha = 1;
     const rnd = dice(i + 5);
     if (kind === 'open') { g.fillStyle = across(g, 0, 40, 0, PH, 'rgba(226,130,50,.0)', 'rgba(214,112,40,.75)'); g.fillRect(-PW, 52, PW * 2, 60); } // what is left of the fluid
-    if (kind === 'off') { g.strokeStyle = '#2f373c'; g.lineWidth = 3; for (const k of [-16, 2, 20]) { g.beginPath(); g.moveTo(k * 0.5, -PH); g.bezierCurveTo(k, -30, k * 2 + 6, -10, k * 1.4, 34 + k * 0.6); g.stroke(); } }
-    if (kind !== 'off') {
+    if (kind === 'off' || gone) { g.strokeStyle = '#2f373c'; g.lineWidth = 3; for (const k of [-16, 2, 20]) { g.beginPath(); g.moveTo(k * 0.5, -PH); g.bezierCurveTo(k, -30, k * 2 + 6, -10, k * 1.4, 34 + k * 0.6); g.stroke(); } }
+    if (kind !== 'off' && !gone) {
       const flip = x < 700 ? 1 : -1, live = kind === 'on', sway = Math.sin(t * 0.7 + i * 1.9);
       g.save(); g.scale(flip, 1); g.translate(0, (kind === 'open' ? 6 : 0) + (live || kind === 'dim' ? sway * 2.4 : 0)); g.rotate((live ? sway * 0.03 : 0) + (rnd() - 0.5) * 0.12);
       if (kind !== 'open') { // hoses in the neck and down the back
@@ -7136,7 +7137,12 @@ function podScene(canvas) {
     if (i === chosen) { egg(g, 1.17); g.lineWidth = 2.6; g.strokeStyle = '#ffe6bf'; g.shadowColor = '#ffcf87'; g.shadowBlur = 16; g.stroke(); g.shadowBlur = 0; }
     g.restore();
   }
-  /** Done: the robot has them out of the pod, awake and in front of the glass. */
+  /** Failed: out of the pod, hanging in the robot's claws. */
+  function carry(who, x, y, t) {
+    g.save(); g.translate(x, y); g.rotate(Math.sin(t * 2.4) * 0.05); g.scale(x < 700 ? 1 : -1, 1);
+    g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 22; g.shadowOffsetY = 10; g.drawImage(get(who, 'limp'), -75, -105, 150, 210); g.restore();
+  }
+  /** Done, and chosen: the robot has them out of the pod, awake and in front of the glass. */
   function lift(i, t) {
     const [x, y] = SEATS[i], k = bot.reach;
     g.save(); g.translate(x, y + 6 + k * 12 + Math.sin(t * 1.1) * 2 * k); g.rotate(Math.sin(t * 0.9) * 0.05 * k); g.scale((x < 700 ? 1 : -1) * (1 + k * 0.26), 1 + k * 0.26);
@@ -7162,12 +7168,11 @@ function podScene(canvas) {
     at(x, y) { const i = SEATS.findIndex(([sx, sy]) => Math.hypot((x - sx) / 82, (y - sy) / 112) < 1); return i >= 0 ? i : Math.hypot(x - CORE[0], y - CORE[1]) < 135 ? -2 : null; },
     set(next) {
       crew = next.crew; chosen = next.chosen;
-      crew.forEach((p, i) => { if (p.mark === 'completed' && before.get(p.id) === 'running') { freed = i; freeUntil = now + 7; } });
+      for (const p of crew) if (p.mark === 'failed' && before.has(p.id) && before.get(p.id) !== 'failed') queue.push(p.id);
       before = new Map(crew.map((p) => [p.id, p.mark]));
     },
     /** `settled`: put the robot where it is going at once, for people who want no motion. */
     draw(t, scale, settled) {
-      now = t;
       const w = Math.round(VW * scale), h = Math.round(VH * scale);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       g.setTransform(scale, 0, 0, scale, 0, 0); g.drawImage(still, 0, 0, VW, VH);
@@ -7175,20 +7180,29 @@ function podScene(canvas) {
       const busy = crew.some((p) => p && KIND[p.mark] === 'on');
       crew.forEach((p, i) => { if (p && !/^(killed|noResult|pending)$/.test(p.mark)) hoses(i, p, t); });
       crew.forEach((p, i) => { if (p) words(i, p, t); });
-      // the robot goes to whoever has just finished, and otherwise to the one you chose
-      if (t > freeUntil) freed = -1;
-      const to = freed >= 0 ? freed : chosen;
-      const goal = SEATS[to] ? [SEATS[to][0], SEATS[to][1] - PH - 14, 1] : [700, 556, 0];
+      // the robot goes to whoever has just failed and takes them out of the picture, and otherwise to the one you chose
+      if (settled) { queue = []; out = null; }
+      if (!out && queue.length) out = { id: queue.shift(), since: 0, up: 0 };
+      const at = out ? crew.findIndex((p) => p.id === out.id) : -1;
+      if (out && (at < 0 || out.up > SEATS[at][1] + 130)) out = null;
+      const to = out ? at : chosen;
+      if (out && !out.since && bot.reach > 0.97) out.since = t;
+      const hold = out && out.since ? t - out.since : 0;
+      if (hold > 0.7) out.up = 150 * (hold - 0.7) ** 2;
+      if (out && out.up) bot.y = SEATS[at][1] - PH - 14 - out.up;
+      bot.grip += ((hold ? 1 : 0) - bot.grip) * (settled ? 1 : 0.25);
+      const goal = out && out.up ? [SEATS[at][0], bot.y, 1] : SEATS[to] ? [SEATS[to][0], SEATS[to][1] - PH - 14, 1] : [700, 556, 0];
       const far = Math.hypot(goal[0] - bot.x, goal[1] - bot.y) > 30, ease = settled ? 1 : 0.075;
       bot.x += (goal[0] - bot.x) * ease; bot.y += (goal[1] - bot.y) * ease; bot.reach += ((far ? 0 : goal[2]) - bot.reach) * (settled ? 1 : 0.12);
       const bx = bot.x + Math.sin(t * 0.8) * mix(5, 1, bot.reach), by = bot.y + Math.sin(t * 1.1) * mix(6, 1.4, bot.reach);
       g.lineCap = 'round'; for (const [ww, c] of [[13, '#040506'], [9, '#20272b'], [2, '#6d7c84']]) { g.lineWidth = ww; g.strokeStyle = c; g.beginPath(); g.moveTo(mix(700, bx, 0.75), -10); g.bezierCurveTo(mix(700, bx, 0.75), by * 0.3, bx + (700 - bx) * 0.12, by - 150, bx, by - 38); g.stroke(); }
       heart(t, busy);
-      const held = SEATS[to] && crew[to] && KIND[crew[to].mark] === 'open' ? to : -1;
-      SEATS.forEach((_, i) => pod(i, crew[i], t, i === held));
+      const held = !out && SEATS[to] && crew[to] && KIND[crew[to].mark] === 'open' ? to : -1;
+      SEATS.forEach((_, i) => pod(i, crew[i], t, i === held, Boolean(crew[i] && KIND[crew[i].mark] === 'red' && (i === at ? hold : !queue.includes(crew[i].id)))));
+      if (hold) carry(at, bot.x, SEATS[at][1] - out.up + (hold < 0.7 ? Math.sin(hold * 18) * 3 : 0), t);
       if (held >= 0) lift(held, t);
-      if (SEATS[to]) { const [px, py] = SEATS[to]; g.save(); g.globalCompositeOperation = 'lighter'; const f = g.createLinearGradient(bx, by, px, py); f.addColorStop(0, `rgba(255,226,170,${0.5 * bot.reach})`); f.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = f; g.beginPath(); g.moveTo(bx - 8, by + 8); g.lineTo(px - 56, py + 50); g.lineTo(px + 56, py + 50); g.lineTo(bx + 8, by + 8); g.closePath(); g.fill(); g.restore(); }
-      g.save(); g.translate(bx, by); g.scale(0.92, 0.92); g.rotate((700 - goal[0]) / 9000 + Math.sin(t * 0.8) * 0.03); robot(g, t, bot.reach, '#ff9b3d'); g.restore();
+      if (SEATS[to] && !hold) { const [px, py] = SEATS[to]; g.save(); g.globalCompositeOperation = 'lighter'; const f = g.createLinearGradient(bx, by, px, py); f.addColorStop(0, `rgba(255,226,170,${0.5 * bot.reach})`); f.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = f; g.beginPath(); g.moveTo(bx - 8, by + 8); g.lineTo(px - 56, py + 50); g.lineTo(px + 56, py + 50); g.lineTo(bx + 8, by + 8); g.closePath(); g.fill(); g.restore(); }
+      g.save(); g.translate(bx, by); g.scale(0.92, 0.92); g.rotate((700 - goal[0]) / 9000 + Math.sin(t * 0.8) * 0.03); robot(g, t, bot.reach, '#ff9b3d', bot.grip); g.restore();
       g.save(); g.globalCompositeOperation = 'lighter'; glow(g, bx, by + 4, 46, '255,140,50', 0.45); g.restore();
     },
   };

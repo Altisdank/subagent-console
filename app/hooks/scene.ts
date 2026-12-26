@@ -4,8 +4,9 @@
 // pod is a Button of its own while pipes and hoses run on from tile to tile.
 import { WHEEL_DEFS, wheel } from './core'
 import type { Hose } from './core'
+import { exitSvg } from './exit'
 import { line, linear, n, podSvg, radial } from './pods'
-import type { PodKind } from './pods'
+import type { Exit, PodKind } from './pods'
 
 // The scene's own units.
 const TILE = 160
@@ -253,20 +254,33 @@ export type Tenant = {
   sign: readonly [string, string]
   isPicked: boolean
   robot: string
+  exit?: Exit | undefined
 }
 
+/** Whoever the robot carries out right now: they pass every tile above their own. */
+export type Leaving = { place: Place; who: number }
+
+export const passing = (leaving: readonly Leaving[], { column, row }: Place): Leaving[] =>
+  leaving.filter(({ place }) => place.column === column && place.row >= row)
+
 /** One pod in its part of the hall, or the empty place where none hangs. */
-export const podTile = (scene: Scene, place: Place, tenant: Tenant | undefined, hoses: Hoses, isBusy: boolean): string => {
+export const podTile = (scene: Scene, place: Place, tenant: Tenant | undefined, hoses: Hoses, isBusy: boolean, leaving: readonly Leaving[] = []): string => {
   const box = { x: leftOf(scene, place.column), y: place.row * TALL, width: TILE, height: TALL }
   const x = box.x + TILE / 2
-  const middleY = box.y + 8 + 148 * POD_SCALE
+  const middleOf = (row: number): number => row * TALL + 8 + 148 * POD_SCALE
+  const middleY = middleOf(place.row)
+  // Everybody faces Claude.
+  const mirror = place.column < scene.side ? '' : ' scale(-1 1)'
+  const out = passing(leaving, place)
+    .map(({ place: { row }, who }) => `<g transform="translate(${x} ${n(middleOf(row))})${mirror} scale(${POD_SCALE})">${exitSvg(who, Math.ceil(middleOf(row) / POD_SCALE + 115))}</g>`)
+    .join('')
   let inside = `<rect x="${box.x}" y="${box.y}" width="${TILE}" height="${TALL}" fill="url(#swarm)"/>${hosesIn(scene, hoses, box)}`
   let defs = ''
 
   if (tenant !== undefined) {
-    const { kind, who, sign, isPicked, robot } = tenant
+    const { kind, who, sign, isPicked, robot, exit } = tenant
     const glow = kind === 'on' ? '255,132,40' : kind === 'red' ? '255,50,30' : undefined
-    const pod = podSvg(kind, who, { isBare: true, robot }).replace(
+    const pod = podSvg(kind, who, { isBare: true, robot, exit }).replace(
       /^<svg [^>]*>/,
       `<svg x="-81.2" y="${n(-148 * POD_SCALE)}" width="162.4" height="200" viewBox="-108 -148 216 266">`,
     )
@@ -274,10 +288,12 @@ export const podTile = (scene: Scene, place: Place, tenant: Tenant | undefined, 
     defs = glow === undefined ? '' : radial('sglow', [x, middleY], 80, [`rgba(${glow},.55)`, `rgba(${glow},.4)`, `rgba(${glow},0)`], [0, 0.6, 1])
     inside +=
       (glow === undefined ? '' : `<circle cx="${x}" cy="${n(middleY)}" r="80" fill="url(#sglow)"/>`) +
-      // Everybody faces Claude.
-      `<g transform="translate(${x} ${n(middleY)})${place.column < scene.side ? '' : ' scale(-1 1)'}">${pod}` +
+      `<g transform="translate(${x} ${n(middleY)})${mirror}">${pod}` +
       `${isPicked ? '<path d="M0 -77C46 -77 59 -26 59 16C59 58 37 77 0 77C-37 77 -59 58 -59 16C-59 -26 -46 -77 0 -77Z" fill="none" stroke="#ffe3b3" stroke-width="1.6" opacity=".9"/>' : ''}</g>` +
+      out +
       signAt(scene, x, box.y + TALL - 5, kind, sign, isPicked)
+  } else {
+    inside += out
   }
 
   return tileOf(scene, box, isBusy, [scene.tileWidth, scene.tileHeight], inside, defs)

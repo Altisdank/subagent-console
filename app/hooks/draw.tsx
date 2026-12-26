@@ -22,7 +22,7 @@ import type {
 } from '../types'
 import type { Hose } from './core'
 import { CARD, EDGE_COLOR, ROW } from './crt'
-import type { PodKind } from './pods'
+import type { Exit, PodKind } from './pods'
 import type { Staff } from './staff'
 import { sentence } from './steps'
 import { count, fill, words } from './strings'
@@ -37,7 +37,7 @@ export type Press = (press: UiPressArgument) => Promise<void>
 
 /** Draws one agent's pod, and Claude above them, the way a surface can. */
 export type PodPictures = {
-  pod: (kind: PodKind, agentId: string, alt: string, isHeld: boolean) => RenderElement
+  pod: (kind: PodKind, agentId: string, alt: string, exit?: Exit) => RenderElement
   core: (hoses: readonly Hose[], isBusy: boolean) => RenderElement
   /** All of them in one hall, with a card about the one picked: the desktop app. */
   hall?: (inOrder: readonly ConsoleAgent[]) => RenderElement
@@ -55,6 +55,8 @@ const scrolling = (isScrolling: boolean) =>
 /** Up to a minute of silence is "Jobbar"; past it, "Tyst i 3 min". */
 const QUIET_MS = 60_000
 const LOST_MS = 24 * 60 * 60_000
+/** As long as the robot needs and it can take to notice: a tile drawn anew in this time plays it again. */
+const EXIT_MS = 10_000
 
 /** Rows of the list before "Visa alla", and the most it ever draws. */
 const LIST_ROWS = 30
@@ -166,6 +168,10 @@ const POD: Record<ConsoleStatus, PodKind> = {
 export const podKindOf = (agent: ConsoleAgent, now: number): PodKind =>
   isLost(agent, now) ? 'off' : isQuiet(agent, now) ? 'dim' : POD[agent.status]
 
+/** The robot takes whoever has just failed; the others that failed are gone. */
+export const exitOf = (agent: ConsoleAgent, now: number): Exit | undefined =>
+  podKindOf(agent, now) !== 'red' ? undefined : now - endOf(agent) < EXIT_MS ? 'now' : 'gone'
+
 export const hoseOf = (agent: ConsoleAgent, now: number): Hose => {
   const kind = podKindOf(agent, now)
 
@@ -272,17 +278,17 @@ const sectionsOf = (agents: readonly ConsoleAgent[], now: number): Section[] => 
 
 const endOf = (agent: ConsoleAgent): number => agent.endedAt ?? agent.lastAt
 
-/** At work first, then the latest done; what failed or was stopped hangs last. */
+/** At work first, then the latest to end, failed or not; what was stopped hangs last. */
 export const podOrder = (agents: readonly ConsoleAgent[], now: number): ConsoleAgent[] => {
-  const { sectionActive, sectionDone } = words.roster
+  const { sectionActive, sectionDone, sectionFailed } = words.roster
   const sections = sectionsOf(agents, now)
   const of = (title: string) => sections.find(section => section.title === title)?.agents ?? []
 
   return [
     ...of(sectionActive),
-    ...[...of(sectionDone)].sort((a, b) => endOf(b) - endOf(a)),
+    ...[...of(sectionDone), ...of(sectionFailed)].sort((a, b) => endOf(b) - endOf(a)),
     ...sections
-      .filter(({ title }) => title !== sectionActive && title !== sectionDone)
+      .filter(({ title }) => title !== sectionActive && title !== sectionDone && title !== sectionFailed)
       .flatMap(section => section.agents),
   ]
 }
@@ -390,14 +396,14 @@ export const listScreen = (
     }
   }
 
-  const podCard = (agent: ConsoleAgent, pictures: PodPictures, isHeld: boolean) => {
+  const podCard = (agent: ConsoleAgent, pictures: PodPictures) => {
     const status = statusText(agent, now)
     const button = buttonOf(agent)
     const image = pictures.pod(
       podKindOf(agent, now),
       agent.id,
       fill(words.pane.pod, { name: agent.name, status }),
-      isHeld,
+      exitOf(agent, now),
     )
     const mark = <Text color={colorOf(agent, now)}>{markOf(marks, agent, now)}</Text>
     const under = (
@@ -451,10 +457,6 @@ export const listScreen = (
   const flows = flowLines(agents)
   const inPods = podOrder(agents, now).slice(0, most)
   const inRow = Math.min(HOSES, Math.max(1, Math.floor((columns + 1) / (POD_CELLS + 1))))
-  // The robot is with whoever was done last.
-  const latest = inPods
-    .filter(agent => agent.status === 'completed')
-    .sort((a, b) => (b.endedAt ?? b.lastAt) - (a.endedAt ?? a.lastAt))[0]
   const isBusy = agents.some(agent => podKindOf(agent, now) === 'on')
 
   return (
@@ -493,7 +495,7 @@ export const listScreen = (
                 isBusy,
               )}
             <Box flexWrap="wrap" gap={1}>
-              {inPods.map(agent => podCard(agent, pod, agent === latest))}
+              {inPods.map(agent => podCard(agent, pod))}
             </Box>
           </Box>
         )}

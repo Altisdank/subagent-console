@@ -128,6 +128,8 @@ const shapes = (pose: Pose, skin: string, suit: string, back: string): string =>
   )
 }
 
+const ROUND = radial('round', [2, -5], 25, ['rgba(255,235,205,.28)', 'rgba(60,24,10,.05)', 'rgba(26,8,3,.75)'], [0, 0.45, 1])
+
 const person = (pose: Pose, skin: string): string => {
   const [hx, hy, turn] = BODY[pose].head
   const isAwake = pose === 'awake'
@@ -200,12 +202,29 @@ const bubbles = (who: number): string =>
     )
   }).join('')
 
+/** Loose cables in a pod with nobody in it. */
+const LOOSE = line('M-8 -92C-16 -30 -26 -10 -22 24M1 -92C2 -30 10 -10 3 35M10 -92C20 -30 46 -10 28 46', '#2f373c', 3)
+
+/** Seconds until the robot has hold of whoever failed (exit.ts). */
+export const GRAB = 1.9
+
+/** Whoever failed: on their way out with the robot, or gone. */
+export type Exit = 'now' | 'gone'
+
+/** Whoever failed, out of the pod, with ids of their own beside the pod's. */
+export const limpSvg = (who: number): string =>
+  `<defs>${linear('shade', [-20, -80], [26, 90], 'rgba(255,190,110,.34)', 'rgba(60,30,20,.12)', 'rgba(14,6,4,.74)')}${ROUND}<clipPath id="body">${shapes('limp', '#000', '#000', '#000').replaceAll(' fill="#000"', '')}</clipPath></defs>${person('limp', SKIN[who] ?? '')}`.replace(
+    /(id="|url\(#)(shade|round|body)/g,
+    '$1x$2',
+  )
+
 /**
  * One pod as an SVG document, with the robot (core.ts) in front of it if given.
  * `isPlain` leaves out what only blurs the picture when it is drawn small.
  * `isBare` leaves out the wall and the pipe, for a pod that hangs in a drawn hall.
+ * `exit` leaves out whoever failed, for 'now' once the robot has hold of them.
  */
-export const podSvg = (kind: PodKind, who: number, { isPlain = false, isBare = false, robot = '' } = {}): string => {
+export const podSvg = (kind: PodKind, who: number, { isPlain = false, isBare = false, robot = '', exit }: { isPlain?: boolean; isBare?: boolean; robot?: string; exit?: Exit | undefined } = {}): string => {
   const pose = POSE[kind]
   const isWired = !isPlain && (kind === 'on' || kind === 'dim' || kind === 'red')
   const halo = { on: '255,132,40', red: '255,50,30', open: '110,200,185', dim: '0,0,0', off: '0,0,0' }[kind]
@@ -225,14 +244,18 @@ export const podSvg = (kind: PodKind, who: number, { isPlain = false, isBare = f
     ([x, y]) =>
       `<circle cx="${x}" cy="${y}" r="3.8" fill="#0b0d0e"/><circle cx="${x}" cy="${y}" r="1.8" fill="${kind === 'on' ? '#ffd79a' : kind === 'red' ? '#ff5a3c' : '#6e6252'}"/>`,
   ).join('')
-  const someone =
-    kind === 'off'
-      ? line('M-8 -92C-16 -30 -26 -10 -22 24M1 -92C2 -30 10 -10 3 35M10 -92C20 -30 46 -10 28 46', '#2f373c', 3)
+  const body =
+    kind === 'off' || exit === 'gone'
+      ? LOOSE
       : `<g transform="translate(0 ${kind === 'open' ? 6 : 0})">${
           kind === 'on'
             ? '<animateTransform attributeName="transform" type="translate" values="0 -2;0 3;0 -2" dur="7s" repeatCount="indefinite"/>'
             : ''
         }${isWired ? hoses : ''}${person(pose, SKIN[who] ?? '')}${isWired ? ports : ''}</g>`
+  const someone =
+    exit === 'now'
+      ? `<g>${body}<set attributeName="display" to="none" begin="${GRAB}s"/></g><g display="none">${LOOSE}<set attributeName="display" to="inline" begin="${GRAB}s"/></g>`
+      : body
   const front = {
     on: ['rgba(255,180,90,.1)', 'rgba(200,80,20,.1)', 'rgba(90,24,6,.55)'],
     dim: ['rgba(60,40,30,.24)', 'rgba(30,20,16,.34)', 'rgba(14,8,6,.75)'],
@@ -254,7 +277,7 @@ export const podSvg = (kind: PodKind, who: number, { isPlain = false, isBare = f
     linear('front', [0, -92], [0, 92], ...front) +
     linear('sides', [-66, 0], [66, 0], 'rgba(0,0,0,.55)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,.6)') +
     linear('shade', [-20, -80], [26, 90], pose === 'awake' ? 'rgba(214,244,232,.3)' : 'rgba(255,190,110,.34)', 'rgba(60,30,20,.12)', 'rgba(14,6,4,.74)') +
-    radial('round', [2, -5], 25, ['rgba(255,235,205,.28)', 'rgba(60,24,10,.05)', 'rgba(26,8,3,.75)'], [0, 0.45, 1]) +
+    ROUND +
     radial('lamp', [0, -96], 24, [LAMP[kind], 'rgba(0,0,0,0)']) +
     `<clipPath id="glass"><path d="${egg()}"/></clipPath><clipPath id="body">${kind === 'off' ? '' : shapes(pose, '#000', '#000', '#000').replaceAll(' fill="#000"', '')}</clipPath></defs>` +
     (isBare

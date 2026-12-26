@@ -31,6 +31,7 @@ import {
   listAsText,
   listScreen,
   pickedCard,
+  exitOf,
   podKindOf,
   podOrder,
   statusText,
@@ -41,9 +42,10 @@ import type { Tail } from './files'
 import { CORE_HEIGHT, ROBOT, coreSvg, coreWidth } from './core'
 import { BLACK, PAPER, crt } from './crt'
 import { CORE_ROWS, POD_COLUMNS, POD_ROWS, coreCells, coreColumns, podCells } from './podcells'
+import { exitSvg } from './exit'
 import { POD_HEIGHT, POD_WIDTH, personOf, podSvg } from './pods'
 import { isActive, lookAgain, newRoster, pathOf } from './roster'
-import { faceSvg, middleTile, podTile, sceneFor, shaftOf } from './scene'
+import { faceSvg, middleTile, passing, podTile, sceneFor, shaftOf } from './scene'
 import type { Place } from './scene'
 import { staffOf } from './staff'
 import { addLines, newStory, pagesOf } from './steps'
@@ -374,12 +376,12 @@ function podsOf($: EngineInterface, e: RenderInput<'Pane'>): PodPictures {
     const { Raster } = $.ui.resolve(e)
 
     return {
-      pod: (kind, agentId, _, isHeld) => (
+      pod: (kind, agentId, _, exit) => (
         <Raster
           key={`pod:${agentId}`}
           columns={POD_COLUMNS}
           rows={POD_ROWS}
-          cells={podCells(kind, personOf(agentId), isHeld)}
+          cells={podCells(kind, personOf(agentId), exit)}
         />
       ),
       core: (hoses, isBusy) => (
@@ -395,12 +397,12 @@ function podsOf($: EngineInterface, e: RenderInput<'Pane'>): PodPictures {
   const { Box, Svg } = $.ui.resolve(e)
 
   return {
-    pod: (kind, agentId, alt, isHeld) => {
+    pod: (kind, agentId, alt, exit) => {
       const who = personOf(agentId)
 
       return (
         <Svg
-          source={once(`${kind}${who}${isHeld}`, () => podSvg(kind, who, { robot: isHeld ? ROBOT : '' }))}
+          source={once(`${kind}${who}${exit}`, () => podSvg(kind, who, { robot: exit === 'now' ? exitSvg(who, 270) : '', exit }))}
           alt={alt}
           width={POD_WIDTH}
           height={POD_HEIGHT}
@@ -462,6 +464,9 @@ async function hallOf(
     const isBusy = inOrder.some(isActive)
     const hoses = inOrder.map((agent, at) => ({ place: scene.places[at] as Place, hose: hoseOf(agent, now) }))
     const hosesKey = hoses.map(({ hose }) => hose).join()
+    const leaving = inOrder.flatMap((agent, at) =>
+      exitOf(agent, now) === 'now' ? [{ place: scene.places[at] as Place, who: personOf(agent.id) }] : [],
+    )
     const shared = `${scene.side}/${scene.rows}/${scene.tileWidth}/${isBusy}/${hosesKey}`
 
     const tile = (column: number, row: number) => {
@@ -470,9 +475,11 @@ async function hallOf(
       const who = agent === undefined ? nobody : (staff.get(agent.id) ?? nobody)
       const isPicked = agent !== undefined && agent.id === picked?.id
       const kind = agent === undefined ? 'off' : podKindOf(agent, now)
+      const exit = agent && exitOf(agent, now)
+      const out = passing(leaving, { column, row }).map(one => `${one.place.row}${one.who}`).join()
       const picture = (
         <Svg
-          source={once(`${shared}/${column}/${row}/${agent?.id}/${kind}/${who.name}/${isPicked}`, () =>
+          source={once(`${shared}/${column}/${row}/${agent?.id}/${kind}/${who.name}/${isPicked}/${exit}/${out}`, () =>
             podTile(
               scene,
               { column, row },
@@ -481,10 +488,12 @@ async function hallOf(
                 who: personOf(agent.id),
                 sign: [who.name, who.job],
                 isPicked,
-                robot: isPicked ? ROBOT : '',
+                robot: isPicked && exit !== 'now' ? ROBOT : '',
+                exit,
               },
               hoses,
               isBusy,
+              leaving,
             ),
           )}
           alt=""

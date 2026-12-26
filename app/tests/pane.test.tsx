@@ -7,6 +7,8 @@ import type { Engine } from 'claude-code/testing'
 
 import { joined, sessionFolder } from '../hooks/files'
 import { middleTile, podTile, sceneFor } from '../hooks/scene'
+import { exitOf, podOrder } from '../hooks/draw'
+import type { ConsoleAgent } from '../types'
 import { fill, words } from '../hooks/strings'
 import {
   DONE,
@@ -780,6 +782,30 @@ test('no tile of the hall is larger than a picture may be, and names are only te
   }
 })
 
+test('whoever has just failed is carried out through the tiles above, and is gone after that', () => {
+  const agent = (id: string, status: string, endedAt: number) => ({ id, status, endedAt, lastAt: endedAt }) as unknown as ConsoleAgent
+  const [old, failed, done] = [agent('a', 'completed', 1_000), agent('b', 'failed', 50_000), agent('c', 'completed', 60_000)]
+
+  expect(podOrder([old, failed, done] as ConsoleAgent[], 61_000).map(({ id }) => id)).toEqual(['c', 'b', 'a'])
+  expect(exitOf(failed as ConsoleAgent, 55_000)).toBe('now')
+  expect(exitOf(failed as ConsoleAgent, 90_000)).toBe('gone')
+  expect(exitOf(done as ConsoleAgent, 61_000)).toBe(undefined)
+
+  const scene = sceneFor(100, 30)
+  const leaving = [{ place: { column: 1, row: 1 }, who: 2 }]
+  const tile = (column: number, row: number, exit?: 'now' | 'gone') =>
+    podTile(scene, { column, row }, { kind: exit ? 'red' : 'on', who: 2, sign: ['Alva', 'Tester'], isPicked: false, robot: '', exit }, [], true, leaving)
+  const carried = 'id="xbody"'
+
+  expect(tile(1, 1, 'now')).toContain(carried)
+  expect(tile(1, 0)).toContain(carried)
+  expect(tile(1, 2)).not.toContain(carried)
+  expect(tile(0, 1)).not.toContain(carried)
+  expect(tile(1, 1, 'now').length).toBeLessThan(131_072)
+  // An empty pod has nobody in it: no mask, no face.
+  expect(tile(0, 0, 'gone')).not.toContain('#14181b')
+})
+
 test('the pods: everybody as a picture, one press from their work, and back', async ($, on) => {
   world(on)
   await opened($)
@@ -798,9 +824,9 @@ test('the pods: everybody as a picture, one press from their work, and back', as
       expect(core?.props.key).toBe('core')
     } else {
       expect(core?.props.alt).toBe(words.pane.core)
-      // Light runs in the hose of the one at work, and one pod has the robot.
+      // Light runs in the hose of the one at work, and nobody has failed: no robot.
       expect(String(core?.props.source)).toContain('animateMotion')
-      expect(pods.filter(one => String(one.props.source).includes('url(#hull)'))).toHaveLength(1)
+      expect(pods.filter(one => String(one.props.source).includes('url(#hull)'))).toHaveLength(0)
     }
     expect(await rows(ui)).toBe(4)
     if (surface !== 'terminal') {

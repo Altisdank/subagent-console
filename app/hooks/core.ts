@@ -1,5 +1,5 @@
 // The machine in the middle of the pods, which is Claude itself, with its hoses
-// down to the first row of pods, and the robot that comes to whoever was done
+// down to the first row of pods, and the robot that comes to whoever failed
 // last. Vector pictures after app/web/ui/podscene.mjs; see pods.ts.
 import { POD_WIDTH, line, linear, n, radial } from './pods'
 
@@ -111,8 +111,8 @@ export const coreSvg = (hoses: readonly Hose[], isBusy: boolean): string => {
   )
 }
 
-const arm = (side: number, k: 0 | 1 | 2): string => {
-  const open = [20, 34, 26][k] ?? 0
+const arm = (side: number, k: 0 | 1 | 2, isGripping: boolean): string => {
+  const open = (isGripping ? [-10, -14, -18] : [20, 34, 26])[k] ?? 0
   const ex = side * (64 + k * 9 + open * 0.5)
   const ey = [-34, -6, 26][k] ?? 0
   const hx = side * (44 + open + k * 3)
@@ -140,23 +140,27 @@ const arm = (side: number, k: 0 | 1 | 2): string => {
 
 const LENSES = [[0, 4, 9], [-16, -1, 5], [16, -1, 5], [-8, 15, 3.4], [8, 15, 3.4], [-24, -9, 3], [24, -9, 3]] as const
 
-/** The robot with its arms round a pod, in the space of a pod's picture. */
-export const ROBOT =
+const robot = (isGripping: boolean): string =>
   `<defs>${linear('hull', [-34, -44], [26, 30], '#a5b6be', '#414d54', '#12171a')}${radial('eyes', [0, 4], 46, ['rgba(255,140,50,.45)', 'rgba(255,140,50,0)'])}</defs>` +
   line('M0 -148V-120', '#040506', 13) +
   line('M0 -148V-120', '#20272b', 9) +
   line('M0 -148V-120', '#6d7c84', 2) +
   '<g transform="translate(0 -98) scale(.86)"><g><animateTransform attributeName="transform" type="translate" values="0 0;0 2.5;0 0" dur="5.5s" repeatCount="indefinite"/>' +
-  arm(-1, 2) +
-  arm(1, 2) +
-  arm(-1, 1) +
-  arm(1, 1) +
+  arm(-1, 2, isGripping) +
+  arm(1, 2, isGripping) +
+  arm(-1, 1, isGripping) +
+  arm(1, 1, isGripping) +
   '<path d="M-30 8C-40 -30 -18 -46 0 -46C18 -46 40 -30 30 8C20 26 -20 26 -30 8Z" fill="url(#hull)"/>' +
   line('M-31 -8Q0 -20 31 -8M-12 -44Q-17 -28 -14 -15M12 -44Q17 -28 14 -15', 'rgba(0,0,0,.6)', 1.6) +
   LENSES.map(
     ([x, y, r]) =>
       `<circle cx="${x}" cy="${y}" r="${r + 2}" fill="#050607"/><circle cx="${x}" cy="${y}" r="${n(r * 0.72)}" fill="#ff9b3d"/><circle cx="${n(x - r * 0.2)}" cy="${n(y - r * 0.24)}" r="${n(r * 0.2)}" fill="#fff"/>`,
   ).join('') +
-  arm(-1, 0) +
-  arm(1, 0) +
+  arm(-1, 0, isGripping) +
+  arm(1, 0, isGripping) +
   '<circle cy="4" r="46" fill="url(#eyes)"/></g></g>'
+
+/** The robot with its arms round a pod, in the space of a pod's picture. */
+export const ROBOT = robot(false)
+/** The robot with hold of somebody. */
+export const GRIP = robot(true)
