@@ -9,9 +9,10 @@
 //   steps.ts    one log as the steps of a page
 //   draw.tsx    the two screens
 //   pods.ts     the picture of one agent's pod; core.ts Claude above them and the
-//               robot; podcells.ts the same for a terminal; hall.ts how they hang
-//               in the desktop app
-//   crt.tsx     the black screen with green letters
+//               robot; podcells.ts the same for a terminal; scene.ts the hall
+//               of the desktop app
+//   staff.ts    the name and the job each one has in it
+//   crt.tsx     the dark look: warm in the app, green on black in a terminal
 //   register.tsx (this file)  the command, the tool, the clock and the presses
 //
 // It only reads. It hooks nothing of Claude's own work: no model request, no
@@ -20,19 +21,35 @@ import { atom, memberOf, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderInput, RenderSurface } from 'claude-code'
 
 import type { ConsoleAgent, ConsolePage, ConsoleView } from '../types'
-import { MARKS, PLAIN_MARKS, detailScreen, glance, goneScreen, listAsText, listScreen } from './draw'
-import type { PodPictures, Press } from './draw'
+import {
+  MARKS,
+  PLAIN_MARKS,
+  detailScreen,
+  glance,
+  goneScreen,
+  hoseOf,
+  listAsText,
+  listScreen,
+  pickedCard,
+  podKindOf,
+  podOrder,
+  statusText,
+} from './draw'
+import type { PodPictures, Press, Table } from './draw'
 import { readNewLines, tailOf } from './files'
 import type { Tail } from './files'
 import { CORE_HEIGHT, ROBOT, coreSvg, coreWidth } from './core'
-import { BLACK, crt } from './crt'
-import { hallFor, labelHeight, labelSvg, railSvg, tallOf, titleSvg } from './hall'
+import { BLACK, PAPER, crt } from './crt'
 import { CORE_ROWS, POD_COLUMNS, POD_ROWS, coreCells, coreColumns, podCells } from './podcells'
 import { POD_HEIGHT, POD_WIDTH, personOf, podSvg } from './pods'
 import { isActive, lookAgain, newRoster, pathOf } from './roster'
+import { faceSvg, middleTile, podTile, sceneFor, shaftOf } from './scene'
+import type { Place } from './scene'
+import { staffOf } from './staff'
 import { addLines, newStory, pagesOf } from './steps'
 import type { Story } from './steps'
 import { words } from './strings'
+import { oneLine } from './text'
 
 const PANE = 'console'
 const POLL_MS = 2000
@@ -44,8 +61,10 @@ const STORIES = 6
 const DOCK_COLUMNS = 110
 /** With fewer rows than this a header that stays put would leave no room to read. */
 const ROOMY_ROWS = 18
-/** Black round the screen of the desktop app, in cells. */
+/** Room round the screen of the desktop app, in cells. */
 const EDGE = 2
+/** The last steps the card under the pods shows. */
+const CARD_STEPS = 12
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
 // ---------------------------------------------------------------------------
@@ -66,10 +85,10 @@ const agentsHere = atom({ plugin: 'subagent-console', key: 'agents' } as const, 
   shape: 'agents-1',
 })
 const pageOf = atom({ plugin: 'subagent-console', key: 'page' } as const, EMPTY, {
-  shape: 'page-1',
+  shape: 'page-2',
 })
 const viewOf = atom({ plugin: 'subagent-console', key: 'view' } as const, LIST, {
-  shape: 'view-2',
+  shape: 'view-3',
 })
 
 // ---------------------------------------------------------------------------
@@ -152,12 +171,25 @@ async function storyOf($: EngineInterface, agentId: string): Promise<OpenStory |
   return mine
 }
 
-async function pageFor(
-  $: EngineInterface,
-  view: Extract<ConsoleView, { screen: 'detail' }>,
-): Promise<ConsolePage> {
-  const { agentId } = view
+/** Whose card stands under the pods: the one pressed, else the first at work. */
+function pickedOf(
+  view: ConsoleView,
+  agents: readonly ConsoleAgent[],
+  now: number,
+): ConsoleAgent | undefined {
+  const pickedId = view.screen === 'list' ? view.pickedId : undefined
+
+  return agents.find(one => one.id === pickedId) ?? podOrder(agents, now)[0]
+}
+
+async function pageFor($: EngineInterface, view: ConsoleView): Promise<ConsolePage> {
   const agents = await read($, agentsHere)
+  const isCard = view.screen === 'list'
+  const agentId = isCard ? pickedOf(view, agents, await $.clock.now())?.id : view.agentId
+
+  if (agentId === undefined) {
+    return EMPTY
+  }
   const agent = agents.find(one => one.id === agentId)
   let open: OpenStory | undefined
 
@@ -172,7 +204,7 @@ async function pageFor(
   const { story, tail } = open
   const { pages, steps, reportPage } = pagesOf(
     story,
-    new Set(view.opened),
+    new Set(isCard ? [] : view.opened),
     {
       // Gone quiet is not over: its last call may still be running.
       isOver: agent !== undefined && !isActive(agent) && agent.status !== 'stalled',
@@ -181,6 +213,24 @@ async function pageFor(
     (callId, childId) =>
       agents.find(one => one.id === childId || (callId !== '' && one.toolUseId === callId))?.id,
   )
+  if (isCard) {
+    const rows = pages.flat()
+    const task = rows.find(row => row.kind === 'prompt' && row.role === 'task')
+
+    return {
+      state: 'card',
+      agentId,
+      task: task?.kind === 'prompt' ? oneLine(task.text, 400) : '',
+      rows: rows
+        .filter(row => row.kind === 'tool' || (row.kind !== 'prompt' && row.kind !== 'thinking' && !('isPart' in row)))
+        .slice(-CARD_STEPS)
+        .reverse()
+        .map(row =>
+          row.kind === 'tool' ? { ...row, got: '' } : { ...row, text: oneLine(row.text, 300) },
+        ),
+      tools: story.steps.filter(step => step.kind === 'tool').length,
+    }
+  }
   const page = view.page === 'last' ? pages.length - 1 : Math.min(view.page, pages.length - 1)
 
   return {
@@ -208,7 +258,7 @@ async function pageFor(
 async function publishPage($: EngineInterface, surface: RenderSurface): Promise<void> {
   const view = await read($, memberOf(viewOf, { requestId: surface }))
 
-  if (view.screen !== 'detail') {
+  if (view.screen === 'list' && !(view.isPods && surface === 'desktop')) {
     return
   }
   const page = await pageFor($, view)
@@ -234,8 +284,12 @@ async function go($: EngineInterface, surface: RenderSurface, view: ConsoleView)
  * Brings a place in the pane into view. A nicety, never a condition: a surface
  * may refuse it, so neither outcome may fail the press that asked.
  */
-function scrollTo($: EngineInterface, to: 'start' | 'end' | { key: string }): Promise<void> {
-  return $.ui.scroll({ in: PANE, to, block: 'start' }).then(
+function scrollTo(
+  $: EngineInterface,
+  to: 'start' | 'end' | { key: string },
+  block: 'start' | 'nearest' = 'start',
+): Promise<void> {
+  return $.ui.scroll({ in: PANE, to, block }).then(
     () => undefined,
     () => undefined,
   )
@@ -339,49 +393,8 @@ function podsOf($: EngineInterface, e: RenderInput<'Pane'>): PodPictures {
     }
   }
   const { Box, Svg } = $.ui.resolve(e)
-  const hall = hallFor(e.props.bodyColumns - EDGE * 2)
 
   return {
-    ...(e.surface !== 'desktop'
-      ? {}
-      : {
-          hall: {
-            ...hall,
-            hang: (agent, kind, under, isHeld, width) => {
-              const who = personOf(agent.id)
-
-              return (
-                <Box flexDirection="column">
-                  <Svg
-                    source={once(`hall${kind}${who}${isHeld}`, () =>
-                      podSvg(kind, who, { robot: isHeld ? ROBOT : '', isHall: true }),
-                    )}
-                    alt=""
-                    width={width}
-                    height={tallOf(width)}
-                  />
-                  <Svg
-                    source={labelSvg(kind, agent.name, under, width)}
-                    alt={`${agent.name}. ${under}`}
-                    width={width}
-                    height={labelHeight(width)}
-                  />
-                </Box>
-              )
-            },
-            rail: width => (
-              <Svg source={once(`rail${width}`, () => railSvg(width))} alt="" width={width} height={tallOf(width)} />
-            ),
-            over: (hoses, isBusy) => (
-              <Svg
-                source={once(`hall${hoses.join()}${isBusy}`, () => coreSvg(hoses, isBusy, true))}
-                alt={words.pane.core}
-                width={hall.width}
-                height={hall.coreHeight}
-              />
-            ),
-          },
-        }),
     pod: (kind, agentId, alt, isHeld) => {
       const who = personOf(agentId)
 
@@ -405,7 +418,7 @@ function podsOf($: EngineInterface, e: RenderInput<'Pane'>): PodPictures {
   }
 }
 
-/** The pane is black on the two surfaces where every color in it is ours to set. */
+/** The pane is dark on the two surfaces where every color in it is ours to set. */
 async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeader: boolean) {
   const { Box } = $.ui.resolve(e)
   const isDark = e.surface === 'desktop' || e.surface === 'terminal'
@@ -414,7 +427,7 @@ async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeade
   return isDark && e.props.placement !== 'widget' ? (
     <Box
       flexDirection="column"
-      backgroundColor={BLACK}
+      backgroundColor={e.surface === 'desktop' ? PAPER : BLACK}
       {...(e.surface === 'desktop' ? { padding: EDGE, minHeight: e.props.scroll.bodyRows } : {})}
     >
       {screen}
@@ -424,14 +437,126 @@ async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeade
   )
 }
 
-function titleOf($: EngineInterface, e: RenderInput<'Pane'>) {
+/** The pods of the desktop app: one hall of tiles, and a card about the one picked. */
+async function hallOf(
+  $: EngineInterface,
+  e: RenderInput<'Pane'>,
+  table: Table,
+  press: { pick: (agent: ConsoleAgent) => Press; read: (agent: ConsoleAgent) => Press },
+): Promise<PodPictures['hall']> {
   if (e.surface !== 'desktop') {
     return undefined
   }
-  const { Svg } = $.ui.resolve(e)
-  const title = words.roster.title.toUpperCase()
+  const { Box, Button, Svg } = $.ui.resolve(e)
+  const now = await $.clock.now()
+  const view = await read($, memberOf(viewOf, { requestId: e.surface }))
+  const page = await read($, memberOf(pageOf, { requestId: e.surface }))
+  const everybody = await read($, agentsHere)
+  const picked = pickedOf(view, everybody, now)
+  const staff = staffOf(everybody)
+  const nobody = { name: '', job: '' }
+  const columns = e.props.bodyColumns - EDGE * 2
 
-  return <Svg source={once('title', () => titleSvg(title))} alt={words.roster.title} width={190} height={24} />
+  return inOrder => {
+    const scene = sceneFor(columns, inOrder.length)
+    const isBusy = inOrder.some(isActive)
+    const hoses = inOrder.map((agent, at) => ({ place: scene.places[at] as Place, hose: hoseOf(agent, now) }))
+    const hosesKey = hoses.map(({ hose }) => hose).join()
+    const shared = `${scene.side}/${scene.rows}/${scene.tileWidth}/${isBusy}/${hosesKey}`
+
+    const tile = (column: number, row: number) => {
+      const at = scene.places.findIndex(place => place.column === column && place.row === row)
+      const agent = inOrder[at]
+      const who = agent === undefined ? nobody : (staff.get(agent.id) ?? nobody)
+      const isPicked = agent !== undefined && agent.id === picked?.id
+      const kind = agent === undefined ? 'off' : podKindOf(agent, now)
+      const picture = (
+        <Svg
+          source={once(`${shared}/${column}/${row}/${agent?.id}/${kind}/${who.name}/${isPicked}`, () =>
+            podTile(
+              scene,
+              { column, row },
+              agent && {
+                kind,
+                who: personOf(agent.id),
+                sign: [who.name, who.job],
+                isPicked,
+                robot: isPicked ? ROBOT : '',
+              },
+              hoses,
+              isBusy,
+            ),
+          )}
+          alt=""
+          width={scene.tileWidth}
+          height={scene.tileHeight}
+        />
+      )
+
+      return agent === undefined ? (
+        picture
+      ) : (
+        <Button
+          key={`pick:${agent.id}`}
+          plain
+          label={`${who.name}, ${who.job}. ${agent.name}: ${statusText(agent, now)}`}
+          onPress={press.pick(agent)}
+        >
+          {picture}
+        </Button>
+      )
+    }
+    const half = (from: number) => (
+      <Box flexDirection="column">
+        {Array.from({ length: scene.rows }, (_, row) => (
+          <Box>{Array.from({ length: scene.side }, (__, at) => tile(from + at, row))}</Box>
+        ))}
+      </Box>
+    )
+
+    return (
+      <Box flexDirection="column" gap={1} paddingTop={0.5}>
+        <Box justifyContent="center">
+          {half(0)}
+          <Box flexDirection="column">
+            {shaftOf(scene).map(piece => (
+              <Svg
+                source={once(`${shared}/shaft${piece[0]}`, () =>
+                  middleTile(scene, piece, ['Claude', words.pods.job_lead], hoses, isBusy),
+                )}
+                alt={piece[0] === 0 ? words.pane.core : ''}
+                width={scene.middleWidth}
+                height={scene.tileHeight * piece[1]}
+              />
+            ))}
+          </Box>
+          {half(scene.side)}
+        </Box>
+        {picked !== undefined &&
+          pickedCard(
+            table,
+            {
+              agent: picked,
+              staff: staff.get(picked.id) ?? nobody,
+              face: (
+                <Svg
+                  source={once(`face/${podKindOf(picked, now)}/${personOf(picked.id)}`, () =>
+                    faceSvg(podKindOf(picked, now), personOf(picked.id)),
+                  )}
+                  alt=""
+                  width={60}
+                  height={60}
+                />
+              ),
+              page,
+              now,
+              isNarrow: columns < 80,
+            },
+            press.read(picked),
+          )}
+      </Box>
+    )
+  }
 }
 
 async function screenOf($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeader: boolean) {
@@ -472,6 +597,17 @@ async function screenOf($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeade
     }
 
   if (view.screen === 'list') {
+    const hall = view.isPods
+      ? await hallOf($, e, table, {
+          pick: agent => async press => {
+            await go($, press.surface, { ...view, pickedId: agent.id })
+            // In a low or narrow pane it stands below what is seen.
+            await scrollTo($, { key: 'card' }, 'nearest')
+          },
+          read: agent => openAgent(agent, isActive(agent)),
+        })
+      : undefined
+
     return listScreen(
       table,
       marks,
@@ -480,8 +616,7 @@ async function screenOf($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeade
         now,
         columns: e.props.bodyColumns,
         isWhole: view.isWhole,
-        pod: view.isPods ? podsOf($, e) : undefined,
-        title: titleOf($, e),
+        pod: view.isPods ? { ...podsOf($, e), ...(hall === undefined ? {} : { hall }) } : undefined,
         isKeyed,
         isHeaderFixed,
         mainAgentId: e.props.view.agentId,
@@ -495,7 +630,12 @@ async function screenOf($: EngineInterface, e: RenderInput<'Pane'>, canHoldHeade
   }
 
   const back: Press = async press => {
-    await go($, press.surface, { screen: 'list', isWhole: view.isWhole, isPods: view.isPods })
+    await go($, press.surface, {
+      screen: 'list',
+      isWhole: view.isWhole,
+      isPods: view.isPods,
+      pickedId: view.agentId,
+    })
     await focusOn($, `open:${view.agentId}`)
   }
   const agent = agents.find(one => one.id === view.agentId)

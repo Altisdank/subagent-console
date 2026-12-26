@@ -25,7 +25,7 @@ const ring = (id: string, r: number, width: number): string =>
   `<circle r="${r}" fill="none" stroke="url(#${id})" stroke-width="${width}"/>`
 
 /** The wheel alone, round 0,0 and 256 across. */
-const wheel = (isBusy: boolean, ember = 0.4): string =>
+export const wheel = (isBusy: boolean, ember = 0.4): string =>
   '<circle r="118" fill="#0a0c0d"/>' +
   ring('ring1', 111, 13) +
   ring('ring2', 92, 16) +
@@ -47,7 +47,7 @@ const wheel = (isBusy: boolean, ember = 0.4): string =>
 const ringOf = (id: string, r: number, a: string, b: string): string =>
   linear(id, [-r, -r], [r, r], a, b, '#1c2124', a)
 
-const DEFS =
+export const WHEEL_DEFS =
   ringOf('ring1', 78, '#5a676e', '#0b0d0f') +
   ringOf('ring2', 65, '#22292d', '#07090a') +
   ringOf('ring3', 51, '#6d7b82', '#121618') +
@@ -58,7 +58,7 @@ const DEFS =
 
 /** The wheel by itself, for the small picture a terminal gets. */
 export const wheelSvg = (isBusy: boolean): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-132 -132 264 264" width="264" height="264"><defs>${DEFS}</defs>${wheel(isBusy)}</svg>`
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-132 -132 264 264" width="264" height="264"><defs>${WHEEL_DEFS}</defs>${wheel(isBusy)}</svg>`
 
 const hose = (at: number, x: number, middle: number, isLit: boolean): string => {
   const side = Math.abs(x - middle) < 60 ? 0 : Math.sign(x - middle)
@@ -89,27 +89,25 @@ const hose = (at: number, x: number, middle: number, isLit: boolean): string => 
     .join('')
 }
 
-/** Claude over the first row of pods, or over the hall of the desktop app, where they stand closer. */
-export const coreSvg = (hoses: readonly Hose[], isBusy: boolean, isHall = false): string => {
-  const wide = isHall ? hoses.length * (POD_WIDTH + GAP) : coreWidth(hoses.length)
-  const width = wide / SCALE
+/** Claude over the first row of pods. */
+export const coreSvg = (hoses: readonly Hose[], isBusy: boolean): string => {
+  const width = coreWidth(hoses.length) / SCALE
   const height = CORE_HEIGHT / SCALE
   const middle = width / 2
 
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(width)} ${n(height)}" width="${wide}" height="${CORE_HEIGHT}"><defs>${DEFS}` +
-    linear('hall', [0, 0], [0, height], ...(isHall ? ['#020403', '#020403'] : ['#05070a', '#101619', '#0b1116'])) +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(width)} ${n(height)}" width="${coreWidth(hoses.length)}" height="${CORE_HEIGHT}"><defs>${WHEEL_DEFS}` +
+    linear('hall', [0, 0], [0, height], '#05070a', '#101619', '#0b1116') +
     linear('shaft', [middle - 34, 0], [middle + 34, 0], '#050607', '#333c41', '#0d1012', '#050607') +
-    radial('halo', [middle, MIDDLE], isHall ? 230 : 300, [`rgba(255,120,34,${isBusy ? 0.4 : isHall ? 0.22 : 0.08})`, 'rgba(255,120,34,0)']) +
-    (isHall ? linear('dusk', [0, 0], [0, 70], '#020403', 'rgba(2,4,3,0)') : '') +
-    `</defs><rect width="${n(width)}" height="${n(height)}" rx="${isHall ? 0 : 12}" fill="url(#hall)"/>` +
-    `<path d="M${n(middle - 32)} 0h64v${n(height)}h-64Z" fill="url(#shaft)"/><rect width="${n(width)}" height="${n(height)}" rx="${isHall ? 0 : 12}" fill="url(#halo)"/>${isHall ? `<rect width="${n(width)}" height="70" fill="url(#dusk)"/>` : ''}` +
+    radial('halo', [middle, MIDDLE], 300, [`rgba(255,120,34,${isBusy ? 0.4 : 0.08})`, 'rgba(255,120,34,0)']) +
+    `</defs><rect width="${n(width)}" height="${n(height)}" rx="12" fill="url(#hall)"/>` +
+    `<path d="M${n(middle - 32)} 0h64v${n(height)}h-64Z" fill="url(#shaft)"/><rect width="${n(width)}" height="${n(height)}" rx="12" fill="url(#halo)"/>` +
     hoses
       .map((one, at) =>
-        one === 'none' ? '' : hose(at, (at * (POD_WIDTH + GAP) + (isHall ? GAP / 2 : 0) + POD_WIDTH / 2) / SCALE, middle, one === 'lit'),
+        one === 'none' ? '' : hose(at, (at * (POD_WIDTH + GAP) + POD_WIDTH / 2) / SCALE, middle, one === 'lit'),
       )
       .join('') +
-    `<g transform="translate(${n(middle)} ${MIDDLE}) scale(.8)">${wheel(isBusy, isHall ? 0.8 : 0.4)}</g></svg>`
+    `<g transform="translate(${n(middle)} ${MIDDLE}) scale(.8)">${wheel(isBusy)}</g></svg>`
   )
 }
 

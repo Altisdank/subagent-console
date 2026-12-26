@@ -82,7 +82,10 @@ export type ConsoleNote = 'report' | 'message' | 'notice'
  * One row of an agent's workflow, as a page draws it. A long text is several
  * rows (`isPart`: not the first); `cut` counts the characters left out.
  */
-export type ConsoleRow =
+export type ConsoleRow = {
+  /** When it was written, where the log says. */
+  at?: number
+} & (
   | {
       kind: 'prompt'
       id: string
@@ -115,6 +118,7 @@ export type ConsoleRow =
       /** The subagent this step started, when its log is here. */
       childId?: string
     }
+)
 
 /** Whether the log holds the words of the agent's thinking. */
 export type ConsoleThinking = 'all' | 'some' | 'none' | 'untold'
@@ -122,6 +126,8 @@ export type ConsoleThinking = 'all' | 'some' | 'none' | 'untold'
 /** The page one surface shows of one agent: all the detail screen draws. */
 export type ConsolePage =
   | { state: 'empty' }
+  /** The card under the pods: the task, and the last steps, newest first. */
+  | { state: 'card'; agentId: string; task: string; rows: ConsoleRow[]; tools: number }
   | { state: 'unreadable'; agentId: string }
   | {
       state: 'ready'
@@ -140,7 +146,13 @@ export type ConsolePage =
 
 /** Which screen a surface shows: the list, or one agent's workflow. */
 export type ConsoleView =
-  | { screen: 'list'; isWhole: boolean; isPods: boolean }
+  | {
+      screen: 'list'
+      isWhole: boolean
+      isPods: boolean
+      /** Whose work is written out under the pods; absent, the first one's. */
+      pickedId?: string
+    }
   | {
       screen: 'detail'
       agentId: string

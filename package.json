@@ -1,6 +1,6 @@
 {
   "name": "subagent-console",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Subagent Console for Claude: see every Claude Code subagent and read each one's whole workflow, live. Read-only, runs on your own computer.",
   "type": "module",
   "bin": {

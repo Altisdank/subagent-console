@@ -21,9 +21,9 @@ import type {
   ConsoleStatus,
 } from '../types'
 import type { Hose } from './core'
-import type { Hall } from './hall'
+import { CARD, EDGE_COLOR, ROW } from './crt'
 import type { PodKind } from './pods'
-import { isActive } from './roster'
+import type { Staff } from './staff'
 import { sentence } from './steps'
 import { count, fill, words } from './strings'
 import { ago, compact, duration, fitTables, modelName, oneLine, roughly } from './text'
@@ -39,12 +39,8 @@ export type Press = (press: UiPressArgument) => Promise<void>
 export type PodPictures = {
   pod: (kind: PodKind, agentId: string, alt: string, isHeld: boolean) => RenderElement
   core: (hoses: readonly Hose[], isBusy: boolean) => RenderElement
-  /** Where the pods hang side by side under Claude: the desktop app. */
-  hall?: Hall & {
-    hang: (agent: ConsoleAgent, kind: PodKind, under: string, isHeld: boolean, width: number) => RenderElement
-    rail: (width: number) => RenderElement
-    over: (hoses: readonly Hose[], isBusy: boolean) => RenderElement
-  }
+  /** All of them in one hall, with a card about the one picked: the desktop app. */
+  hall?: (inOrder: readonly ConsoleAgent[]) => RenderElement
 }
 
 /** The scrolling Box's right padding: where the terminal's scrollbar shows. */
@@ -143,7 +139,7 @@ const quietOf = (agent: ConsoleAgent, now: number): number =>
 const isLost = (agent: ConsoleAgent, now: number): boolean =>
   agent.status === 'stalled' && quietOf(agent, now) > LOST_MS
 
-const isQuiet = (agent: ConsoleAgent, now: number): boolean =>
+export const isQuiet = (agent: ConsoleAgent, now: number): boolean =>
   agent.status === 'stalled' || quietOf(agent, now) > QUIET_MS
 
 const markOf = (marks: Marks, agent: ConsoleAgent, now: number): string =>
@@ -167,8 +163,14 @@ const POD: Record<ConsoleStatus, PodKind> = {
   stalled: 'dim',
 }
 
-const podKindOf = (agent: ConsoleAgent, now: number): PodKind =>
+export const podKindOf = (agent: ConsoleAgent, now: number): PodKind =>
   isLost(agent, now) ? 'off' : isQuiet(agent, now) ? 'dim' : POD[agent.status]
+
+export const hoseOf = (agent: ConsoleAgent, now: number): Hose => {
+  const kind = podKindOf(agent, now)
+
+  return kind === 'on' ? 'lit' : kind === 'off' ? 'none' : 'dark'
+}
 
 /** Never "klar" for silence: it says how long nothing has been written. */
 export const statusText = (agent: ConsoleAgent, now: number): string => {
@@ -208,7 +210,7 @@ export const activityText = (agent: ConsoleAgent): string => {
   }
 }
 
-const took = (agent: ConsoleAgent, now: number): string => {
+export const took = (agent: ConsoleAgent, now: number): string => {
   if (agent.startedAt === undefined || agent.status === 'pending') {
     return ''
   }
@@ -266,6 +268,23 @@ const sectionsOf = (agents: readonly ConsoleAgent[], now: number): Section[] => 
   ]
     .map(title => ({ title, agents: agents.filter(agent => titleOf(agent) === title) }))
     .filter(section => section.agents.length > 0)
+}
+
+const endOf = (agent: ConsoleAgent): number => agent.endedAt ?? agent.lastAt
+
+/** At work first, then the latest done; what failed or was stopped hangs last. */
+export const podOrder = (agents: readonly ConsoleAgent[], now: number): ConsoleAgent[] => {
+  const { sectionActive, sectionDone } = words.roster
+  const sections = sectionsOf(agents, now)
+  const of = (title: string) => sections.find(section => section.title === title)?.agents ?? []
+
+  return [
+    ...of(sectionActive),
+    ...[...of(sectionDone)].sort((a, b) => endOf(b) - endOf(a)),
+    ...sections
+      .filter(({ title }) => title !== sectionActive && title !== sectionDone)
+      .flatMap(section => section.agents),
+  ]
 }
 
 /** Each workflow run in one line: its name and how far it has come. */
@@ -342,8 +361,6 @@ export const listScreen = (
     isWhole: boolean
     /** Draws a pod, where the person chose pods over rows. */
     pod: PodPictures | undefined
-    /** The title drawn as a picture, where the surface can. */
-    title: RenderElement | undefined
     /** The pane has the keyboard, on the terminal: the key hints help. */
     isKeyed: boolean
     /** The title stays put while the rows scroll; else the whole tree scrolls. */
@@ -367,8 +384,7 @@ export const listScreen = (
       // What a Button says changes (an age, a count), so its address is the `key`.
       key: `open:${agent.id}`,
       plain: true as const,
-      // The desktop app draws a light key beside each: left out there.
-      ...(at < 9 && seen.title === undefined ? { hotkey: String(at + 1) } : {}),
+      ...(at < 9 ? { hotkey: String(at + 1) } : {}),
       ...(at === 0 ? { autoFocus: true as const } : {}),
       onPress: press.open(agent),
     }
@@ -433,104 +449,18 @@ export const listScreen = (
 
   const sections = sectionsOf(agents, now)
   const flows = flowLines(agents)
-  // At work first, then the latest done; what failed or was stopped hangs last.
-  const inPods = [words.roster.sectionActive, words.roster.sectionDone]
-    .flatMap(title => sections.filter(section => section.title === title))
-    .flatMap(section =>
-      section.title === words.roster.sectionDone
-        ? [...section.agents].sort((a, b) => (b.endedAt ?? b.lastAt) - (a.endedAt ?? a.lastAt))
-        : section.agents,
-    )
-    .concat(
-      sections
-        .filter(({ title }) => title !== words.roster.sectionActive && title !== words.roster.sectionDone)
-        .flatMap(section => section.agents),
-    )
-    .slice(0, most)
+  const inPods = podOrder(agents, now).slice(0, most)
   const inRow = Math.min(HOSES, Math.max(1, Math.floor((columns + 1) / (POD_CELLS + 1))))
   // The robot is with whoever was done last.
   const latest = inPods
     .filter(agent => agent.status === 'completed')
     .sort((a, b) => (b.endedAt ?? b.lastAt) - (a.endedAt ?? a.lastAt))[0]
-  const hoseOf = (agent: ConsoleAgent): Hose => {
-    const kind = podKindOf(agent, now)
-
-    return kind === 'on' ? 'lit' : kind === 'off' ? 'none' : 'dark'
-  }
   const isBusy = agents.some(agent => podKindOf(agent, now) === 'on')
-
-  const hallOf = (hall: NonNullable<PodPictures['hall']>) => {
-    const active = inPods.filter(agent => isActive(agent) && !isLost(agent, now))
-    // The latest done has the last large place, beside those at work.
-    const front = inPods
-      .filter(agent => agent !== latest)
-      .slice(0, hall.inFront - (latest === undefined ? 0 : 1))
-      .concat(latest ?? [])
-    const inOrder = active.length === 0 && latest !== undefined ? [latest, ...front.slice(0, -1)] : front
-    const others = inPods.filter(agent => !front.includes(agent))
-    const rows = [inOrder]
-
-    for (let at = 0; at < others.length; at += hall.inRow) {
-      rows.push(others.slice(at, at + hall.inRow))
-    }
-
-    return (
-      <Box flexDirection="column" paddingTop={1}>
-        {hall.over(
-          Array.from({ length: hall.inFront }, (_, at) => {
-            const agent = inOrder[at]
-
-            return agent === undefined ? 'none' : hoseOf(agent)
-          }),
-          isBusy,
-        )}
-        {rows.map((agentsInRow, at) => {
-          const width = at === 0 ? hall.front : hall.small
-
-          return (
-            <Box alignItems="flex-start">
-              {agentsInRow.map(agent => {
-                const status = statusText(agent, now)
-
-                return (
-                  <Box flexShrink={0}>
-                    <Button
-                      key={`open:${agent.id}`}
-                      plain
-                      label={fill(words.pane.pod, { name: agent.name, status })}
-                      onPress={press.open(agent)}
-                    >
-                      {hall.hang(
-                        agent,
-                        podKindOf(agent, now),
-                        isQuiet(agent, now)
-                          ? status
-                          : activityText(agent) || detailsOf(agent, now, POD_CELLS, false),
-                        agent === latest,
-                        width,
-                      )}
-                    </Button>
-                  </Box>
-                )
-              })}
-              {Array.from(
-                { length: (at === 0 ? hall.inFront : hall.inRow) - agentsInRow.length },
-                () => <Box flexShrink={0}>{hall.rail(width)}</Box>,
-              )}
-            </Box>
-          )
-        })}
-      </Box>
-    )
-  }
-  const done = agents.filter(agent => agent.status === 'completed').length
-  const cells = Math.min(40, columns - 12)
-  const filled = Math.round((cells * done) / Math.max(1, agents.length))
 
   return (
     <Box flexDirection="column">
       <Box justifyContent="space-between" columnGap={1} paddingRight={GUTTER}>
-        {seen.title ?? <Text weight="semibold">{words.roster.title}</Text>}
+        <Text weight="semibold" size="heading">{words.roster.title}</Text>
         {agents.length > 0 && (
           <Button
             key="look"
@@ -541,12 +471,6 @@ export const listScreen = (
         )}
       </Box>
       {agents.length > 0 && <Text dimColor>{summaryText(agents)}</Text>}
-      {agents.length > 0 && seen.title !== undefined && (
-        <Text>
-          [{'█'.repeat(filled)}
-          <Text dimColor>{'░'.repeat(cells - filled)}</Text>] {done}/{agents.length}
-        </Text>
-      )}
       {flows.map(line => (
         <Text dimColor wrap="truncate-end">
           {line}
@@ -559,13 +483,13 @@ export const listScreen = (
             <Text dimColor>{words.empty.noConversationsBody}</Text>
           </Box>
         )}
-        {pod?.hall !== undefined && inPods.length > 0 && hallOf(pod.hall)}
+        {pod?.hall !== undefined && inPods.length > 0 && pod.hall(inPods)}
         {pod !== undefined && pod.hall === undefined && (
           // No headings: a pod shows how it is going, and they stand close.
           <Box flexDirection="column" paddingTop={1}>
             {inPods.length > 0 &&
               pod.core(
-                inPods.slice(0, inRow).map(hoseOf),
+                inPods.slice(0, inRow).map(agent => hoseOf(agent, now)),
                 isBusy,
               )}
             <Box flexWrap="wrap" gap={1}>
@@ -916,6 +840,109 @@ const thinkingNote = (
           <Text dimColor>{words.pane.thinkingAsk}</Text>
         </Box>
       )}
+    </Box>
+  )
+}
+
+/** Under the pods: who the picked one is, what it was asked, and its last steps. */
+export const pickedCard = (
+  table: Table,
+  seen: {
+    agent: ConsoleAgent
+    staff: Staff
+    face: RenderElement
+    page: ConsolePage
+    now: number
+    /** Too narrow for two columns. */
+    isNarrow: boolean
+  },
+  readAll: Press,
+) => {
+  const { Box, Text, Button } = table
+  const { agent, staff, page, now, isNarrow } = seen
+  const { pods, facts } = words
+  const card = page.state === 'card' && page.agentId === agent.id ? page : undefined
+  const isLive = agent.status === 'running' || agent.status === 'waiting'
+  const activity = activityText(agent)
+  const isReading = card === undefined && agent.hasLog && page.state !== 'unreadable'
+  const time = took(agent, now)
+  const fact = (name: string, value: string) =>
+    value !== '' && (
+      <Box flexDirection="column">
+        <Text dimColor>{name}</Text>
+        <Text>{value}</Text>
+      </Box>
+    )
+
+  return (
+    <Box
+      key="card"
+      flexDirection={isNarrow ? 'column' : 'row'}
+      gap={2}
+      padding={1}
+      borderStyle="round"
+      borderColor={EDGE_COLOR}
+      backgroundColor={CARD}
+    >
+      <Box flexDirection="column" gap={1} width={isNarrow ? '100%' : '34%'} flexShrink={0}>
+        <Box gap={2} alignItems="center">
+          {seen.face}
+          <Box flexDirection="column">
+            <Text size="heading" weight="semibold">
+              {staff.name}
+            </Text>
+            <Text dimColor>
+              {staff.job} · {statusText(agent, now)}
+            </Text>
+          </Box>
+        </Box>
+        <Box flexDirection="column">
+          <Text dimColor>{pods.assignment}</Text>
+          <Text weight="medium">{agent.name}</Text>
+          {card !== undefined && card.task !== '' && (
+            <Text dimColor maxLines={5}>
+              {card.task}
+            </Text>
+          )}
+        </Box>
+        {activity !== '' && <Text color={isLive ? 'claude' : 'inactive'}>{activity}</Text>}
+        <Box columnGap={3} flexWrap="wrap">
+          {fact(isLive ? facts.durationRunning : facts.duration, time)}
+          {card !== undefined &&
+            fact(facts.steps, fill(card.tools === 1 ? facts.usedValue_one : facts.usedValue_other, { n: card.tools }))}
+          {fact(facts.tokens, agent.tokens > 0 ? compact(agent.tokens) : '')}
+        </Box>
+      </Box>
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0} gap={0.5}>
+        <Box justifyContent="space-between" alignItems="center" columnGap={1} flexWrap="wrap">
+          <Text weight="semibold">{pods.log}</Text>
+          <Button key="whole-log" label={pods.allSteps} onPress={readAll} />
+        </Box>
+        {card?.rows.map((row, at) => (
+          <Box gap={0.5} backgroundColor={ROW}>
+            <Box width={0.4} flexShrink={0} backgroundColor={at === 0 ? '#ffb868' : '#4a4036'} />
+            <Box columnGap={1.5} paddingX={1} paddingY={0.4} flexGrow={1} flexShrink={1} minWidth={0}>
+              <Box width={11} flexShrink={0}>
+                <Text dimColor>{row.at === undefined ? '' : ago(Math.max(0, now - row.at))}</Text>
+              </Box>
+              <Box flexShrink={1} minWidth={0}>
+                {row.kind === 'tool' ? (
+                  <Text {...(row.isError ? { color: 'error' as const } : {})} maxLines={2}>
+                    {sentence(row.call, row.isRunning)}
+                  </Text>
+                ) : (
+                  <Text {...(row.kind === 'error' ? { color: 'error' as const } : {})} maxLines={3}>
+                    {row.text}
+                  </Text>
+                )}
+              </Box>
+            </Box>
+          </Box>
+        ))}
+        {(card === undefined || card.rows.length === 0) && (
+          <Text dimColor>{isReading ? words.loading.log : agent.hasLog ? pods.logNone : words.statusHelp.noLog}</Text>
+        )}
+      </Box>
     </Box>
   )
 }

@@ -35,7 +35,7 @@ const PAGE_ROWS = 40
 /** A text as kept, and how many of its characters were not. */
 type Kept = { text: string; cut: number }
 
-export type Step =
+export type Step = { at?: number } & (
   | ({ kind: 'prompt'; id: string; role: ConsoleRole } & Kept)
   | ({ kind: 'note'; id: string; sort: ConsoleNote; name: string } & Kept)
   | ({ kind: 'thinking'; id: string; durationMs: number } & Kept)
@@ -58,6 +58,7 @@ export type Step =
       /** The subagent the call started, where its answer names it. */
       childId?: string
     }
+)
 
 /** One opened agent's whole workflow, as read so far. */
 export type Story = {
@@ -612,7 +613,14 @@ export const addLines = (story: Story, lines: readonly string[]): void => {
 
     story.hidden += hidden
     for (const event of events) {
+      const place = story.steps.length
+
       addEvent(story, event)
+      const added = story.steps[place]
+
+      if (added !== undefined && event.ts !== null) {
+        added.at = event.ts
+      }
     }
   }
 }
@@ -763,7 +771,7 @@ export const pagesOf = (
       if (row.kind === 'report' && row.isPart === undefined) {
         reportPage = pages.length - 1
       }
-      page.push(row)
+      page.push(step.at === undefined ? row : { ...row, at: step.at })
       used += size
     }
   }

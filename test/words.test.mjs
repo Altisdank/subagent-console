@@ -27,3 +27,10 @@ test('one table, in English, with both forms of every count', () => {
     if (key.endsWith('_one')) assert.ok(page[group][key.replace(/_one$/, '_other')], `${group}.${key} has a form for many`);
   });
 });
+
+test('the pane and the web page give a subagent the same name and job', () => {
+  const tables = (p) => [...read(p).matchAll(/^const (?:NAMES|JOBS) = [^]*?(?=^export|\n\])/gm)].map(([table]) => table.replace(/[;.]\n|\n/g, '').toLowerCase());
+  const names = tables('app/hooks/staff.ts');
+  assert.ok(names.join('').includes('builder'));
+  assert.deepEqual(names, tables('app/web/ui/pods.mjs'));
+});

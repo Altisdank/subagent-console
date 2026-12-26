@@ -6,7 +6,7 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { joined, sessionFolder } from '../hooks/files'
-import { labelSvg } from '../hooks/hall'
+import { middleTile, podTile, sceneFor } from '../hooks/scene'
 import { fill, words } from '../hooks/strings'
 import {
   DONE,
@@ -60,7 +60,7 @@ const isDark = (surface: string): boolean => surface === 'terminal' || surface =
 
 /** How many subagents the list draws. */
 const rows = async (ui: Mounted) =>
-  (await ui.findAll({ type: 'Button' })).filter(one => one.key?.startsWith('open:')).length
+  (await ui.findAll({ type: 'Button' })).filter(one => /^(open|pick):/.test(one.key ?? '')).length
 
 test('the start registers a command and a tool, and opens nothing', async ($, on) => {
   const seen = world(on)
@@ -726,7 +726,7 @@ test('a session with many subagents: thirty rows, then all of them', async ($, o
   }
 })
 
-test('the hall of the desktop app: rows that end alike, the latest done in front', async ($, on) => {
+test('the hall of the desktop app: tiles edge to edge, and a card about the one picked', async ($, on) => {
   world(on)
   await opened($)
 
@@ -734,33 +734,50 @@ test('the hall of the desktop app: rows that end alike, the latest done in front
     const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, bodyColumns } })
 
     await ui.press({ key: 'look' })
-    const svgs = await ui.findAll({ type: 'Svg' })
-    const core = svgs.find(one => one.props.alt === words.pane.core)
-    const pods = svgs.filter(one => String(one.props.source).includes('id="glass"'))
-    const width = (one: (typeof svgs)[number]) => Number(one.props.width)
+    const tiles = (await ui.findAll({ type: 'Svg' })).filter(one => Number(one.props.height) > 60)
+    const core = tiles.find(one => one.props.alt === words.pane.core)
+    const area = tiles.reduce((sum, one) => sum + Number(one.props.width) * Number(one.props.height), 0)
 
     expect(await rows(ui)).toBe(4)
-    expect(pods).toHaveLength(4)
-    // Light runs in the hose of the one at work, who hangs first, and one pod has the robot.
-    expect(String(core?.props.source)).toContain('animateMotion')
-    expect(pods.filter(one => String(one.props.source).includes('url(#hull)'))).toHaveLength(1)
-    expect(width(pods[0]!)).toBeGreaterThanOrEqual(width(pods[3]!))
-    // Every row, with its empty places, is as wide as Claude's picture, and fits.
-    const hanging = svgs.filter(one => Number(one.props.height) > 60 && one !== core)
-    const total = hanging.reduce((sum, one) => sum + width(one), 0) / width(core!)
+    // They fill one rectangle that fits the pane.
+    const width = area / Number(core?.props.height)
 
-    expect(Math.abs(total - Math.round(total))).toBeLessThan(0.001)
-    expect(width(core!)).toBeLessThan(Math.max(281, bodyColumns * 7.45))
-    // A name is written into a picture: only as text.
-    expect(svgs.some(one => String(one.props.source).includes('Search for'))).toBe(true)
-    await ui.press({ key: `open:${LIVE}` })
-    expect(await ui.find({ key: 'back' })).toBeDefined()
+    expect(Number.isInteger(width)).toBe(true)
+    expect(width).toBeLessThan(Math.max(281, bodyColumns * 7.45))
+    expect(String(core?.props.source)).toContain('animateMotion')
+    // The first at work is picked until another is pressed: robot, card and log follow.
+    const hull = async () =>
+      (await ui.findAll({ type: 'Button' })).filter(one => JSON.stringify(one).includes('url(#hull)')).map(one => one.key)
+
+    expect(await hull()).toEqual([`pick:${LIVE}`])
+    await ui.press({ key: `pick:${DONE}` })
+    expect(await hull()).toEqual([`pick:${DONE}`])
+    expect(shown(await ui.drawn())).toContain(words.pods.log)
+    expect(shown(await ui.drawn())).not.toContain(words.loading.log)
+    await ui.press({ key: 'whole-log' })
+    expect(shown(await ui.drawn())).toContain('The task')
     await ui.press({ key: 'back' })
+    expect(await hull()).toEqual([`pick:${DONE}`])
+    // Each surface remembers it, the next width of this one too.
+    await ui.press({ key: `pick:${LIVE}` })
     await ui.press({ key: 'look' })
     expect(await rows(ui)).toBe(4)
     await ui.unmount()
   }
-  expect(labelSvg('on', '<script>&"', 'x', 240)).toContain('&#60;script&#62;&#38;&#34;')
+})
+
+test('no tile of the hall is larger than a picture may be, and names are only text', () => {
+  for (const columns of [30, 100, 160, 300]) {
+    const scene = sceneFor(columns, 30)
+    const hoses = scene.places.slice(0, 30).map(place => ({ place, hose: 'lit' as const }))
+    const tiles = hoses.map(({ place }, at) =>
+      podTile(scene, place, { kind: 'on', who: at % 5, sign: ['<b>&"', 'Tester'], isPicked: true, robot: '' }, hoses, true),
+    )
+
+    expect(Math.max(...tiles.map(tile => tile.length), middleTile(scene, [0, 2], ['Claude', ''], hoses, true).length)).toBeLessThan(131_072)
+    expect(tiles[0]).toContain('&#60;b&#62;&#38;&#34;')
+    expect(new Set(scene.places.map(({ column, row }) => `${column},${row}`)).size).toBe(scene.places.length)
+  }
 })
 
 test('the pods: everybody as a picture, one press from their work, and back', async ($, on) => {

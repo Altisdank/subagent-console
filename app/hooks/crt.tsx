@@ -1,25 +1,47 @@
-// The look of the pane: a black screen with green letters, as on an old
-// terminal. Wraps a surface's own elements, so the screens in draw.tsx need not
+// The look of the pane, dark whatever the app's own theme is: warm in the desktop
+// app, like the web page, and black with green letters in a terminal. Wraps a surface's own elements, so the screens in draw.tsx need not
 // know of it. Markdown and Code take no color of their own and would be dark on
 // black in a light app, so they are written here as plain colored texts.
-import type { Color, RenderChildren, ThemeKey } from 'claude-code'
+import type { Color, RenderChildren } from 'claude-code'
 
 import type { Table } from './draw'
 
 export const BLACK = '#020403'
-export const GREEN = '#46f07c'
-export const BRIGHT = '#b6ffca'
-export const DIM = '#2fae5b'
-export const AMBER = '#ffb454'
-export const RED = '#ff6a52'
+export const PAPER = '#0f0d0b'
+export const CARD = '#161310'
+export const ROW = '#1f1b16'
+export const EDGE_COLOR = '#3b3024'
 
-const COLOR: Partial<Record<ThemeKey, string>> = {
-  claude: AMBER,
+type Look = { text: string; strong: string; dim: string; frame: string } & Record<
+  'claude' | 'warning' | 'error' | 'success' | 'suggestion' | 'inactive',
+  string
+>
+
+const GREEN: Look = {
+  text: '#46f07c',
+  strong: '#b6ffca',
+  dim: '#2fae5b',
+  frame: '#2fae5b',
+  claude: '#ffb454',
   warning: '#d09a4c',
-  error: RED,
-  success: GREEN,
-  suggestion: GREEN,
-  inactive: DIM,
+  error: '#ff6a52',
+  success: '#46f07c',
+  suggestion: '#46f07c',
+  inactive: '#2fae5b',
+}
+
+/** The colors of app/web/tokens.css. */
+const WARM: Look = {
+  text: '#f1e9da',
+  strong: '#ffe3b3',
+  dim: '#b5aa9a',
+  frame: EDGE_COLOR,
+  claude: '#ffb868',
+  warning: '#e0a765',
+  error: '#f58a78',
+  success: '#63cfae',
+  suggestion: '#c9a15a',
+  inactive: '#b5aa9a',
 }
 
 type Props<Name extends keyof Table> = Parameters<Table[Name]>[0] & { children?: RenderChildren }
@@ -48,21 +70,23 @@ const isCard = (children: RenderChildren | undefined): boolean =>
 
 export const crt = (table: Table, isDesktop: boolean): Table => {
   const { Box, Text, Button } = table
+  const look = isDesktop ? WARM : GREEN
   const colorOf = (color: Color | undefined, isDim: boolean | undefined): string =>
-    color === undefined ? (isDim === true ? DIM : GREEN) : (COLOR[color as ThemeKey] ?? color)
+    color === undefined ? (isDim === true ? look.dim : look.text) : (look[color as keyof Look] ?? color)
 
   // An element takes its children from between its tags, never from a prop.
   const Letters = ({ dimColor, color, children, ...rest }: Props<'Text'>) => (
-    <Text mono {...rest} color={colorOf(color, dimColor)}>
+    <Text {...rest} color={colorOf(color, dimColor)}>
       {children}
     </Text>
   )
 
   const Lines = ({ text, isDim }: { text: string; isDim: boolean }) => {
-    const strong = isDim ? DIM : BRIGHT
+    const strong = isDim ? look.dim : look.strong
     const parts: (string | ReturnType<typeof mark>)[] = []
     const mark = (written: string, isStrong: boolean) => (
-      <Text color={strong} {...(isStrong ? { weight: 'semibold' as const } : {})}>
+      // Code, and the rows of a table, keep one width a letter.
+      <Text color={strong} {...(isStrong ? { weight: 'semibold' as const } : { mono: true })}>
         {written}
       </Text>
     )
@@ -88,10 +112,12 @@ export const crt = (table: Table, isDesktop: boolean): Table => {
       }
       const heading = /^#{1,6}\s+(.*)$/.exec(line)
 
-      if (isCode) {
+      if (isCode || line.startsWith('|')) {
         parts.push(mark(line, false))
       } else if (heading !== null) {
-        parts.push(mark((heading[1] ?? '').replaceAll('**', '').toUpperCase(), true))
+        const title = (heading[1] ?? '').replaceAll('**', '')
+
+        parts.push(mark(isDesktop ? title : title.toUpperCase(), true))
       } else {
         for (const piece of piecesOf(line.replace(/^(\s*)[-*+]\s+/, '$1• '))) {
           if (piece.isStrong === true || piece.isCode === true) {
@@ -104,7 +130,7 @@ export const crt = (table: Table, isDesktop: boolean): Table => {
     })
 
     return (
-      <Text mono color={isDim ? DIM : GREEN}>
+      <Text color={isDim ? look.dim : look.text}>
         {parts}
       </Text>
     )
@@ -120,11 +146,11 @@ export const crt = (table: Table, isDesktop: boolean): Table => {
     Text: Letters,
     Markdown: ({ text, dimColor }) => <Lines text={text} isDim={dimColor === true} />,
     Code: ({ source, format }) => (
-      <Box borderStyle="round" borderColor={DIM} paddingX={1}>
-        <Text mono color={BRIGHT}>
+      <Box borderStyle="round" borderColor={look.frame} paddingX={1}>
+        <Text mono color={look.strong}>
           {format === 'diff'
             ? source.split('\n').map((line, at) => (
-                <Text color={line.startsWith('+') ? GREEN : line.startsWith('-') ? RED : DIM}>
+                <Text color={line.startsWith('+') ? look.success : line.startsWith('-') ? look.error : look.dim}>
                   {(at === 0 ? '' : '\n') + line}
                 </Text>
               ))
@@ -133,9 +159,9 @@ export const crt = (table: Table, isDesktop: boolean): Table => {
       </Box>
     ),
     Progress: ({ label, valueText }) => (
-      <Text mono color={AMBER}>
-        {'>> '}
-        {label ?? ''} <Text color={DIM}>{valueText ?? ''}</Text>
+      <Text color={look.claude}>
+        {isDesktop ? '● ' : '>> '}
+        {label ?? ''} <Text color={look.dim}>{valueText ?? ''}</Text>
       </Text>
     ),
     // A desktop draws a Button in the app's own colors, except round a card.
@@ -143,20 +169,31 @@ export const crt = (table: Table, isDesktop: boolean): Table => {
       if (!isDesktop && !isEmpty(children) && !isCard(children)) {
         return (
           <Button {...rest}>
-            <Text color={GREEN}>{children}</Text>
+            <Text color={look.text}>{children}</Text>
           </Button>
         )
       }
       if (!isDesktop || isCard(children)) {
         return isEmpty(children) ? <Button {...rest} /> : <Button {...rest}>{children}</Button>
       }
-      const { dimColor, label, ...kept } = rest
+      const isPlain = rest.plain === true
+      const { dimColor, label, hotkey, ...kept } = rest
 
       return (
-        <Button {...kept} {...(label === undefined ? {} : { label })} plain>
-          <Box backgroundColor={BLACK}>
+        // The app draws a light key beside a hotkey: not on every row and pod.
+        <Button
+          {...kept}
+          {...(label === undefined ? {} : { label })}
+          {...(isPlain || hotkey === undefined ? {} : { hotkey })}
+          plain
+        >
+          <Box
+            {...(isPlain
+              ? { backgroundColor: PAPER }
+              : { backgroundColor: CARD, borderStyle: 'round' as const, borderColor: look.frame, paddingX: 1 })}
+          >
             <Letters {...(dimColor === true ? { dimColor } : {})}>
-              {isEmpty(children) ? (rest.plain === true ? label : `[ ${label} ]`) : children}
+              {isEmpty(children) ? label : children}
             </Letters>
           </Box>
         </Button>
